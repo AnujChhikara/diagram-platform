@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dg",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*", "/auth/*", "/s/*", "/mcp"]
+  },
+  "rules": [{ "type": "Data", "globs": ["**/*.ttf"], "fallthrough": true }],
+  "vars": {
+    "APP_URL": "http://localhost:5173"
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "dg", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "dg-diagrams" }],
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "dg-jobs" }],
+    "consumers": [{ "queue": "dg-jobs", "max_batch_size": 10, "max_batch_timeout": 2, "max_retries": 3 }]
+  },
+  "observability": { "enabled": true }
+}

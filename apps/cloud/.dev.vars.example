@@ -1,0 +1,3 @@
+SESSION_SECRET=replace-with-a-long-random-string
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=

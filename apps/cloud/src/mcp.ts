@@ -1,0 +1,312 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { z } from "zod";
+import { DIAGRAM_KINDS, KINDS } from "@dg/model";
+import { buildReference, canTurn, compile, kindReference, layout, layoutNotes, listIcons, listKinds, type Compiled } from "@dg/core/portable";
+import {
+  MAX_SOURCE_BYTES,
+  createDiagram,
+  deleteDiagram,
+  findByName,
+  listDiagrams,
+  listVersions,
+  readName,
+  readSource,
+  readVersion,
+  saveDiagram,
+  setShare,
+  readCurrent,
+  spaceFiles,
+  type DiagramRow,
+} from "./diagrams.ts";
+import { renderRaster } from "./engine.ts";
+import type { Env, User } from "./env.ts";
+import { HttpError } from "./http.ts";
+import { personalSpace, requireRole } from "./spaces.ts";
+import { listTeams } from "./teams.ts";
+
+const SERVER_NAME = "dg-cloud";
+const SERVER_VERSION = "0.1.0";
+const DRAFT_NAME = "draft.dg";
+const PREVIEW_SCALE = 1.5;
+
+const INSTRUCTIONS = `dg draws diagrams from a small text language, and this server works with the diagrams saved in the signed-in user's dg account: a personal workspace and any team workspaces (list_workspaces; pass workspace to choose one, personal by default).
+Workflow: call list_kinds, then language_reference for the chosen kind. Write the text, check it with validate_diagram (apply each error's fix), look at it with render_diagram, then save it with write_diagram. Use list_diagrams and read_diagram before changing an existing diagram, and keep the user's other content intact.
+Saving never stores a diagram with errors. Every save is its own version, so the user can undo it from the editor's History panel. Diagrams can use other files in the account with "use ./name.dg".`;
+
+const nameSchema = z.string().max(80).describe("File name in the account, like order-flow.dg");
+const sourceSchema = z.string().max(MAX_SOURCE_BYTES).describe("The diagram text in the dg language");
+
+function text(value: unknown): CallToolResult {
+  return { content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }] };
+}
+
+function failure(message: string, detail?: unknown): CallToolResult {
+  return { isError: true, content: [{ type: "text", text: detail === undefined ? message : `${message}\n${JSON.stringify(detail, null, 2)}` }] };
+}
+
+async function guarded(run: () => Promise<CallToolResult>): Promise<CallToolResult> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof HttpError) return failure(error.message);
+    throw error;
+  }
+}
+
+function editorUrl(env: Env, name: string, space?: string): string {
+  return `${env.APP_URL}/editor.html?file=${encodeURIComponent(name)}${space ? `&space=${encodeURIComponent(space)}` : ""}`;
+}
+
+const PERSONAL = "personal";
+const workspaceSchema = z.string().max(80).optional().describe('Team name from list_workspaces; leave out for the personal workspace');
+
+async function resolveSpace(env: Env, user: User, workspace: string | undefined): Promise<string> {
+  if (workspace === undefined || workspace.trim() === "" || workspace.toLowerCase() === PERSONAL) return personalSpace(user);
+  const wanted = workspace.trim().toLowerCase();
+  const teams = await listTeams(env, user);
+  const team = teams.find((item) => item.name.toLowerCase() === wanted || item.id === workspace.trim());
+  if (!team) throw new HttpError(404, `there is no workspace called ${workspace}; list_workspaces shows yours`);
+  return team.space;
+}
+
+async function existing(env: Env, space: string, name: string): Promise<DiagramRow> {
+  const row = await findByName(env, space, readName(name));
+  if (!row) throw new HttpError(404, `there is no ${name} in this workspace; list_diagrams shows what exists`);
+  return row;
+}
+
+async function check(env: Env, space: string, name: string, source: string): Promise<{ compiled: Compiled; notes: string[] }> {
+  const files = { ...(await spaceFiles(env, space)), [name]: source };
+  const compiled = compile(files, name);
+  if (!compiled.ok) return { compiled, notes: [] };
+  return { compiled, notes: layoutNotes(await layout(compiled), canTurn(compiled)) };
+}
+
+function diagnosticsOf(compiled: Compiled) {
+  return compiled.diagnostics.map((item) => ({ ...item, fix: item.fix?.text }));
+}
+
+export function createCloudServer(env: Env, user: User): McpServer {
+  const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION }, { instructions: INSTRUCTIONS });
+
+  server.registerTool(
+    "list_kinds",
+    { title: "List diagram kinds", description: "Every kind dg can draw, with what it is for and a short example. Use it to pick the right kind.", annotations: { readOnlyHint: true } },
+    async () => text(listKinds()),
+  );
+
+  server.registerTool(
+    "language_reference",
+    {
+      title: "Language reference",
+      description: "How to write dg. With kind, that kind's syntax and an example (a few hundred tokens); without, everything (about 4,000 tokens).",
+      inputSchema: { kind: z.enum(DIAGRAM_KINDS).optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ kind }) => text(kind === undefined ? buildReference() : kindReference(KINDS[kind])),
+  );
+
+  server.registerTool(
+    "list_icons",
+    {
+      title: "Find icons",
+      description: "Cloud and technology icon names for architecture diagrams, filtered by words such as 'aws queue'.",
+      inputSchema: { query: z.string().max(200).optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ query }) => text(listIcons(query)),
+  );
+
+  server.registerTool(
+    "list_workspaces",
+    {
+      title: "List workspaces",
+      description: "The personal workspace and the teams this account belongs to, with the role in each. Pass a team's name as workspace to the other tools.",
+      annotations: { readOnlyHint: true },
+    },
+    async () =>
+      guarded(async () => {
+        const teams = await listTeams(env, user);
+        return text([{ workspace: PERSONAL, role: "owner" }, ...teams.map((team) => ({ workspace: team.name, role: team.role, members: team.members }))]);
+      }),
+  );
+
+  server.registerTool(
+    "list_diagrams",
+    {
+      title: "List my diagrams",
+      description: "The diagrams saved in this account: name, title, kind, version, when it changed and whether it is shared. Optional words narrow the list.",
+      inputSchema: { workspace: workspaceSchema, query: z.string().max(200).optional() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ query, workspace }) =>
+      guarded(async () => {
+        const space = await resolveSpace(env, user, workspace);
+        const { diagrams } = await listDiagrams(env, user, space, false);
+        const words = (query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+        const found = diagrams.filter((diagram) => words.every((word) => [diagram.name, diagram.title ?? "", diagram.kind].join(" ").toLowerCase().includes(word)));
+        return text(found.map((diagram) => ({ ...diagram, updatedAt: new Date(diagram.updatedAt).toISOString(), editor: editorUrl(env, diagram.name, workspace === undefined ? undefined : space) })));
+      }),
+  );
+
+  server.registerTool(
+    "read_diagram",
+    { title: "Read a diagram", description: "The text of a saved diagram, with its kind, title and version.", inputSchema: { workspace: workspaceSchema, name: nameSchema }, annotations: { readOnlyHint: true } },
+    async ({ name, workspace }) =>
+      guarded(async () => {
+        const space = await resolveSpace(env, user, workspace);
+        await requireRole(env, user, space, "read");
+        const row = await existing(env, space, name);
+        return text({ name: row.name, kind: row.kind, title: row.title, version: row.version, editor: editorUrl(env, row.name, space), source: await readCurrent(env, row) });
+      }),
+  );
+
+  server.registerTool(
+    "validate_diagram",
+    {
+      title: "Check a diagram",
+      description: "Errors and warnings (with line, column and fix) plus layout notes, without saving. Files in the account can be used with 'use'.",
+      inputSchema: { workspace: workspaceSchema, source: sourceSchema, name: nameSchema.optional().describe("The name it will be saved as, if known") },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ source, name, workspace }) =>
+      guarded(async () => {
+        const space = await resolveSpace(env, user, workspace);
+        await requireRole(env, user, space, "read");
+        const { compiled, notes } = await check(env, space, name === undefined ? DRAFT_NAME : readName(name), source);
+        return text({ ok: compiled.ok, kind: compiled.doc.kind, title: compiled.doc.title, diagnostics: diagnosticsOf(compiled), layoutNotes: notes });
+      }),
+  );
+
+  server.registerTool(
+    "render_diagram",
+    {
+      title: "Render a diagram",
+      description: "A PNG to look at, of a saved diagram (name) or of text (source), plus layout notes. Check the picture before saving.",
+      inputSchema: { workspace: workspaceSchema, name: nameSchema.optional(), source: sourceSchema.optional(), theme: z.enum(["light", "dark"]).default("light") },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ name, source, theme, workspace }) =>
+      guarded(async () => {
+        const space = await resolveSpace(env, user, workspace);
+        await requireRole(env, user, space, "read");
+        if (name === undefined && source === undefined) return failure("pass name or source");
+        const entry = name === undefined ? DRAFT_NAME : readName(name);
+        const files = await spaceFiles(env, space);
+        if (source !== undefined) files[entry] = source;
+        else if (!(entry in files)) throw new HttpError(404, `there is no ${entry} in this account`);
+        const { compiled, notes } = await check(env, space, entry, files[entry]!);
+        if (!compiled.ok) return failure("the diagram has errors; fix them first", diagnosticsOf(compiled));
+        const raster = await renderRaster({ files, entry, theme, scale: PREVIEW_SCALE, source: false });
+        if (!("bytes" in raster)) return failure("the diagram has errors; fix them first");
+        return {
+          content: [
+            { type: "image", data: Buffer.from(raster.bytes).toString("base64"), mimeType: "image/png" },
+            { type: "text", text: notes.length === 0 ? `${compiled.doc.kind} diagram, no layout problems` : `Layout notes:\n- ${notes.join("\n- ")}` },
+          ],
+        };
+      }),
+  );
+
+  server.registerTool(
+    "write_diagram",
+    {
+      title: "Save a diagram",
+      description:
+        "Create a diagram or replace one's text in the account. A diagram with errors is not saved; the errors come back with fixes. Each save is a new version the user can undo from History.",
+      inputSchema: { workspace: workspaceSchema, name: nameSchema, source: sourceSchema },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ name, source, workspace }) =>
+      guarded(async () => {
+        const space = await resolveSpace(env, user, workspace);
+        await requireRole(env, user, space, "write");
+        const file = readName(name);
+        const body = readSource(source);
+        const { compiled, notes } = await check(env, space, file, body);
+        if (!compiled.ok) return failure(`${file} has errors, so it was not saved`, diagnosticsOf(compiled));
+        const row = await findByName(env, space, file);
+        const saved = row ? await saveDiagram(env, user, row.id, body, row.version, true) : await createDiagram(env, user, space, file, body);
+        return text({ saved: file, created: !row, version: saved.version, editor: editorUrl(env, file, space), warnings: diagnosticsOf(compiled), layoutNotes: notes });
+      }),
+  );
+
+  server.registerTool(
+    "delete_diagram",
+    {
+      title: "Delete a diagram",
+      description: "Remove a diagram from the account, with its history and share link. Only do this when the user asked for it.",
+      inputSchema: { workspace: workspaceSchema, name: nameSchema },
+      annotations: { destructiveHint: true },
+    },
+    async ({ name, workspace }) =>
+      guarded(async () => {
+        const row = await existing(env, await resolveSpace(env, user, workspace), name);
+        await deleteDiagram(env, user, row.id);
+        return text(`Deleted ${row.name}.`);
+      }),
+  );
+
+  server.registerTool(
+    "share_diagram",
+    {
+      title: "Share a diagram",
+      description: "Turn a view-only link on or off. On returns the page link and an image link for docs and READMEs.",
+      inputSchema: { workspace: workspaceSchema, name: nameSchema, on: z.boolean().default(true) },
+      annotations: { idempotentHint: true },
+    },
+    async ({ name, on, workspace }) =>
+      guarded(async () => {
+        const row = await existing(env, await resolveSpace(env, user, workspace), name);
+        const token = await setShare(env, user, row.id, on);
+        if (!token) return text(`Sharing is off for ${row.name}; its old links no longer work.`);
+        return text({ page: `${env.APP_URL}/s/${token}`, image: `${env.APP_URL}/s/${token}.svg`, png: `${env.APP_URL}/s/${token}.png` });
+      }),
+  );
+
+  server.registerTool(
+    "diagram_history",
+    {
+      title: "Diagram history",
+      description: "The saved versions of a diagram, newest first. Read one with read_version.",
+      inputSchema: { workspace: workspaceSchema, name: nameSchema },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ name, workspace }) =>
+      guarded(async () => {
+        const row = await existing(env, await resolveSpace(env, user, workspace), name);
+        const versions = await listVersions(env, user, row.id);
+        return text(versions.map((version) => ({ ...version, createdAt: new Date(version.createdAt).toISOString() })));
+      }),
+  );
+
+  server.registerTool(
+    "read_version",
+    {
+      title: "Read an older version",
+      description: "The text of one saved version. To bring it back, pass it to write_diagram.",
+      inputSchema: { workspace: workspaceSchema, name: nameSchema, version: z.number().int().positive() },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ name, version, workspace }) =>
+      guarded(async () => {
+        const row = await existing(env, await resolveSpace(env, user, workspace), name);
+        return text({ name: row.name, version, source: await readVersion(env, user, row.id, version) });
+      }),
+  );
+
+  return server;
+}
+
+export async function handleMcp(request: Request, env: Env, user: User): Promise<Response> {
+  const server = createCloudServer(env, user);
+  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+  await server.connect(transport);
+  try {
+    return await transport.handleRequest(request);
+  } finally {
+    void server.close();
+  }
+}

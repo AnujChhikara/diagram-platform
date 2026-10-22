@@ -1,0 +1,17 @@
+export type Job =
+  | { type: "render"; diagramId: string; version: number }
+  | { type: "purge"; prefix: string }
+  | { type: "prune"; diagramId: string; userId: string };
+
+export type Env = {
+  DB: D1Database;
+  BUCKET: R2Bucket;
+  JOBS: Queue<Job>;
+  ASSETS: Fetcher;
+  APP_URL: string;
+  SESSION_SECRET: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+};
+
+export type User = { id: string; email: string; name: string | null; avatarUrl: string | null };

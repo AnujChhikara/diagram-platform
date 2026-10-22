@@ -1,0 +1,363 @@
+import { BadRequest, formatSource, importAny, importFromMermaid, mermaidFor, readPngRequest, readRenderRequest, render } from "@dg/api";
+import { beginGoogle, currentUser, devLogin, finishGoogle, googleConfigured, logout, requireUser } from "./auth.ts";
+import {
+  access,
+  createDiagram,
+  deleteDiagram,
+  listDiagrams,
+  listVersions,
+  readCurrent,
+  readName,
+  readSource,
+  readVersion,
+  renameDiagram,
+  renderKey,
+  saveDiagram,
+  setShare,
+  sharedDiagram,
+  spaceFiles,
+  summary,
+  thumbnail,
+} from "./diagrams.ts";
+import { readSpace } from "./spaces.ts";
+import {
+  acceptInvite,
+  createInvite,
+  createTeam,
+  deleteTeam,
+  describeInvite,
+  listInvites,
+  listMembers,
+  listTeams,
+  readInviteRole,
+  readMemberRole,
+  readTeamName,
+  removeMember,
+  renameTeam,
+  revokeInvite,
+  setMemberRole,
+} from "./teams.ts";
+import { renderRaster } from "./engine.ts";
+import type { Env, Job } from "./env.ts";
+import { HttpError, isLocal, json, readJson } from "./http.ts";
+import { renderStored, runJob } from "./jobs.ts";
+import { copyShared, sharePage, sharedInfo } from "./share.ts";
+import { handleMcp } from "./mcp.ts";
+import { bearerUser, createToken, listTokens, readTokenName, revokeToken } from "./tokens.ts";
+
+type Route = (request: Request, env: Env, params: string[]) => Promise<Response>;
+
+const DIAGRAM = "([0-9a-f-]{36})";
+const SHARE_CACHE = "public, max-age=60";
+const THUMB_CACHE = "private, max-age=300";
+
+function record(body: unknown): Record<string, unknown> {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) throw new HttpError(400, "expected a JSON object");
+  return body as Record<string, unknown>;
+}
+
+function localTwin(origin: URL): string {
+  return `${origin.protocol}//${origin.hostname === "localhost" ? "127.0.0.1" : "localhost"}:${origin.port}`;
+}
+
+function sameOrigin(request: Request, env: Env): void {
+  const origin = request.headers.get("origin");
+  const app = new URL(env.APP_URL);
+  const allowed = new Set([app.origin, new URL(request.url).origin]);
+  if (isLocal(app)) allowed.add(localTwin(app));
+  if (!origin || !allowed.has(origin)) throw new HttpError(403, "request blocked: it did not come from this site");
+}
+
+async function publicApi(handler: (body: unknown) => unknown, request: Request): Promise<Response> {
+  try {
+    return json(await handler(await readJson(request)));
+  } catch (error) {
+    if (error instanceof BadRequest) throw new HttpError(400, error.message);
+    throw error;
+  }
+}
+
+async function rasterResponse(request: Request): Promise<Response> {
+  let fileRequest;
+  try {
+    fileRequest = readPngRequest(await readJson(request));
+  } catch (error) {
+    if (error instanceof BadRequest) throw new HttpError(400, error.message);
+    throw error;
+  }
+  const result = await renderRaster(fileRequest);
+  if ("bytes" in result) return new Response(result.bytes, { headers: { "content-type": result.contentType, "cache-control": "no-store" } });
+  return json(result, 422);
+}
+
+async function examples(request: Request, env: Env): Promise<Response> {
+  const response = await env.ASSETS.fetch(new URL("/examples.json", request.url));
+  if (!response.ok) throw new HttpError(503, "examples are not built; run pnpm build:reference");
+  return json({ files: await response.json() });
+}
+
+async function sharedSvg(env: Env, token: string): Promise<Response> {
+  const row = await sharedDiagram(env, token);
+  const cached = await env.BUCKET.get(renderKey(row.id, row.version));
+  const svg = cached ? await cached.text() : await renderStored(env, row);
+  if (svg === undefined) throw new HttpError(422, "this diagram has errors, so there is nothing to show");
+  return new Response(svg, { headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": SHARE_CACHE, "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; font-src data:" } });
+}
+
+async function sharedPng(env: Env, token: string): Promise<Response> {
+  const row = await sharedDiagram(env, token);
+  const result = await renderRaster({ files: await spaceFiles(env, row.space), entry: row.name, theme: "light", scale: 2 });
+  if (!("bytes" in result)) throw new HttpError(422, "this diagram has errors, so there is nothing to show");
+  return new Response(result.bytes, { headers: { "content-type": result.contentType, "cache-control": SHARE_CACHE } });
+}
+
+const routes: [string, RegExp, Route][] = [
+  ["GET", /^\/api\/health$/, async (_request, env) => json({ ok: true, cloud: true, google: googleConfigured(env) })],
+  ["GET", /^\/api\/me$/, async (request, env) => json({ cloud: true, user: (await currentUser(request, env)) ?? null, google: googleConfigured(env) })],
+  ["POST", /^\/api\/render$/, async (request) => publicApi((body) => render(readRenderRequest(body)), request)],
+  ["POST", /^\/api\/format$/, async (request) => publicApi(formatSource, request)],
+  ["POST", /^\/api\/mermaid$/, async (request) => publicApi(mermaidFor, request)],
+  ["POST", /^\/api\/import$/, async (request) => publicApi(importAny, request)],
+  ["POST", /^\/api\/import-mermaid$/, async (request) => publicApi(importFromMermaid, request)],
+  ["POST", /^\/api\/(?:file|png)$/, async (request) => rasterResponse(request)],
+  ["GET", /^\/api\/examples$/, async (request, env) => examples(request, env)],
+  ["GET", /^\/auth\/google$/, async (request, env) => beginGoogle(request, env)],
+  ["GET", /^\/auth\/google\/callback$/, async (request, env) => finishGoogle(request, env)],
+  ["POST", /^\/auth\/dev$/, async (request, env) => devLogin(request, env)],
+  [
+    "POST",
+    /^\/auth\/logout$/,
+    async (request, env) => {
+      sameOrigin(request, env);
+      return logout(request, env);
+    },
+  ],
+  [
+    "GET",
+    /^\/api\/diagrams$/,
+    async (request, env) => {
+      const user = await requireUser(request, env);
+      const params = new URL(request.url).searchParams;
+      return json(await listDiagrams(env, user, readSpace(params.get("space"), user), params.get("sources") === "1"));
+    },
+  ],
+  [
+    "POST",
+    /^\/api\/diagrams$/,
+    async (request, env) => {
+      sameOrigin(request, env);
+      const user = await requireUser(request, env);
+      const body = record(await readJson(request));
+      return json(await createDiagram(env, user, readSpace(body.space, user), readName(body.name), readSource(body.source)), 201);
+    },
+  ],
+  [
+    "GET",
+    new RegExp(`^/api/diagrams/${DIAGRAM}$`),
+    async (request, env, [id]) => {
+      const row = await access(env, await requireUser(request, env), id!, "read");
+      return json({ ...summary(row), role: row.role, source: await readCurrent(env, row) });
+    },
+  ],
+  [
+    "PUT",
+    new RegExp(`^/api/diagrams/${DIAGRAM}$`),
+    async (request, env, [id]) => {
+      sameOrigin(request, env);
+      const user = await requireUser(request, env);
+      const body = record(await readJson(request));
+      return json(await saveDiagram(env, user, id!, readSource(body.source), body.version, body.checkpoint === true));
+    },
+  ],
+  [
+    "PATCH",
+    new RegExp(`^/api/diagrams/${DIAGRAM}$`),
+    async (request, env, [id]) => {
+      sameOrigin(request, env);
+      const user = await requireUser(request, env);
+      return json(await renameDiagram(env, user, id!, readName(record(await readJson(request)).name)));
+    },
+  ],
+  [
+    "DELETE",
+    new RegExp(`^/api/diagrams/${DIAGRAM}$`),
+    async (request, env, [id]) => {
+      sameOrigin(request, env);
+      await deleteDiagram(env, await requireUser(request, env), id!);
+      return new Response(null, { status: 204 });
+    },
+  ],
+  [
+    "GET",
+    new RegExp(`^/api/diagrams/${DIAGRAM}/thumb$`),
+    async (request, env, [id]) => {
+      const object = await thumbnail(env, await requireUser(request, env), id!);
+      return new Response(object.body, { headers: { "content-type": "image/png", "cache-control": THUMB_CACHE } });
+    },
+  ],
+  ["GET", new RegExp(`^/api/diagrams/${DIAGRAM}/versions$`), async (request, env, [id]) => json({ versions: await listVersions(env, await requireUser(request, env), id!) })],
+  [
+    "GET",
+    new RegExp(`^/api/diagrams/${DIAGRAM}/versions/(\\d+)$`),
+    async (request, env, [id, version]) => json({ source: await readVersion(env, await requireUser(request, env), id!, Number(version)) }),
+  ],
+  [
+    "POST",
+    new RegExp(`^/api/diagrams/${DIAGRAM}/share$`),
+    async (request, env, [id]) => {
+      sameOrigin(request, env);
+      const user = await requireUser(request, env);
+      const token = await setShare(env, user, id!, record(await readJson(request)).on === true);
+      return json({ token, url: token ? `${env.APP_URL}/s/${token}` : null });
+    },
+  ],
+  ["GET", /^\/api\/teams$/, async (request, env) => json({ teams: await listTeams(env, await requireUser(request, env)) })],
+  [
+    "POST",
+    /^\/api\/teams$/,
+    async (request, env) => {
+      sameOrigin(request, env);
+      const user = await requireUser(request, env);
+      return json(await createTeam(env, user, readTeamName(record(await readJson(request)).name)), 201);
+    },
+  ],
+  [
+    "PATCH",
+    new RegExp(`^/api/teams/${DIAGRAM}$`),
+    async (request, env, [id]) => {
+      sameOrigin(request, env);
+      await renameTeam(env, await requireUser(request, env), id!, readTeamName(record(await readJson(request)).name));
+      return new Response(null, { status: 204 });
+    },
+  ],
+  [
+    "DELETE",
+    new RegExp(`^/api/teams/${DIAGRAM}$`),
+    async (request, env, [id]) => {
+      sameOrigin(request, env);
+      await deleteTeam(env, await requireUser(request, env), id!);
+      return new Response(null, { status: 204 });
+    },
+  ],
+  ["GET", new RegExp(`^/api/teams/${DIAGRAM}/members$`), async (request, env, [id]) => json({ members: await listMembers(env, await requireUser(request, env), id!) })],
+  [
+    "PATCH",
+    new RegExp(`^/api/teams/${DIAGRAM}/members/([\\w-]{1,64})$`),
+    async (request, env, [id, userId]) => {
+      sameOrigin(request, env);
+      await setMemberRole(env, await requireUser(request, env), id!, userId!, readMemberRole(record(await readJson(request)).role));
+      return new Response(null, { status: 204 });
+    },
+  ],
+  [
+    "DELETE",
+    new RegExp(`^/api/teams/${DIAGRAM}/members/([\\w-]{1,64})$`),
+    async (request, env, [id, userId]) => {
+      sameOrigin(request, env);
+      await removeMember(env, await requireUser(request, env), id!, userId!);
+      return new Response(null, { status: 204 });
+    },
+  ],
+  ["GET", new RegExp(`^/api/teams/${DIAGRAM}/invites$`), async (request, env, [id]) => json({ invites: await listInvites(env, await requireUser(request, env), id!) })],
+  [
+    "POST",
+    new RegExp(`^/api/teams/${DIAGRAM}/invites$`),
+    async (request, env, [id]) => {
+      sameOrigin(request, env);
+      const invite = await createInvite(env, await requireUser(request, env), id!, readInviteRole(record(await readJson(request)).role));
+      return json({ ...invite, url: `${env.APP_URL}/teams.html?invite=${invite.token}` }, 201);
+    },
+  ],
+  [
+    "DELETE",
+    new RegExp(`^/api/teams/${DIAGRAM}/invites/${DIAGRAM}$`),
+    async (request, env, [id, inviteId]) => {
+      sameOrigin(request, env);
+      await revokeInvite(env, await requireUser(request, env), id!, inviteId!);
+      return new Response(null, { status: 204 });
+    },
+  ],
+  ["GET", /^\/api\/invites\/([\w-]{20,64})$/, async (request, env, [token]) => json(await describeInvite(env, token!, await currentUser(request, env)))],
+  [
+    "POST",
+    /^\/api\/invites\/([\w-]{20,64})\/accept$/,
+    async (request, env, [token]) => {
+      sameOrigin(request, env);
+      return json(await acceptInvite(env, token!, await requireUser(request, env)));
+    },
+  ],
+  ["GET", /^\/api\/tokens$/, async (request, env) => json({ tokens: await listTokens(env, await requireUser(request, env)) })],
+  [
+    "POST",
+    /^\/api\/tokens$/,
+    async (request, env) => {
+      sameOrigin(request, env);
+      const user = await requireUser(request, env);
+      return json(await createToken(env, user, readTokenName(record(await readJson(request)).name)), 201);
+    },
+  ],
+  [
+    "DELETE",
+    new RegExp(`^/api/tokens/${DIAGRAM}$`),
+    async (request, env, [id]) => {
+      sameOrigin(request, env);
+      await revokeToken(env, await requireUser(request, env), id!);
+      return new Response(null, { status: 204 });
+    },
+  ],
+  ["GET", /^\/s\/([\w-]{16,40})\.png$/, async (_request, env, [token]) => sharedPng(env, token!)],
+  ["GET", /^\/s\/([\w-]{16,40})\.svg$/, async (_request, env, [token]) => sharedSvg(env, token!)],
+  ["GET", /^\/s\/([\w-]{16,40})$/, async (request, env, [token]) => sharePage(request, env, token!)],
+  ["GET", /^\/api\/shared\/([\w-]{16,40})$/, async (request, env, [token]) => json(await sharedInfo(env, token!, await currentUser(request, env)))],
+  [
+    "POST",
+    /^\/api\/shared\/([\w-]{16,40})\/copy$/,
+    async (request, env, [token]) => {
+      sameOrigin(request, env);
+      return json(await copyShared(env, token!, await requireUser(request, env)), 201);
+    },
+  ],
+];
+
+async function mcp(request: Request, env: Env): Promise<Response> {
+  const user = await bearerUser(request, env);
+  if (!user) {
+    return json({ error: "send an access token: Authorization: Bearer dg_… (create one on the Agents page)" }, 401, { "www-authenticate": 'Bearer realm="dg"' });
+  }
+  return handleMcp(request, env, user);
+}
+
+async function route(request: Request, env: Env): Promise<Response> {
+  const path = new URL(request.url).pathname;
+  if (path === "/mcp") return mcp(request, env);
+  for (const [method, pattern, handler] of routes) {
+    const match = pattern.exec(path);
+    if (match && method === request.method) return handler(request, env, match.slice(1));
+  }
+  if (path.startsWith("/api/") || path.startsWith("/auth/") || path.startsWith("/s/")) throw new HttpError(404, "not found");
+  return env.ASSETS.fetch(request);
+}
+
+export default {
+  async fetch(request, env): Promise<Response> {
+    try {
+      return await route(request, env);
+    } catch (error) {
+      if (error instanceof HttpError) return json({ error: error.message }, error.status);
+      console.error(JSON.stringify({ event: "request.failed", path: new URL(request.url).pathname, error: String(error) }));
+      return json({ error: "something went wrong" }, 500);
+    }
+  },
+  async queue(batch, env): Promise<void> {
+    for (const message of batch.messages) {
+      try {
+        await runJob(env, message.body);
+        message.ack();
+      } catch (error) {
+        console.error(JSON.stringify({ event: "job.failed", job: message.body, error: String(error) }));
+        message.retry();
+      }
+    }
+  },
+} satisfies ExportedHandler<Env, Job>;
+
