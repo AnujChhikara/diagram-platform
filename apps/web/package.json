@@ -1,0 +1,31 @@
+{
+  "name": "@dg/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "dev:cloud": "DG_API_PORT=8787 vite"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "6.20.4",
+    "@codemirror/commands": "6.11.1",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/lint": "6.9.7",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.43.15",
+    "@dg/dsl": "workspace:*",
+    "@dg/model": "workspace:*",
+    "@fontsource-variable/inter": "5.3.0",
+    "@fontsource/ibm-plex-mono": "5.3.0",
+    "@lezer/highlight": "1.2.5",
+    "@oddbird/popover-polyfill": "0.7.3",
+    "invokers-polyfill": "1.0.4",
+    "@dg/core": "workspace:*"
+  },
+  "devDependencies": {
+    "vite": "8.3.5"
+  }
+}

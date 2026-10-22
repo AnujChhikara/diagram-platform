@@ -1,0 +1,20 @@
+{
+  "name": "@dg/export",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./source": "./src/source.ts"
+  },
+  "dependencies": {
+    "@dg/fonts": "workspace:*",
+    "@resvg/resvg-js": "2.6.2",
+    "jpeg-js": "0.4.4",
+    "pdfkit": "0.20.2",
+    "svg-to-pdfkit": "0.1.8"
+  },
+  "devDependencies": {
+    "@types/pdfkit": "0.17.6"
+  }
+}

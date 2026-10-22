@@ -1,0 +1,14 @@
+{
+  "name": "@dg/layout",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@dg/model": "workspace:*",
+    "@dg/fonts": "workspace:*",
+    "elkjs": "0.12.0"
+  }
+}

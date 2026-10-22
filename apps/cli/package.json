@@ -1,0 +1,14 @@
+{
+  "name": "@dg/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "dg": "../../bin/dg" },
+  "dependencies": {
+    "@dg/core": "workspace:*",
+    "@dg/dsl": "workspace:*",
+    "@dg/importers": "workspace:*",
+    "@dg/mermaid": "workspace:*",
+    "@dg/model": "workspace:*"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@dg/importers",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@dg/dsl": "workspace:*",
+    "@dg/mermaid": "workspace:*",
+    "@dg/model": "workspace:*"
+  }
+}

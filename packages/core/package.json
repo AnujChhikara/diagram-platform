@@ -1,0 +1,19 @@
+{
+  "name": "@dg/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./portable": "./src/portable.ts",
+    "./moves": "./src/moves.ts"
+  },
+  "dependencies": {
+    "@dg/dsl": "workspace:*",
+    "@dg/export": "workspace:*",
+    "@dg/layout": "workspace:*",
+    "@dg/mermaid": "workspace:*",
+    "@dg/model": "workspace:*",
+    "@dg/render": "workspace:*"
+  }
+}

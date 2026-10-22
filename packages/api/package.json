@@ -1,0 +1,15 @@
+{
+  "name": "@dg/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@dg/core": "workspace:*",
+    "@dg/dsl": "workspace:*",
+    "@dg/importers": "workspace:*",
+    "@dg/mermaid": "workspace:*"
+  }
+}

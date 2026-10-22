@@ -1,0 +1,28 @@
+{
+  "name": "diagram-platform",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit && tsc -p apps/cloud/tsconfig.json --noEmit",
+    "render:example": "node scripts/render-example.ts",
+    "dev": "pnpm --parallel --filter @dg/server --filter @dg/web run dev",
+    "build:reference": "node scripts/build-reference.ts",
+    "dg": "node apps/cli/src/main.ts",
+    "dev:cloud": "pnpm build:reference && pnpm --filter @dg/web build && pnpm --parallel --filter @dg/cloud --filter @dg/web run dev:cloud"
+  },
+  "dependencies": {
+    "@dg/core": "workspace:*",
+    "@dg/dsl": "workspace:*",
+    "@dg/export": "workspace:*",
+    "@dg/layout": "workspace:*",
+    "@dg/model": "workspace:*",
+    "@dg/render": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.5",
+    "typescript": "7.0.2",
+    "vitest": "5.0.5"
+  },
+  "packageManager": "pnpm@11.22.0"
+}

@@ -1,0 +1,13 @@
+{
+  "name": "@dg/dsl",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pins": "./src/pins.ts"
+  },
+  "dependencies": {
+    "@dg/model": "workspace:*"
+  }
+}
