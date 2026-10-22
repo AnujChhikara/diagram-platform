@@ -14,19 +14,23 @@ export type SharedInfo = {
   updatedAt: number;
   source: string;
   owned: boolean;
+  /** Only members receive the workspace needed to open their original. */
+  space?: string;
   image: string;
   png: string;
 };
 
 export async function sharedInfo(env: Env, token: string, viewer: User | undefined): Promise<SharedInfo> {
   const row = await sharedDiagram(env, token);
+  const owned = viewer !== undefined && (await roleIn(env, viewer, row.space)) !== undefined;
   return {
     name: row.name,
     title: row.title,
     kind: row.kind,
     updatedAt: row.updated_at,
     source: await readCurrent(env, row),
-    owned: viewer !== undefined && (await roleIn(env, viewer, row.space)) !== undefined,
+    owned,
+    ...(owned ? { space: row.space.startsWith("t:") ? row.space : "" } : {}),
     image: `/s/${token}.svg`,
     png: `/s/${token}.png`,
   };
@@ -88,12 +92,22 @@ function attribute(value: string): string {
 }
 
 export async function sharePage(request: Request, env: Env, token: string): Promise<Response> {
-  const row = await sharedDiagram(env, token).catch(() => undefined);
-  const page = await env.ASSETS.fetch(new URL("/share", request.url));
+  const row = await sharedDiagram(env, token).catch((error: unknown) => {
+    if (error instanceof HttpError && error.status === 404) return undefined;
+    throw error;
+  });
+  // The site is one page now, so the shared page is the app shell with its own metadata.
+  const page = await env.ASSETS.fetch(new URL("/index.html", request.url));
+  if (!page.ok) throw new HttpError(503, "the site is not built yet");
+  const headers = new Headers(page.headers);
+  headers.set("content-type", "text/html; charset=utf-8");
+  headers.set("cache-control", "no-store");
+  headers.delete("content-length");
+  headers.delete("etag");
   if (!row) {
     return new HTMLRewriter()
       .on("title", { element: (element) => void element.setInnerContent("Link not found · dg") })
-      .transform(new Response(page.body, { status: 404, headers: page.headers }));
+      .transform(new Response(page.body, { status: 404, headers }));
   }
   const heading = row.title ?? row.name;
   const description = `${heading}: a ${row.kind} diagram made with dg, diagrams you write as text.`.slice(0, DESCRIPTION_LIMIT);
@@ -111,5 +125,5 @@ export async function sharePage(request: Request, env: Env, token: string): Prom
     .on("title", { element: (element) => void element.setInnerContent(`${heading} · dg`) })
     .on('meta[name="description"]', { element: (element) => void element.setAttribute("content", description) })
     .on("head", { element: (element) => void element.append(tags, { html: true }) })
-    .transform(new Response(page.body, { status: page.status, headers: page.headers }));
+    .transform(new Response(page.body, { status: page.status, headers }));
 }

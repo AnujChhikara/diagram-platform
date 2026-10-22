@@ -9,13 +9,9 @@
   "assets": {
     "directory": "../web/dist",
     "binding": "ASSETS",
-    "not_found_handling": "404-page",
-    "run_worker_first": [
-      "/api/*",
-      "/auth/*",
-      "/s/*",
-      "/mcp"
-    ]
+    "not_found_handling": "single-page-application",
+    "html_handling": "none",
+    "run_worker_first": ["/*", "!/assets/*"],
   },
   "rules": [
     {
@@ -117,13 +113,9 @@
       "assets": {
         "directory": "../web/dist",
         "binding": "ASSETS",
-        "not_found_handling": "404-page",
-        "run_worker_first": [
-          "/api/*",
-          "/auth/*",
-          "/s/*",
-          "/mcp"
-        ]
+        "not_found_handling": "single-page-application",
+        "html_handling": "none",
+        "run_worker_first": ["/*", "!/assets/*"],
       },
       "ratelimits": [
         {

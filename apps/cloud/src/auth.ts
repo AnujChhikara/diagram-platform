@@ -1,3 +1,4 @@
+import { safeReturnPath } from "./spa.ts";
 import { base64url, fromBase64url, randomToken, sha256, sign, unsign } from "./crypto.ts";
 import type { Env, User } from "./env.ts";
 import { HttpError, cookie, isLocal, readCookie, redirect } from "./http.ts";
@@ -13,7 +14,6 @@ const GOOGLE_ISSUERS = new Set(["https://accounts.google.com", "accounts.google.
 const GOOGLE_TIMEOUT_MS = 10_000;
 const DEV_SUBJECT = "dev:local";
 const DEV_EMAIL = "dev@localhost";
-const DEFAULT_RETURN = "/editor.html";
 
 type OAuthState = { state: string; verifier: string; returnTo: string; expires: number };
 type GoogleClaims = { iss?: string; aud?: string; sub?: string; email?: string; email_verified?: boolean; name?: string; picture?: string; exp?: number };
@@ -24,7 +24,7 @@ function secure(env: Env): boolean {
 }
 
 function safeReturn(value: string | null): string {
-  return value !== null && value.startsWith("/") && !value.startsWith("//") ? value : DEFAULT_RETURN;
+  return safeReturnPath(value ?? "");
 }
 
 export function googleConfigured(env: Env): boolean {
@@ -75,7 +75,7 @@ async function upsertUser(env: Env, profile: { sub: string; email: string; name:
 function signInPage(returnTo: string): Response {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in · dg</title>
 <style>body{margin:0;min-height:100dvh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#fbfbfa;color:#111318}@media (prefers-color-scheme:dark){body{background:#0c0d10;color:#eceef1}}form{display:grid;gap:14px;max-width:340px;padding:28px;border:1px solid #8884;border-radius:12px}p{margin:0;color:#8a909a;font-size:14px}button{height:40px;border:0;border-radius:8px;background:#3346d3;color:#fff;font:inherit;font-weight:600;cursor:pointer}</style></head>
-<body><form method="post" action="/auth/dev"><strong>Local sign-in</strong><p>Google sign-in isn't configured, so on this machine you can continue as a local developer account.</p><input type="hidden" name="return" value="${returnTo.replace(/[&"<>]/g, "")}"><button type="submit">Continue as ${DEV_EMAIL}</button></form></body></html>`;
+<body><form method="post" action="/auth/dev"><strong>Local sign-in</strong><p>Google sign-in isn't configured, so on this machine you can continue as a local developer account.</p><input type="hidden" name="return" value="${returnTo.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}"><button type="submit">Continue as ${DEV_EMAIL}</button></form></body></html>`;
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }
 

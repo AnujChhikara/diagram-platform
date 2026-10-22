@@ -42,6 +42,7 @@ import type { Env, Job } from "./env.ts";
 import { HttpError, isLocal, json, readJson } from "./http.ts";
 import { renderStored, runJob } from "./jobs.ts";
 import { copyShared, sharePage, sharedInfo } from "./share.ts";
+import { canonicalRedirect, pageRoute, shellResponse, signInRedirect } from "./spa.ts";
 import { handleMcp } from "./mcp.ts";
 import { bearerUser, createToken, listTokens, readTokenName, revokeToken } from "./tokens.ts";
 import { limitPublicRequest } from "./rate-limit.ts";
@@ -329,13 +330,32 @@ async function mcp(request: Request, env: Env): Promise<Response> {
 }
 
 async function route(request: Request, env: Env): Promise<Response> {
-  const path = new URL(request.url).pathname;
+  const url = new URL(request.url);
+  const path = url.pathname;
   if (path === "/mcp") return mcp(request, env);
   for (const [method, pattern, handler] of routes) {
     const match = pattern.exec(path);
-    if (match && method === request.method) return handler(request, env, match.slice(1));
+    if (match && (method === request.method || (request.method === "HEAD" && method === "GET" && path.startsWith("/s/")))) return handler(request, env, match.slice(1));
   }
-  if (path.startsWith("/api/") || path.startsWith("/auth/") || path.startsWith("/s/")) throw new HttpError(404, "not found");
+  if (/^\/(?:api|auth|s|mcp)(?:\/|$)/.test(path)) throw new HttpError(404, "not found");
+  const page = pageRoute(path);
+  if (page.kind !== "asset" && request.method !== "GET" && request.method !== "HEAD") throw new HttpError(405, "method not allowed");
+  if (page.kind === "redirect") {
+    if (page.protected) {
+      // A signed-in page never leaks through an old link either: check the account first.
+      const user = await currentUser(request, env);
+      if (!user) return signInRedirect(`${page.path}${url.search}${url.hash}`);
+    }
+    return canonicalRedirect(page.path, `${url.search}${url.hash}`);
+  }
+  if (page.kind === "shell") {
+    if (page.protected) {
+      // The account is checked here, on the server: the client router is never the gate.
+      const user = await currentUser(request, env);
+      if (!user) return signInRedirect(`${path}${url.search}${url.hash}`);
+    }
+    return shellResponse(env, request, { private: page.protected });
+  }
   return env.ASSETS.fetch(request);
 }
 
@@ -343,12 +363,17 @@ export default {
   async fetch(request, env): Promise<Response> {
     try {
       const limited = await limitPublicRequest(request, env);
-      if (limited) return limited;
-      return await route(request, env);
+      if (limited) return request.method === "HEAD" ? new Response(null, limited) : limited;
+      const response = await route(request, env);
+      return request.method === "HEAD" ? new Response(null, response) : response;
     } catch (error) {
-      if (error instanceof HttpError) return json({ error: error.message }, error.status);
+      if (error instanceof HttpError) {
+        const response = json({ error: error.message }, error.status);
+        return request.method === "HEAD" ? new Response(null, response) : response;
+      }
       console.error(JSON.stringify({ event: "request.failed", path: new URL(request.url).pathname, error: String(error) }));
-      return json({ error: "something went wrong" }, 500);
+      const response = json({ error: "something went wrong" }, 500);
+      return request.method === "HEAD" ? new Response(null, response) : response;
     }
   },
   async queue(batch, env): Promise<void> {
