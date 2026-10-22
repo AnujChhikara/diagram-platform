@@ -24,6 +24,7 @@
   position: relative;
   display: inline-block;
   font-style: normal;
+  color: light-dark(#c2571a, #ff9d4d);
 }
 
 .scribble-line {
