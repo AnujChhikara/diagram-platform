@@ -4,6 +4,8 @@ export type Job =
   | { type: "prune"; diagramId: string; userId: string };
 
 export type Env = {
+  API_RATE_LIMITER: RateLimit;
+  EXPORT_RATE_LIMITER: RateLimit;
   DB: D1Database;
   BUCKET: R2Bucket;
   JOBS: Queue<Job>;

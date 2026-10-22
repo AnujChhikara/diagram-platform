@@ -44,6 +44,7 @@ import { renderStored, runJob } from "./jobs.ts";
 import { copyShared, sharePage, sharedInfo } from "./share.ts";
 import { handleMcp } from "./mcp.ts";
 import { bearerUser, createToken, listTokens, readTokenName, revokeToken } from "./tokens.ts";
+import { limitPublicRequest } from "./rate-limit.ts";
 
 type Route = (request: Request, env: Env, params: string[]) => Promise<Response>;
 
@@ -341,6 +342,8 @@ async function route(request: Request, env: Env): Promise<Response> {
 export default {
   async fetch(request, env): Promise<Response> {
     try {
+      const limited = await limitPublicRequest(request, env);
+      if (limited) return limited;
       return await route(request, env);
     } catch (error) {
       if (error instanceof HttpError) return json({ error: error.message }, error.status);
