@@ -1,0 +1,29 @@
+er "Orders schema"
+direction right
+
+table orgs "Organisations" {
+  id uuid pk
+  name text
+  created_at timestamptz
+}
+table users "Users" {
+  id uuid pk
+  org_id uuid fk
+  email text uk
+  deleted_at timestamptz null "soft delete"
+}
+table orders "Orders" {
+  id uuid pk
+  user_id uuid fk
+  total_cents bigint
+  status order_status
+}
+table order_items "Order items" {
+  order_id uuid pk fk
+  sku text pk
+  quantity int
+}
+
+orgs ||--o{ users "has"
+users ||--o{ orders "places"
+orders ||--|{ order_items "contains"

@@ -1,0 +1,10 @@
+venn "Who owns what"
+
+set eng "Engineering"
+set design "Design"
+set product "Product"
+
+eng & design: Design system
+eng & product: Specs
+design & product: Research
+eng & design & product: Roadmap

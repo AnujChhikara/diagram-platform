@@ -1,0 +1,11 @@
+flow "Assign or queue"
+direction down
+
+start incoming "New support ticket"
+decision ready "An agent free with the right skills?"
+step admit "Assign to the least busy agent"
+end reject "Queue for the next shift"
+
+incoming -> ready
+ready -> admit "yes"
+ready -> reject "no"

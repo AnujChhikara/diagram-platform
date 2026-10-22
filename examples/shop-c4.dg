@@ -1,0 +1,14 @@
+c4 "Shop: containers"
+
+person buyer "Buyer" desc="Browses and orders products"
+boundary shop "Shop" {
+  container web "Web app" desc="Catalogue and checkout" tech=React
+  container api "API" desc="Orders, payments and stock" tech=Go
+  store db "Orders database" tech=Postgres
+}
+external stripe "Stripe" desc="Card payments"
+
+buyer -> web "Uses"
+web -> api "JSON over HTTPS"
+api -> db "Reads and writes"
+api -> stripe "Charges cards"

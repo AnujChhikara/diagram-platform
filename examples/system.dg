@@ -1,0 +1,17 @@
+model shop
+
+person customer "Customer"
+group cluster "Kubernetes" {
+  service api "API" icon=fastapi
+  service checkout "Checkout"
+  worker fulfil "Fulfilment worker" icon=nodejs
+}
+store pg "Postgres" icon=postgres
+store redis "Redis" icon=redis
+external carrier "Shipping carrier"
+
+api -> pg "SQL"
+checkout -> redis "cart locks"
+fulfil ->> checkout "status updates"
+fulfil -> carrier "labels"
+customer -> checkout "place order"

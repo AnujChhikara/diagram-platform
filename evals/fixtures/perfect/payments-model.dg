@@ -1,0 +1,16 @@
+model payments
+
+person merchant "Merchant"
+service checkout "Checkout"
+service payments "Payments service"
+worker fraud "Fraud scorer"
+store ledger "Ledger"
+queue events "Payment events" icon=kafka
+external network "Card network"
+
+merchant -> checkout "HTTPS"
+checkout -> payments "authorise"
+payments -> fraud "score"
+payments -> ledger "record"
+payments ->> events "payment.settled"
+payments -> network "charge"

@@ -1,0 +1,33 @@
+swimlane "Order to delivery"
+
+lane customer "Customer" {
+  step browse "Browse catalog"
+  step order "Place order"
+  step pay "Pay"
+  step receive "Receive parcel"
+  step review "Leave a review"
+}
+lane shop "Shop" {
+  step check "Check stock"
+  decision ok "In stock?"
+  step back "Back-order"
+  step pick "Pick items"
+  step pack "Pack parcel"
+}
+lane courier "Courier" {
+  step collect "Collect parcel"
+  step deliver "Deliver"
+}
+
+browse -> order
+order -> check
+check -> ok
+ok -> back "no"
+ok -> pay "yes"
+back -> pay
+pay -> pick
+pick -> pack
+pack -> collect
+collect -> deliver
+deliver -> receive
+receive -> review

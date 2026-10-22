@@ -1,0 +1,16 @@
+sequence "Login"
+
+person browser "Browser"
+service auth "Auth service"
+store users "User DB"
+service tokens "Token service"
+
+browser -> auth: POST /login
+auth -> users: find user by email
+alt password matches
+  auth -> tokens: issue JWT
+  tokens --> auth: JWT
+  auth --> browser: 200 with JWT
+else wrong password
+  auth -x browser: 401
+end

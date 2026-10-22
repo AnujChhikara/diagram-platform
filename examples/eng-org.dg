@@ -1,0 +1,10 @@
+orgchart "Engineering"
+
+Asha Rao, VP Engineering
+  Ben Ortiz, Platform lead
+    Infra team
+    Voice team
+  Chen Li, Product engineering lead
+    Console team
+    Agents team
+  Dana Kim, Staff engineer

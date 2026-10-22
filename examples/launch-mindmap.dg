@@ -1,0 +1,20 @@
+mindmap "Diagram platform"
+
+dg
+  Language
+    Typed model
+    Errors with fixes
+    Canonical format
+  Diagrams
+    Sequence
+    Flow
+    Architecture
+    Data and classes
+    Mind maps and plans
+  Exports
+    Google Docs
+    GitHub and GitLab
+    SVG and PNG
+  Agents
+    MCP server
+    Patch operations

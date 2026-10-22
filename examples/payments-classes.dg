@@ -1,0 +1,32 @@
+class "Payments"
+direction down
+
+interface PaymentMethod {
+  +authorize(amount: Money): Auth
+  +capture(auth: Auth): Receipt
+}
+class Card {
+  -token: string
+  +last4: string
+  +authorize(amount: Money): Auth
+  +capture(auth: Auth): Receipt
+}
+class Wallet {
+  -provider: string
+  +authorize(amount: Money): Auth
+  +capture(auth: Auth): Receipt
+}
+class Order {
+  +id: UUID
+  +total: Money
+  +pay(method: PaymentMethod): Receipt
+}
+class LineItem {
+  +sku: string
+  +quantity: int
+}
+
+Card ..|> PaymentMethod
+Wallet ..|> PaymentMethod
+Order *-- LineItem "items"
+Order --> PaymentMethod "pays with"

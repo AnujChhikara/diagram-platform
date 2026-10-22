@@ -1,0 +1,15 @@
+gantt "Launch plan"
+start 2026-11-02
+
+section Build
+task model "Language and model" 5d
+task layouts "Layouts" 8d after model
+task site "Website and editor" 6d after model
+
+section Agents
+task mcp "MCP server" 4d after layouts
+task evals "Agent evals" 3d after mcp
+
+section Ship
+task docs "Docs add-on" 5d after site
+milestone launch "Launch" after evals, docs

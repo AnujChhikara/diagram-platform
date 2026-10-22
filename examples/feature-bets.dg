@@ -1,0 +1,13 @@
+quadrant "Feature bets"
+x-axis Low effort -> High effort
+y-axis Low impact -> High impact
+
+top-left Quick wins
+top-right Big bets
+bottom-left Fill-ins
+bottom-right Money pits
+
+SSO: 0.25, 0.85
+Dark mode: 0.2, 0.3
+Offline sync: 0.85, 0.8
+Audit export: 0.7, 0.2

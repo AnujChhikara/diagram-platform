@@ -1,0 +1,4 @@
+architecture "Payments path"
+use ./payments-model.dg
+direction right
+show payments, fraud, ledger, network

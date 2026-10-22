@@ -1,0 +1,13 @@
+flow "Deploy"
+
+start s "Merge to main"
+step build "Build image"
+decision ok "Tests green?"
+step ship "Deploy to dev"
+end done "Live"
+
+s -> build
+build -> ok
+ok -> ship "yes"
+ok -> build "no"
+ship -> done

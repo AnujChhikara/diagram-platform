@@ -1,0 +1,1728 @@
+{
+  "version": 2,
+  "prompts": [
+    {
+      "id": "model-shop",
+      "prompt": "Describe our online shop as a dg system model so other diagrams can reuse it. Shoppers use a web app, which calls the API. The API stores orders in Postgres, charges cards through Stripe (outside our system), and publishes an order-placed event to a queue that a fulfilment worker consumes. Put the API and the worker inside a group called Cluster.",
+      "expectedKind": "model",
+      "checks": {
+        "requiredLabels": [
+          "shopper",
+          "web",
+          "api",
+          "postgres",
+          "stripe",
+          "fulfil"
+        ],
+        "minNodes": 7,
+        "minEdges": 5,
+        "mustUse": [
+          "group"
+        ],
+        "relations": [
+          {
+            "from": "shopper",
+            "to": "web"
+          },
+          {
+            "from": "web",
+            "to": "api"
+          },
+          {
+            "from": "api",
+            "to": "postgres"
+          },
+          {
+            "from": "api",
+            "to": "stripe"
+          },
+          {
+            "from": "api",
+            "to": "queue|order",
+            "either": true
+          },
+          {
+            "from": "queue|order",
+            "to": "fulfil",
+            "either": true
+          },
+          {
+            "from": "cluster",
+            "to": "api",
+            "type": "contains"
+          },
+          {
+            "from": "cluster",
+            "to": "fulfil",
+            "type": "contains"
+          },
+          {
+            "from": "stripe",
+            "to": "external",
+            "type": "nodetype"
+          },
+          {
+            "from": "postgres",
+            "to": "store",
+            "type": "nodetype"
+          }
+        ]
+      }
+    },
+    {
+      "id": "model-edit-cache",
+      "prompt": "Edit this model: add a Redis cache that the API reads from and writes to, put the API and the cache in a group called Cluster, and pin the cache at x 400, y 0. Keep everything that's already there.",
+      "expectedKind": "model",
+      "startingSource": "model billing\n\nperson admin \"Admin\"\nservice api \"Billing API\"\nstore db \"Postgres\"\n\nadmin -> api \"HTTPS\"\napi -> db \"SQL\"\n",
+      "checks": {
+        "requiredLabels": [
+          "admin",
+          "billing api",
+          "postgres",
+          "redis"
+        ],
+        "minNodes": 5,
+        "minEdges": 3,
+        "mustUse": [
+          "group",
+          "pin"
+        ],
+        "relations": [
+          {
+            "from": "billing api",
+            "to": "redis",
+            "either": true
+          },
+          {
+            "from": "cluster",
+            "to": "billing api",
+            "type": "contains"
+          },
+          {
+            "from": "cluster",
+            "to": "redis",
+            "type": "contains"
+          },
+          {
+            "from": "admin",
+            "to": "billing api"
+          },
+          {
+            "from": "billing api",
+            "to": "postgres"
+          },
+          {
+            "from": "redis",
+            "to": "400,0",
+            "type": "pin"
+          }
+        ]
+      }
+    },
+    {
+      "id": "architecture-view-of-model",
+      "prompt": "I need two files. First write payments-model.dg: a model with a merchant (person), a checkout service, a payments service, a fraud scorer worker, a ledger database, a Kafka topic for payment events and the card network as an external system, wired the way you'd expect. Then write architecture-view-of-model.dg, an architecture view that uses that model and shows only the payments path: payments service, fraud scorer, ledger and card network.",
+      "expectedKind": "architecture",
+      "checks": {
+        "requiredLabels": [
+          "payments",
+          "fraud",
+          "ledger",
+          "card network"
+        ],
+        "minNodes": 4,
+        "minEdges": 2,
+        "mustUse": [
+          "use",
+          "show"
+        ],
+        "relations": [
+          {
+            "from": "payments",
+            "to": "fraud",
+            "either": true
+          },
+          {
+            "from": "payments",
+            "to": "ledger",
+            "either": true
+          },
+          {
+            "from": "payments",
+            "to": "card network",
+            "either": true
+          }
+        ],
+        "forbiddenVisible": [
+          "checkout",
+          "merchant",
+          "kafka"
+        ]
+      }
+    },
+    {
+      "id": "architecture-aws",
+      "prompt": "Draw our AWS setup with the real service icons. Users hit CloudFront, which serves a React site from S3 and forwards /api to API Gateway. API Gateway invokes an Orders Lambda inside a VPC. The Lambda writes to DynamoDB and sends messages to an SQS queue; a Fulfilment Lambda reads the queue and emails receipts with SES. Group everything in the VPC.",
+      "expectedKind": "architecture",
+      "checks": {
+        "requiredLabels": [
+          "cloudfront",
+          "api gateway",
+          "orders",
+          "dynamodb",
+          "fulfil"
+        ],
+        "minNodes": 8,
+        "minEdges": 7,
+        "mustUse": [
+          "icon",
+          "group"
+        ],
+        "relations": [
+          {
+            "from": "user",
+            "to": "cloudfront"
+          },
+          {
+            "from": "cloudfront",
+            "to": "s3",
+            "either": true
+          },
+          {
+            "from": "cloudfront",
+            "to": "api gateway"
+          },
+          {
+            "from": "api gateway",
+            "to": "orders"
+          },
+          {
+            "from": "orders",
+            "to": "dynamodb"
+          },
+          {
+            "from": "orders",
+            "to": "sqs|queue"
+          },
+          {
+            "from": "sqs|queue",
+            "to": "fulfil",
+            "either": true
+          },
+          {
+            "from": "fulfil",
+            "to": "ses"
+          },
+          {
+            "from": "vpc",
+            "to": "orders",
+            "type": "contains"
+          },
+          {
+            "from": "vpc",
+            "to": "fulfil",
+            "type": "contains"
+          },
+          {
+            "from": "cloudfront",
+            "to": "aws-cloudfront",
+            "type": "icon"
+          },
+          {
+            "from": "s3",
+            "to": "aws-s3",
+            "type": "icon"
+          },
+          {
+            "from": "api gateway",
+            "to": "aws-api-gateway",
+            "type": "icon"
+          },
+          {
+            "from": "dynamodb",
+            "to": "aws-dynamodb",
+            "type": "icon"
+          },
+          {
+            "from": "sqs|queue",
+            "to": "aws-sqs",
+            "type": "icon"
+          },
+          {
+            "from": "ses",
+            "to": "aws-ses",
+            "type": "icon"
+          },
+          {
+            "from": "orders",
+            "to": "aws-lambda",
+            "type": "icon"
+          },
+          {
+            "from": "fulfil",
+            "to": "aws-lambda",
+            "type": "icon"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sequence-login",
+      "prompt": "Sequence diagram for login: the browser posts credentials to the auth service, which looks the user up in the user DB. If the password matches, auth asks the token service for a JWT and returns 200 with it; otherwise it returns 401.",
+      "expectedKind": "sequence",
+      "checks": {
+        "requiredLabels": [
+          "browser",
+          "auth",
+          "user",
+          "token",
+          "401"
+        ],
+        "minNodes": 4,
+        "minSteps": 5,
+        "mustUse": [
+          "alt"
+        ],
+        "relations": [
+          {
+            "from": "browser",
+            "to": "auth"
+          },
+          {
+            "from": "auth",
+            "to": "user"
+          },
+          {
+            "from": "auth",
+            "to": "token"
+          },
+          {
+            "from": "auth",
+            "to": "browser",
+            "label": "200"
+          },
+          {
+            "from": "auth",
+            "to": "browser",
+            "label": "401"
+          },
+          {
+            "from": "alt",
+            "to": "401",
+            "type": "in"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sequence-retry",
+      "prompt": "show how our webhook sender retries. worker takes job from queue, calls the merchant endpoint, up to 5 tries with backoff while it fails, then marks the job done in postgres. add a note that each try has a 10 s timeout",
+      "expectedKind": "sequence",
+      "checks": {
+        "requiredLabels": [
+          "worker",
+          "queue",
+          "merchant",
+          "postgres"
+        ],
+        "minNodes": 4,
+        "minSteps": 4,
+        "mustUse": [
+          "loop",
+          "note"
+        ],
+        "relations": [
+          {
+            "from": "worker",
+            "to": "queue",
+            "either": true
+          },
+          {
+            "from": "worker",
+            "to": "merchant"
+          },
+          {
+            "from": "worker",
+            "to": "postgres"
+          },
+          {
+            "from": "loop",
+            "to": "merchant",
+            "type": "in"
+          }
+        ]
+      }
+    },
+    {
+      "id": "flow-refund",
+      "prompt": "Flow chart for refunds: a request comes in; if it's within 30 days we check whether the item was used. Unused items get a full refund, used ones get store credit. Requests older than 30 days are declined. Every path ends with emailing the customer.",
+      "expectedKind": "flow",
+      "checks": {
+        "requiredLabels": [
+          "30 days",
+          "used",
+          "refund",
+          "credit",
+          "declin",
+          "email"
+        ],
+        "minNodes": 7,
+        "minEdges": 7,
+        "mustUse": [
+          "decision"
+        ],
+        "relations": [
+          {
+            "from": "request|start",
+            "to": "30"
+          },
+          {
+            "from": "30",
+            "to": "used"
+          },
+          {
+            "from": "used",
+            "to": "full"
+          },
+          {
+            "from": "used",
+            "to": "credit"
+          },
+          {
+            "from": "30",
+            "to": "declin"
+          },
+          {
+            "from": "full",
+            "to": "email"
+          },
+          {
+            "from": "credit",
+            "to": "email"
+          },
+          {
+            "from": "declin",
+            "to": "email"
+          },
+          {
+            "from": "30",
+            "to": "decision",
+            "type": "nodetype"
+          },
+          {
+            "from": "used",
+            "to": "decision",
+            "type": "nodetype"
+          }
+        ]
+      }
+    },
+    {
+      "id": "flow-fix-broken",
+      "prompt": "This diagram doesn't render. Fix it without changing what it means.",
+      "expectedKind": "flow",
+      "startingSource": "flow \"Deploy\"\nstart s \"Merge to main\"\nsetp build \"Build image\"\ndecision ok \"Tests green?\n step ship \"Deploy to dev\"\nend done \"Live\"\ns -> build\nbuild -> ok\nok => ship \"yes\"\nok -> build \"no\"\nship -> done\n",
+      "checks": {
+        "requiredLabels": [
+          "merge to main",
+          "build image",
+          "tests green",
+          "deploy to dev",
+          "live"
+        ],
+        "minNodes": 5,
+        "minEdges": 5,
+        "mustUse": [
+          "decision"
+        ],
+        "relations": [
+          {
+            "from": "merge",
+            "to": "build"
+          },
+          {
+            "from": "build",
+            "to": "tests"
+          },
+          {
+            "from": "tests",
+            "to": "deploy",
+            "label": "yes"
+          },
+          {
+            "from": "tests",
+            "to": "build",
+            "label": "no"
+          },
+          {
+            "from": "deploy",
+            "to": "live"
+          },
+          {
+            "from": "tests",
+            "to": "decision",
+            "type": "nodetype"
+          }
+        ]
+      }
+    },
+    {
+      "id": "state-order",
+      "prompt": "State machine for an order: it starts as pending, goes to paid when payment succeeds or cancelled if the customer cancels. Paid orders get shipped, then delivered. Delivered and cancelled are final.",
+      "expectedKind": "state",
+      "checks": {
+        "requiredLabels": [
+          "pending",
+          "paid",
+          "cancel",
+          "ship",
+          "deliver"
+        ],
+        "minNodes": 5,
+        "minEdges": 5,
+        "mustUse": [
+          "pseudo"
+        ],
+        "relations": [
+          {
+            "from": "[*] start",
+            "to": "pending"
+          },
+          {
+            "from": "pending",
+            "to": "paid"
+          },
+          {
+            "from": "pending",
+            "to": "cancel"
+          },
+          {
+            "from": "paid",
+            "to": "ship"
+          },
+          {
+            "from": "ship",
+            "to": "deliver"
+          },
+          {
+            "from": "deliver",
+            "to": "[*] end"
+          },
+          {
+            "from": "cancel",
+            "to": "[*] end"
+          }
+        ]
+      }
+    },
+    {
+      "id": "state-call-nested",
+      "prompt": "Model a phone call's states. Ringing, then Connected, then Ended. While Connected the call can be Talking or On hold, switching back and forth, starting in Talking. A missed call goes from Ringing straight to Ended.",
+      "expectedKind": "state",
+      "checks": {
+        "requiredLabels": [
+          "ringing",
+          "connected",
+          "talking",
+          "hold",
+          "ended"
+        ],
+        "minNodes": 5,
+        "minEdges": 5,
+        "mustUse": [
+          "nested",
+          "pseudo"
+        ],
+        "relations": [
+          {
+            "from": "[*] start",
+            "to": "ringing"
+          },
+          {
+            "from": "ringing",
+            "to": "connected"
+          },
+          {
+            "from": "connected",
+            "to": "ended"
+          },
+          {
+            "from": "ringing",
+            "to": "ended"
+          },
+          {
+            "from": "talking",
+            "to": "hold"
+          },
+          {
+            "from": "hold",
+            "to": "talking"
+          },
+          {
+            "from": "connected",
+            "to": "talking",
+            "type": "contains"
+          },
+          {
+            "from": "connected",
+            "to": "hold",
+            "type": "contains"
+          }
+        ]
+      }
+    },
+    {
+      "id": "swimlane-hiring",
+      "prompt": "Swimlane for hiring: Recruiter screens the CV and books an interview; Hiring manager interviews and decides; if yes, HR sends the offer, if no, the Recruiter sends a rejection.",
+      "expectedKind": "swimlane",
+      "checks": {
+        "requiredLabels": [
+          "recruiter",
+          "hiring manager",
+          "hr",
+          "offer",
+          "reject"
+        ],
+        "minNodes": 8,
+        "minEdges": 5,
+        "mustUse": [
+          "lanes"
+        ],
+        "relations": [
+          {
+            "from": "recruiter",
+            "to": "screen",
+            "type": "contains"
+          },
+          {
+            "from": "hiring manager",
+            "to": "interview",
+            "type": "contains"
+          },
+          {
+            "from": "hr",
+            "to": "offer",
+            "type": "contains"
+          },
+          {
+            "from": "recruiter",
+            "to": "reject",
+            "type": "contains"
+          },
+          {
+            "from": "screen",
+            "to": "book|schedul"
+          },
+          {
+            "from": "decid|hire\\?|decision",
+            "to": "offer"
+          },
+          {
+            "from": "decid|hire\\?|decision",
+            "to": "reject"
+          }
+        ]
+      }
+    },
+    {
+      "id": "swimlane-returns",
+      "prompt": "who does what when a customer sends something back? customer, warehouse, finance",
+      "expectedKind": "swimlane",
+      "checks": {
+        "requiredLabels": [
+          "customer",
+          "warehouse",
+          "finance"
+        ],
+        "minNodes": 6,
+        "minEdges": 3,
+        "mustUse": [
+          "lanes"
+        ],
+        "relations": [
+          {
+            "from": "customer",
+            "to": "send|return|ship|request",
+            "type": "contains"
+          },
+          {
+            "from": "warehouse",
+            "to": "receiv|inspect|check",
+            "type": "contains"
+          },
+          {
+            "from": "finance",
+            "to": "refund",
+            "type": "contains"
+          }
+        ]
+      }
+    },
+    {
+      "id": "er-blog",
+      "prompt": "Database schema for a blog: users (id, email unique, name), posts (id, author id, title, body, published at), comments (id, post id, user id, body) and tags with a post_tags join table. Use proper keys and crow's foot relations.",
+      "expectedKind": "er",
+      "checks": {
+        "requiredLabels": [
+          "users",
+          "posts",
+          "comments",
+          "tags",
+          "post_tags"
+        ],
+        "minNodes": 5,
+        "minEdges": 4,
+        "mustUse": [
+          "crowsfoot",
+          "keys"
+        ],
+        "relations": [
+          {
+            "from": "users",
+            "to": "posts",
+            "either": true
+          },
+          {
+            "from": "posts",
+            "to": "comments",
+            "either": true
+          },
+          {
+            "from": "users",
+            "to": "comments",
+            "either": true
+          },
+          {
+            "from": "posts",
+            "to": "post_tags",
+            "either": true
+          },
+          {
+            "from": "tags",
+            "to": "post_tags",
+            "either": true
+          },
+          {
+            "from": "users",
+            "to": "email",
+            "type": "key",
+            "label": "uk"
+          },
+          {
+            "from": "posts",
+            "to": "author",
+            "type": "key",
+            "label": "fk"
+          },
+          {
+            "from": "comments",
+            "to": "post",
+            "type": "key",
+            "label": "fk"
+          },
+          {
+            "from": "post_tags",
+            "to": "post",
+            "type": "key",
+            "label": "fk"
+          }
+        ]
+      }
+    },
+    {
+      "id": "er-fix-broken",
+      "prompt": "Please fix this schema so it validates. Keep the tables, columns and relations.",
+      "expectedKind": "er",
+      "startingSource": "er \"Accounts\"\ntable accounts {\n  id uuid pk\n  owner_id uuid fk\n  balance numeric notnull\n}\ntable owners {\n  id uuid pk\n  email text uk\n\ntable transfers {\n  id uuid pk\n  from_id uuid fk\n  to_id uuid fk\n}\nowners ||--o{ acounts \"owns\"\naccounts ||--o{ transfers \"sends\"\n",
+      "checks": {
+        "requiredLabels": [
+          "accounts",
+          "owners",
+          "transfers"
+        ],
+        "minNodes": 3,
+        "minEdges": 2,
+        "mustUse": [
+          "crowsfoot",
+          "keys"
+        ],
+        "relations": [
+          {
+            "from": "owners",
+            "to": "accounts",
+            "either": true
+          },
+          {
+            "from": "accounts",
+            "to": "transfers",
+            "either": true
+          },
+          {
+            "from": "accounts",
+            "to": "owner_id",
+            "type": "key",
+            "label": "fk"
+          },
+          {
+            "from": "accounts",
+            "to": "balance",
+            "type": "key"
+          },
+          {
+            "from": "owners",
+            "to": "email",
+            "type": "key",
+            "label": "uk"
+          }
+        ]
+      }
+    },
+    {
+      "id": "class-payments",
+      "prompt": "Class diagram: an abstract PaymentMethod with a charge(amount) method; Card and BankTransfer extend it. A Customer has many PaymentMethods (aggregation). Add a Refundable interface that Card implements.",
+      "expectedKind": "class",
+      "checks": {
+        "requiredLabels": [
+          "paymentmethod",
+          "card",
+          "banktransfer",
+          "customer",
+          "refundable"
+        ],
+        "minNodes": 5,
+        "minEdges": 4,
+        "mustUse": [
+          "inheritance"
+        ],
+        "relations": [
+          {
+            "from": "card",
+            "to": "paymentmethod",
+            "type": "inherits"
+          },
+          {
+            "from": "banktransfer",
+            "to": "paymentmethod",
+            "type": "inherits"
+          },
+          {
+            "from": "card",
+            "to": "refundable",
+            "type": "implements"
+          },
+          {
+            "from": "customer",
+            "to": "paymentmethod",
+            "type": "aggregation"
+          },
+          {
+            "from": "paymentmethod",
+            "to": "abstract",
+            "type": "nodetype"
+          },
+          {
+            "from": "refundable",
+            "to": "interface",
+            "type": "nodetype"
+          },
+          {
+            "from": "paymentmethod",
+            "to": "charge",
+            "type": "key"
+          }
+        ]
+      }
+    },
+    {
+      "id": "class-edit-notify",
+      "prompt": "Add an EmailNotifier and an SmsNotifier that both implement Notifier, and make OrderService depend on Notifier. Keep the rest.",
+      "expectedKind": "class",
+      "startingSource": "class \"Orders\"\n\ninterface Notifier {\n  +send(message: string): void\n}\nclass OrderService {\n  +place(order: Order): void\n}\nclass Order {\n  -id: string\n}\n\nOrderService --> Order\n",
+      "checks": {
+        "requiredLabels": [
+          "notifier",
+          "emailnotifier",
+          "smsnotifier",
+          "orderservice",
+          "order"
+        ],
+        "minNodes": 5,
+        "minEdges": 4,
+        "mustUse": [
+          "inheritance"
+        ],
+        "relations": [
+          {
+            "from": "emailnotifier",
+            "to": "notifier",
+            "type": "implements"
+          },
+          {
+            "from": "smsnotifier",
+            "to": "notifier",
+            "type": "implements"
+          },
+          {
+            "from": "orderservice",
+            "to": "notifier",
+            "type": "dependency"
+          },
+          {
+            "from": "orderservice",
+            "to": "order",
+            "either": true
+          },
+          {
+            "from": "notifier",
+            "to": "interface",
+            "type": "nodetype"
+          }
+        ]
+      }
+    },
+    {
+      "id": "c4-containers",
+      "prompt": "C4 container view of our ride app: a Rider uses the Mobile app (React Native), which calls the API (Go). The API reads and writes the Trips DB (Postgres) and calls the Maps service, which is external. Put the app, API and DB inside a Ride platform boundary and include technologies.",
+      "expectedKind": "c4",
+      "checks": {
+        "requiredLabels": [
+          "rider",
+          "mobile",
+          "api",
+          "trips",
+          "maps"
+        ],
+        "minNodes": 6,
+        "minEdges": 4,
+        "mustUse": [
+          "boundary",
+          "tech"
+        ],
+        "relations": [
+          {
+            "from": "rider",
+            "to": "mobile"
+          },
+          {
+            "from": "mobile",
+            "to": "api"
+          },
+          {
+            "from": "api",
+            "to": "trips"
+          },
+          {
+            "from": "api",
+            "to": "maps"
+          },
+          {
+            "from": "ride platform",
+            "to": "mobile",
+            "type": "contains"
+          },
+          {
+            "from": "ride platform",
+            "to": "api",
+            "type": "contains"
+          },
+          {
+            "from": "ride platform",
+            "to": "trips",
+            "type": "contains"
+          },
+          {
+            "from": "mobile",
+            "to": "react native",
+            "type": "attr"
+          },
+          {
+            "from": "api",
+            "to": "go",
+            "type": "attr"
+          },
+          {
+            "from": "trips",
+            "to": "postgres",
+            "type": "attr"
+          },
+          {
+            "from": "maps",
+            "to": "external",
+            "type": "nodetype"
+          },
+          {
+            "from": "rider",
+            "to": "person",
+            "type": "nodetype"
+          }
+        ]
+      }
+    },
+    {
+      "id": "c4-context",
+      "prompt": "system context diagram for an internet bank, customers and staff, plus the mainframe and email system it talks to",
+      "expectedKind": "c4",
+      "checks": {
+        "requiredLabels": [
+          "customer",
+          "staff",
+          "mainframe",
+          "email"
+        ],
+        "minNodes": 5,
+        "minEdges": 4,
+        "mustUse": [],
+        "relations": [
+          {
+            "from": "customer",
+            "to": "bank"
+          },
+          {
+            "from": "staff",
+            "to": "bank"
+          },
+          {
+            "from": "bank",
+            "to": "mainframe",
+            "either": true
+          },
+          {
+            "from": "bank",
+            "to": "email"
+          },
+          {
+            "from": "customer",
+            "to": "person",
+            "type": "nodetype"
+          },
+          {
+            "from": "staff",
+            "to": "person",
+            "type": "nodetype"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mindmap-launch",
+      "prompt": "Mind map for planning a product launch with branches for pricing, marketing (blog, webinar, ads), support (docs, training) and engineering (load testing, feature flags).",
+      "expectedKind": "mindmap",
+      "checks": {
+        "requiredLabels": [
+          "pricing",
+          "marketing",
+          "webinar",
+          "support",
+          "docs",
+          "load testing"
+        ],
+        "minNodes": 11,
+        "minEdges": 0,
+        "mustUse": [
+          "depth3"
+        ],
+        "relations": [
+          {
+            "from": "launch",
+            "to": "pricing"
+          },
+          {
+            "from": "launch",
+            "to": "marketing"
+          },
+          {
+            "from": "marketing",
+            "to": "blog"
+          },
+          {
+            "from": "marketing",
+            "to": "webinar"
+          },
+          {
+            "from": "marketing",
+            "to": "ads"
+          },
+          {
+            "from": "launch",
+            "to": "support"
+          },
+          {
+            "from": "support",
+            "to": "docs"
+          },
+          {
+            "from": "support",
+            "to": "training"
+          },
+          {
+            "from": "launch",
+            "to": "engineering"
+          },
+          {
+            "from": "engineering",
+            "to": "load"
+          },
+          {
+            "from": "engineering",
+            "to": "flag"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mindmap-edit-risks",
+      "prompt": "Add a Risks branch with Hiring delays and Vendor lock-in under it, and move Interviews under Research. Keep everything else.",
+      "expectedKind": "mindmap",
+      "startingSource": "mindmap \"Discovery\"\nDiscovery\n  Research\n    Surveys\n  Interviews\n  Prototypes\n",
+      "checks": {
+        "requiredLabels": [
+          "discovery",
+          "research",
+          "surveys",
+          "interviews",
+          "prototypes",
+          "risks",
+          "hiring delays",
+          "vendor lock-in"
+        ],
+        "minNodes": 8,
+        "minEdges": 0,
+        "mustUse": [
+          "depth3"
+        ],
+        "relations": [
+          {
+            "from": "discovery",
+            "to": "risks"
+          },
+          {
+            "from": "risks",
+            "to": "hiring"
+          },
+          {
+            "from": "risks",
+            "to": "vendor"
+          },
+          {
+            "from": "research",
+            "to": "interviews"
+          },
+          {
+            "from": "research",
+            "to": "surveys"
+          },
+          {
+            "from": "discovery",
+            "to": "prototypes"
+          }
+        ]
+      }
+    },
+    {
+      "id": "orgchart-eng",
+      "prompt": "Org chart: Maya Chen is CTO. Reporting to her are Leo Park (VP Platform) and Sara Ito (VP Product Engineering). Leo has the Infra and Data teams; Sara has the Web, Mobile and Growth teams.",
+      "expectedKind": "orgchart",
+      "checks": {
+        "requiredLabels": [
+          "maya chen",
+          "leo park",
+          "sara ito",
+          "infra",
+          "data",
+          "web",
+          "mobile",
+          "growth"
+        ],
+        "minNodes": 8,
+        "minEdges": 0,
+        "mustUse": [
+          "depth3"
+        ],
+        "relations": [
+          {
+            "from": "maya",
+            "to": "leo"
+          },
+          {
+            "from": "maya",
+            "to": "sara"
+          },
+          {
+            "from": "leo",
+            "to": "infra"
+          },
+          {
+            "from": "leo",
+            "to": "data"
+          },
+          {
+            "from": "sara",
+            "to": "web"
+          },
+          {
+            "from": "sara",
+            "to": "mobile"
+          },
+          {
+            "from": "sara",
+            "to": "growth"
+          }
+        ]
+      }
+    },
+    {
+      "id": "orgchart-support",
+      "prompt": "make an org chart for a support team: a head of support, two team leads (EMEA, Americas) with two agents each",
+      "expectedKind": "orgchart",
+      "checks": {
+        "requiredLabels": [
+          "head of support",
+          "emea",
+          "americas"
+        ],
+        "minNodes": 7,
+        "minEdges": 0,
+        "mustUse": [
+          "depth3"
+        ],
+        "relations": [
+          {
+            "from": "head",
+            "to": "emea"
+          },
+          {
+            "from": "head",
+            "to": "americas"
+          },
+          {
+            "from": "emea",
+            "to": "2",
+            "type": "children"
+          },
+          {
+            "from": "americas",
+            "to": "2",
+            "type": "children"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gantt-release",
+      "prompt": "Project plan starting 2026-11-02. Design takes 1 week. Backend (2 weeks) and Frontend (10 days) both start after Design. QA takes 4 days after both are done, then a Launch milestone. Split it into Build and Release sections.",
+      "expectedKind": "gantt",
+      "checks": {
+        "requiredLabels": [
+          "design",
+          "backend",
+          "frontend",
+          "qa",
+          "launch"
+        ],
+        "minNodes": 5,
+        "minEdges": 0,
+        "mustUse": [
+          "after",
+          "milestone",
+          "start",
+          "section"
+        ],
+        "relations": [
+          {
+            "from": "design",
+            "to": "backend",
+            "type": "after"
+          },
+          {
+            "from": "design",
+            "to": "frontend",
+            "type": "after"
+          },
+          {
+            "from": "backend",
+            "to": "qa",
+            "type": "after"
+          },
+          {
+            "from": "frontend",
+            "to": "qa",
+            "type": "after"
+          },
+          {
+            "from": "qa",
+            "to": "launch",
+            "type": "after"
+          },
+          {
+            "from": "design",
+            "to": "7",
+            "type": "duration"
+          },
+          {
+            "from": "backend",
+            "to": "14",
+            "type": "duration"
+          },
+          {
+            "from": "frontend",
+            "to": "10",
+            "type": "duration"
+          },
+          {
+            "from": "qa",
+            "to": "4",
+            "type": "duration"
+          },
+          {
+            "from": "launch",
+            "to": "milestone",
+            "type": "nodetype"
+          },
+          {
+            "from": "build",
+            "to": "backend",
+            "type": "contains"
+          },
+          {
+            "from": "release",
+            "to": "launch",
+            "type": "contains"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gantt-fix-broken",
+      "prompt": "The plan below has errors. Fix them so it renders, keeping the same tasks and order of work.",
+      "expectedKind": "gantt",
+      "startingSource": "gantt \"Migration\"\nstart 2026-13-01\ntask audit \"Audit\" 3d\ntask move \"Move data\" after audit, verify\ntask verify \"Verify\" 2d after move\nmilestone done \"Done\" 1d after verify\n",
+      "checks": {
+        "requiredLabels": [
+          "audit",
+          "move data",
+          "verify",
+          "done"
+        ],
+        "minNodes": 4,
+        "minEdges": 0,
+        "mustUse": [
+          "after",
+          "milestone"
+        ],
+        "relations": [
+          {
+            "from": "audit",
+            "to": "move",
+            "type": "after"
+          },
+          {
+            "from": "move",
+            "to": "verify",
+            "type": "after"
+          },
+          {
+            "from": "verify",
+            "to": "done",
+            "type": "after"
+          },
+          {
+            "from": "done",
+            "to": "milestone",
+            "type": "nodetype"
+          }
+        ]
+      }
+    },
+    {
+      "id": "timeline-company",
+      "prompt": "Timeline of our company: founded 2018, seed round 2019, first 100 customers in 2021, Series A in 2022, opened the London office in 2024 Q2 and launched the API platform in 2025. Group 2018-2019 as Early days and the rest as Growth.",
+      "expectedKind": "timeline",
+      "checks": {
+        "requiredLabels": [
+          "founded",
+          "seed",
+          "100 customers",
+          "series a",
+          "london",
+          "api platform",
+          "2024 q2"
+        ],
+        "minNodes": 6,
+        "minEdges": 0,
+        "mustUse": [
+          "section"
+        ],
+        "relations": [
+          {
+            "from": "2018",
+            "to": "found"
+          },
+          {
+            "from": "2019",
+            "to": "seed"
+          },
+          {
+            "from": "2021",
+            "to": "100"
+          },
+          {
+            "from": "2022",
+            "to": "series a"
+          },
+          {
+            "from": "2024",
+            "to": "london"
+          },
+          {
+            "from": "2025",
+            "to": "api"
+          },
+          {
+            "from": "early days",
+            "to": "found",
+            "type": "contains"
+          },
+          {
+            "from": "early days",
+            "to": "seed",
+            "type": "contains"
+          },
+          {
+            "from": "growth",
+            "to": "london",
+            "type": "contains"
+          },
+          {
+            "from": "growth",
+            "to": "series a",
+            "type": "contains"
+          }
+        ]
+      }
+    },
+    {
+      "id": "timeline-web",
+      "prompt": "quick timeline of web history: 1991 first website, 1995 JavaScript, 2004 Gmail, 2008 Chrome",
+      "expectedKind": "timeline",
+      "checks": {
+        "requiredLabels": [
+          "1991",
+          "javascript",
+          "gmail",
+          "chrome"
+        ],
+        "minNodes": 4,
+        "minEdges": 0,
+        "mustUse": [],
+        "relations": [
+          {
+            "from": "1991",
+            "to": "website"
+          },
+          {
+            "from": "1995",
+            "to": "javascript"
+          },
+          {
+            "from": "2004",
+            "to": "gmail"
+          },
+          {
+            "from": "2008",
+            "to": "chrome"
+          }
+        ]
+      }
+    },
+    {
+      "id": "quadrant-features",
+      "prompt": "Plot these features on effort (x) versus impact (y) and name the quadrants Quick wins, Big bets, Fill-ins and Money pits: SSO (low effort, high impact), dark mode (low effort, low impact), offline sync (high effort, high impact), custom reports (high effort, low impact), CSV import (medium effort, high impact).",
+      "expectedKind": "quadrant",
+      "checks": {
+        "requiredLabels": [
+          "sso",
+          "dark mode",
+          "offline sync",
+          "custom reports",
+          "csv import",
+          "quick wins",
+          "money pits"
+        ],
+        "minNodes": 5,
+        "minEdges": 0,
+        "mustUse": [
+          "axes",
+          "quadrants"
+        ],
+        "relations": [
+          {
+            "from": "quick wins",
+            "to": "sso",
+            "type": "quadrant"
+          },
+          {
+            "from": "quick wins",
+            "to": "csv",
+            "type": "quadrant"
+          },
+          {
+            "from": "fill-ins",
+            "to": "dark mode",
+            "type": "quadrant"
+          },
+          {
+            "from": "big bets",
+            "to": "offline",
+            "type": "quadrant"
+          },
+          {
+            "from": "money pits",
+            "to": "custom reports",
+            "type": "quadrant"
+          }
+        ]
+      }
+    },
+    {
+      "id": "quadrant-risks",
+      "prompt": "Risk matrix: likelihood on x, impact on y. Data breach is unlikely but severe, laptop theft is likely and minor, cloud outage is moderately likely and severe, a key person leaving is likely and severe.",
+      "expectedKind": "quadrant",
+      "checks": {
+        "requiredLabels": [
+          "data breach",
+          "laptop",
+          "outage",
+          "key person"
+        ],
+        "minNodes": 4,
+        "minEdges": 0,
+        "mustUse": [
+          "axes"
+        ],
+        "relations": [
+          {
+            "from": "data breach",
+            "to": "low,high",
+            "type": "position"
+          },
+          {
+            "from": "laptop",
+            "to": "high,low",
+            "type": "position"
+          },
+          {
+            "from": "cloud outage",
+            "to": "high,high",
+            "type": "position"
+          },
+          {
+            "from": "key person|leav",
+            "to": "high,high",
+            "type": "position"
+          }
+        ]
+      }
+    },
+    {
+      "id": "sankey-budget",
+      "prompt": "Sankey of a monthly budget in dollars: salary 5,000 and freelance 1,200 go into the budget; the budget goes to rent 1,800, food 700, savings 1,500 and everything else 2,200. Savings splits into index funds 1,000 and cash 500.",
+      "expectedKind": "sankey",
+      "checks": {
+        "requiredLabels": [
+          "salary",
+          "freelance",
+          "rent",
+          "food",
+          "savings",
+          "index funds",
+          "cash"
+        ],
+        "minNodes": 9,
+        "minEdges": 8,
+        "mustUse": [
+          "unit"
+        ],
+        "relations": [
+          {
+            "from": "salary",
+            "to": "budget",
+            "value": 5000
+          },
+          {
+            "from": "freelance",
+            "to": "budget",
+            "value": 1200
+          },
+          {
+            "from": "budget",
+            "to": "rent",
+            "value": 1800
+          },
+          {
+            "from": "budget",
+            "to": "food",
+            "value": 700
+          },
+          {
+            "from": "budget",
+            "to": "savings",
+            "value": 1500
+          },
+          {
+            "from": "budget",
+            "to": "else|other",
+            "value": 2200
+          },
+          {
+            "from": "savings",
+            "to": "index",
+            "value": 1000
+          },
+          {
+            "from": "savings",
+            "to": "cash",
+            "value": 500
+          }
+        ]
+      }
+    },
+    {
+      "id": "sankey-traffic",
+      "prompt": "Show where our 10,000 monthly visitors go, in users: 6,000 come from search, 3,000 from ads and 1,000 from email. All of them land on the homepage; 4,000 bounce, 5,000 browse products and 1,000 go straight to pricing. Of the product browsers, 1,200 sign up.",
+      "expectedKind": "sankey",
+      "checks": {
+        "requiredLabels": [
+          "search",
+          "ads",
+          "email",
+          "homepage",
+          "bounce",
+          "pricing",
+          "sign"
+        ],
+        "minNodes": 8,
+        "minEdges": 7,
+        "mustUse": [
+          "unit"
+        ],
+        "relations": [
+          {
+            "from": "search",
+            "to": "home",
+            "value": 6000
+          },
+          {
+            "from": "ads",
+            "to": "home",
+            "value": 3000
+          },
+          {
+            "from": "email",
+            "to": "home",
+            "value": 1000
+          },
+          {
+            "from": "home",
+            "to": "bounce",
+            "value": 4000
+          },
+          {
+            "from": "home",
+            "to": "product",
+            "value": 5000
+          },
+          {
+            "from": "home",
+            "to": "pricing",
+            "value": 1000
+          },
+          {
+            "from": "product",
+            "to": "sign",
+            "value": 1200
+          }
+        ]
+      }
+    },
+    {
+      "id": "venn-roles",
+      "prompt": "Venn diagram of Engineering, Design and Product. Engineering and Design share the design system, Engineering and Product share specs, Design and Product share user research, and all three share the roadmap.",
+      "expectedKind": "venn",
+      "checks": {
+        "requiredLabels": [
+          "engineering",
+          "design",
+          "product",
+          "design system",
+          "specs",
+          "research",
+          "roadmap"
+        ],
+        "minNodes": 7,
+        "minEdges": 0,
+        "mustUse": [
+          "three-sets",
+          "overlap"
+        ],
+        "relations": [
+          {
+            "from": "engineering & design",
+            "to": "design system",
+            "type": "region"
+          },
+          {
+            "from": "engineering & product",
+            "to": "spec",
+            "type": "region"
+          },
+          {
+            "from": "design & product",
+            "to": "research",
+            "type": "region"
+          },
+          {
+            "from": "engineering & design & product",
+            "to": "roadmap",
+            "type": "region"
+          }
+        ]
+      }
+    },
+    {
+      "id": "venn-languages",
+      "prompt": "venn of python vs javascript: python only has list comprehensions, js only has the event loop, both have first-class functions",
+      "expectedKind": "venn",
+      "checks": {
+        "requiredLabels": [
+          "python",
+          "javascript",
+          "comprehension",
+          "event loop",
+          "first-class"
+        ],
+        "minNodes": 5,
+        "minEdges": 0,
+        "mustUse": [
+          "overlap"
+        ],
+        "relations": [
+          {
+            "from": "python",
+            "to": "comprehension",
+            "type": "region"
+          },
+          {
+            "from": "javascript|js",
+            "to": "event loop",
+            "type": "region"
+          },
+          {
+            "from": "python & javascript|js",
+            "to": "first-class",
+            "type": "region"
+          }
+        ]
+      }
+    }
+  ]
+}

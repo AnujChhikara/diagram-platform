@@ -1,0 +1,4 @@
+architecture "Order path"
+use ./system.dg
+direction right
+show customer, checkout, fulfil, redis, carrier

@@ -1,0 +1,24 @@
+sequence "Processing one payment"
+
+person shopper "Shopper"
+service shop "Web shop"
+queue stream "payment.requested"
+worker payments "Payment worker"
+store redis "Redis"
+
+shopper -> shop: clicks Pay
+shop -> shop: validate cart and total
+shop ->> stream: publish payment.requested with the order id
+loop for each attempt
+  stream ->> payments: deliver request
+  opt not charged yet
+    payments -> redis: load idempotency key
+    par
+      payments -> payments: fraud check
+    and
+      payments -> payments: charge card
+    end
+  end
+end
+note over payments, redis: retries are safe, one charge per order id
+payments --> shop: payment.succeeded

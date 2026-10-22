@@ -1,0 +1,19 @@
+state "Order lifecycle"
+
+state paying "Paying" {
+  [*] -> authorising
+  authorising -> captured "approved"
+  authorising -> declined "declined"
+  captured -> [*]
+}
+choice stock
+
+[*] -> pending
+pending -> paying "checkout"
+paying -> stock "paid"
+stock -> shipped "in stock"
+stock -> backordered "out of stock"
+backordered -> shipped "restocked"
+pending -> cancelled "cancel"
+shipped -> [*]
+cancelled -> [*]

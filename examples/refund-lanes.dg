@@ -1,0 +1,21 @@
+swimlane "Refund request"
+
+lane customer "Customer" {
+  start ask "Ask for a refund"
+  end told "Gets the answer"
+}
+lane agent "Support agent" {
+  step check "Check the order"
+  decision eligible "Within 30 days?"
+  step decline "Explain the policy"
+}
+lane finance "Finance" {
+  step refund "Refund to card"
+}
+
+ask -> check
+check -> eligible
+eligible -> refund "yes"
+eligible -> decline "no"
+refund -> told
+decline -> told

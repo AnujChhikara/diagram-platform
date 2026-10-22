@@ -1,0 +1,12 @@
+sequence "Place an order"
+use ./system.dg
+
+customer -> checkout: POST /orders
+checkout -> redis: SET cart lock NX
+alt lock free
+  checkout ->> fulfil: queue order
+  checkout --> customer: 200
+else lock held
+  checkout -x customer: 409
+end
+note over fulfil: picks and packs within the hour

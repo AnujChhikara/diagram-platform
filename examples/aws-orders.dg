@@ -1,0 +1,25 @@
+architecture "Order pipeline on AWS"
+direction right
+
+person buyer "Buyer"
+service edge "CDN" icon=aws-cloudfront
+service gw "API" icon=aws-api-gateway
+group vpc "VPC" {
+  service orders "Orders" icon=aws-lambda
+  queue events "Order events" icon=aws-sqs
+  worker fulfil "Fulfilment" icon=k8s-pod
+  store db "Orders DB" icon=aws-dynamodb
+  store cache "Cache" icon=redis
+}
+store files "Receipts" icon=aws-s3
+external pay "Payments" icon=stripe
+
+buyer -> edge
+edge -> gw
+gw -> orders "POST /orders"
+orders -> db
+orders -> cache
+orders ->> events
+events ->> fulfil
+fulfil -> files
+orders -> pay "charge"

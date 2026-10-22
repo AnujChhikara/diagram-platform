@@ -1,0 +1,11 @@
+sankey "Monthly budget"
+unit $
+
+Salary -> Budget: 5000
+Freelance -> Budget: 1200
+Budget -> Rent: 1800
+Budget -> Food: 700
+Budget -> Savings: 1500
+Budget -> Everything else: 2200
+Savings -> Index funds: 1000
+Savings -> Cash: 500
