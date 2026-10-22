@@ -31,7 +31,7 @@ Use Node.js 24.14 or later and pnpm 11.22.0.
 
 ```bash
 pnpm install
-pnpm dev                                   # editor at http://127.0.0.1:5173/editor.html
+pnpm dev                                   # editor at http://127.0.0.1:5173/editor
 ln -s "$PWD/bin/dg" ~/.local/bin/dg        # the command line, once
 dg render examples/place-order.dg             # writes examples/place-order.svg
 claude mcp add --scope user dg -- node "$PWD/apps/mcp/src/main.ts"   # for agents
@@ -45,7 +45,7 @@ pnpm --filter @dg/server dev
 pnpm --filter @dg/web dev --port 5174
 ```
 
-Then open http://127.0.0.1:5174/editor.html.
+Then open http://127.0.0.1:5174/editor.
 
 ## Repository history
 

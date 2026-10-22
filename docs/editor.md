@@ -1,6 +1,6 @@
 # The editor
 
-Start it with `pnpm dev` and open http://127.0.0.1:5173/editor.html. The page talks to the local render API on port 5180, which `pnpm dev` starts too. Everything stays on your machine. Your files live in the browser's local storage; download a file to keep it in a repository.
+Start it with `pnpm dev` and open http://127.0.0.1:5173/editor. The page talks to the local render API on port 5180, which `pnpm dev` starts too. Everything stays on your machine. Your files live in the browser's local storage; download a file to keep it in a repository.
 
 ## Layout
 

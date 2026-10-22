@@ -1,6 +1,6 @@
 # React SPA, shared authentication, and landing-page refinements
 
-2026-10-22. User explicitly requests implementation through OpenCode; primary agent writes the plan and verifies, without implementing product code.
+2026-10-22. Originally delegated to OpenCode free models. After quotas and failed reviews, the user explicitly authorized Codex to finish the implementation.
 
 ## Outcome
 

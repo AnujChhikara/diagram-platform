@@ -44,9 +44,27 @@ text (.dg) ──parse──▶ Document (typed model) ──layout──▶ Sce
 |---|---|
 | `apps/cli` + `bin/dg` | the command line |
 | `apps/server` | local HTTP API on port 5180 used by the website |
-| `apps/web` | Vite site: landing page, editor, docs, agents |
+| `apps/web` | React + TypeScript SPA built with Vite: home, editor, docs, agents, diagrams, teams and shared views |
 | `apps/cloud` | Cloudflare Worker: the site and API plus Google sign-in, D1, R2 and a job queue ([README](../apps/cloud/README.md)) |
 | `apps/mcp` | MCP server for agents |
+
+## Web application
+
+`apps/web/index.html` is the only HTML entry. `src/main.tsx` creates one React root, BrowserRouter and TanStack Query client. `app/App.tsx` keeps the header mounted outside lazy route features; `components/PageBoundary.tsx` contains page/chunk errors without removing navigation. `app/paths.ts` preserves legacy `.html` bookmarks, queries and fragments. The footer is shared except in the full-height editor.
+
+- `src/app/`: routing, page metadata, theme subscription, query configuration and account reconciliation.
+- `src/components/`: header, footer, account controls, links and authentication gate.
+- `src/features/{home,docs,agents,diagrams,teams,share,editor}/`: typed React route components and their UI.
+- `src/shared/`: typed API transport, account/workspace helpers, source dependencies and browser utilities.
+- `src/pages/editor.ts` and `canvas.ts`: bounded imperative adapters for CodeMirror and the existing interactive SVG canvas. `mountEditor(root, options)` returns `ready` and `dispose`; the React workbench owns each instance. Importing the modules acquires no DOM resources.
+
+Authentication has one shared `/api/me` query. Only an explicit `cloud:false` enables local Node mode. Network failures and malformed cloud identity responses keep private pages locked with retry controls. Private query keys contain account and workspace identifiers; changing identity cancels/removes only the previous account's cache. Protected React subtrees remount by account, while the header and reserved account-slot geometry remain stable.
+
+The editor journals unsaved text by account and workspace before scheduling a cloud write. Navigation disposes retries, pending requests, listeners, timers, observers, CodeMirror views, canvas resources and URLs. Confirmed saves clear only an exact matching journal. Reopening compares a draft's base against remote text; concurrent conflicts retain the draft and pause saving. Logout preserves journals on the device. Non-idempotent creates and rejected permission/authentication writes are never automatically replayed.
+
+TanStack Query owns examples, diagram lists/sources/history, teams, members, invites, tokens and shared-view state. Reads accept cancellation signals; mutations invalidate related account data. Shared views scope ownership by viewer and suppress late copy responses after leaving a route. OAuth and file downloads use native browser navigation; normal app links use React Router.
+
+The Cloudflare Worker protects direct editor/diagrams/teams entry, including legacy and encoded spellings. Both deployment configurations run the Worker before page fallback, while compiled `/assets/*` bypass it. The asset binding reads `/index.html` directly; API/auth/MCP/share-image routes retain their server handlers. Shared-page metadata still uses streaming HTMLRewriter. See [the frontend guide](../apps/web/README.md) for development and checks.
 
 ## Parsing
 

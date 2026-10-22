@@ -61,7 +61,7 @@ checkout.dg:6:1 E102 unknown statement "setp"; did you mean "step"?
 pnpm dev
 ```
 
-Open http://127.0.0.1:5173/editor.html. You get the text on the left and a live preview on the right. Problems appear under the text with a button that applies the fix. In graph diagrams (flows, architecture, models, state machines, schemas, class and C4) you can drag nodes in the preview to fine-tune the layout; the position is saved into the text. See [the editor guide](editor.md).
+Open http://127.0.0.1:5173/editor. You get the text on the left and a live preview on the right. Problems appear under the text with a button that applies the fix. In graph diagrams (flows, architecture, models, state machines, schemas, class and C4) you can drag nodes in the preview to fine-tune the layout; the position is saved into the text. See [the editor guide](editor.md).
 
 ## 5. Put it in a document
 

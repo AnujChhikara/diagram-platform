@@ -13,16 +13,37 @@ Rendering runs in the Worker: the same engine as the CLI, with Inter handed in a
 
 ## How it behaves
 
-- **Not signed in:** the home, docs and agents pages work, and the editor is a scratchpad kept in the browser.
+- **Not signed in:** the home, docs and agents pages work; editor, diagrams and teams page entries redirect to sign-in.
 - **Signed in with Google:** the editor's files are the account's diagrams. Edits save on their own about a second after typing stops. On the first sign-in, the editor offers to copy the browser's files into the account.
 - **Versions:** each save makes a version; saves within two minutes of each other merge into one, and the last 50 are kept. A save carries the version it started from, so a second tab can't silently overwrite the first.
 - **History in the editor:** *History* lists the versions; clicking one previews it, and *Restore* brings its text back as a new version, so the text it replaced stays in the history.
-- **My diagrams** (`/diagrams.html`, the *Diagrams* link once signed in): every diagram as a card with its thumbnail, kind, title and when it was edited, with search, sorting, and share and delete on each card.
+- **My diagrams** (`/diagrams`, the *Diagrams* link once signed in): every diagram as a card with its thumbnail, kind, title and when it was edited, with search, sorting, and share and delete on each card.
 - **Folders, rename and duplicate:** names can include up to five folders (`billing/invoice.dg`). Renaming or moving a diagram keeps its history and share link, and the `use` lines in other diagrams that point at it are updated (each as a new version). The editor groups files under folders and has a ⋯ menu per file; *My diagrams* filters by folder.
 - **Teams:** every diagram lives in a workspace, personal or a team's, and names are unique within it. Roles: owners manage members and the team, editors create, edit, share and delete diagrams, viewers only look (the editor opens read-only). Owners invite with links that carry a role and expire after 7 days; a team always keeps at least one owner, and deleting a team deletes its diagrams. The editor, *My diagrams* and the MCP tools (`list_workspaces`, and a `workspace` argument on each tool) switch between workspaces. A workspace that isn't yours answers 404.
 - **Sharing:** Export → *Share link…* (or the share button on a card) turns on a link and shows two addresses: the page, `/s/<token>`, and the image, `/s/<token>.svg` (or `.png`), for docs and READMEs. *Stop sharing* turns both off; they then return 404.
 - **The share page** shows the diagram's title, kind and last update, the drawing, its source, downloads and *Make a copy*. Link previews (Slack and the like) get the title and a PNG through Open Graph tags the Worker adds; the page asks search engines not to index it. *Make a copy* signs the visitor in if needed, then copies the diagram and every file it `use`s into their account (renaming on a clash and fixing the `use` lines; identical files they already have are reused) and opens it in the editor. The owner sees *Open in editor* instead.
 - **Sessions** are random tokens stored hashed in D1, valid 30 days, in an HttpOnly, SameSite=Lax cookie. Changes must come from the site's own origin.
+
+## Pages and routes
+
+The website is one React app: the build writes a single `index.html`, and the client routes are `/`, `/editor`, `/docs`, `/agents`, `/diagrams`, `/teams` and `/s/<token>`. The Worker decides what a request is before the asset server sees it, so the account check never depends on the client router.
+
+| Request | Answer |
+|---|---|
+| `/`, `/docs`, `/agents` | the app shell |
+| `/editor`, `/diagrams`, `/teams` | the account is checked **on the server**: a signed-in visitor gets the shell, an anonymous one is sent to `/auth/google?return=<the page they wanted>` |
+| `/editor.html`, `/diagrams.html`, `/teams.html` | the same protection first, then a permanent redirect to the clean route, query string kept; redirects use `no-store` |
+| `/index.html`, `/docs.html`, `/agents.html` | a permanent redirect to the clean route, query string kept; redirects use `no-store` |
+| `/s/<token>` | the shell with the link's Open Graph tags, or 404 with *Link not found* |
+| `/s/<token>.png`, `/s/<token>.svg` | the picture, exactly as before |
+| `/api/...`, `/auth/...`, `/mcp` | the API, the sign-in routes and the MCP server, exactly as before |
+
+- The sign-in return path is always a same-origin path: it starts with a single `/`, so a crafted link cannot send somebody to another site after they sign in. The query string of the page they asked for is kept.
+- The old page names still work, because old emails and bookmarks point at them; they move to the clean route, so the app only ever sees the routes it knows.
+- Static assets are served with `not_found_handling: "single-page-application"`, so a deep link such as `/docs` reaches the app. `run_worker_first` is `["/*", "!/assets/*"]`, so the Worker runs for every request except the built asset directory; the account check cannot be skipped by the asset server, and compiled assets remain asset-first. `html_handling: "none"` lets the internal shell fetch read `/index.html` directly without an HTML canonical redirect.
+- The shell is served `no-store` for the signed-in pages and `no-cache` for the public ones. The shared page is `no-store` too, because its metadata depends on the link.
+- An unknown `/api`, `/auth` or `/s` path still answers with a JSON 404; it never falls back to the app.
+- The sign-in flow is unchanged: `/auth/google` starts Google OAuth (or the local developer sign-in on localhost), and the account cookie is still an HttpOnly, SameSite=Lax session.
 
 ## Agents (remote MCP)
 
