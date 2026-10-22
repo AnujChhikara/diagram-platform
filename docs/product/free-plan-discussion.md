@@ -107,5 +107,5 @@ Use the supplied screenshot as the reference for a spacious black-and-white visu
 ## Existing issues observed during local UI review
 
 - Opening a homepage example in an otherwise empty signed-in workspace copies the selected source but does not include its referenced `system.dg`. The editor reports `E113` for the missing dependency. Address example dependency transfer during the product-readiness work; the theme leaves the existing controller unchanged.
-- Existing footer copy says nothing is uploaded, which is inaccurate for cloud accounts that save sources and images. Review privacy/storage copy alongside the authenticated cloud flows.
+- The local footer update now accurately describes signed-in cloud saves, replacing the old "nothing is uploaded" claim. Review the remaining privacy/storage copy alongside the authenticated cloud flows.
 - At a 320px viewport, the existing editor toolbars extend beyond the viewport even though the redesigned navigation fits. Improve narrow-editor toolbar layout during the editor usability work.

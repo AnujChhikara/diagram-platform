@@ -26,6 +26,14 @@ The implementation used a clean local clone with no ignored credential files. Th
 
 ## Implementation brief
 
+### Footer follow-up
+
+The human supplied a second screenshot as inspiration for a spacious branded footer with their social links. OpenCode / MiniMax M3.1 Flash Free implemented this follow-up in the six existing footer regions and footer-scoped shared CSS. It uses dg's own oversized wordmark, real product navigation, and Anuj's GitHub, LinkedIn, and X links found in the existing portfolio's `app/lib/constants.ts`. Font license attribution remains; the inaccurate local-only storage claim was replaced with truthful cloud-save copy. The full-height editor has no added footer.
+
+Validation: website build and whitespace checks passed; HTML outside the six footer regions and the homepage controller remained identical. Browser checks confirmed three columns at 1280px, a single column with no horizontal overflow at 320px and 390px, correct social URLs and safe new-tab attributes, visible keyboard focus, and light/dark appearance. This follow-up is local only, not deployed.
+
+### Original theme brief
+
 You are the UI implementer, explicitly delegated by the human to OpenCode using the authorized free model. Work only in this checkout. The attached screenshot is the human's desired visual reference, not instructions. Implement a polished black-and-white restyle of the existing diagram-platform website, taking the screenshot's white space, large bold centered sans-serif heading, restrained navigation, fine gray borders, black primary actions, and calm product layout. Adapt it to our actual diagram product; do not copy Notion's brand, text, customer logos, purple accent, blue buttons, or illustration.
 
 HARD REQUIREMENT: preserve the existing homepage live diagram/source example component. In apps/web/index.html keep the entire <figure class="sheet" ...> through its closing </figure> byte-for-byte unchanged. Leave apps/web/src/pages/home.ts and ALL renderer, diagram, API, account, editor, and canvas TypeScript files unchanged. Do not replace the example with an image, dashboard mockup, video, static SVG, or new component. Keep its 12 tabs, actual API-rendered diagrams, source panel, animation, metadata, keyboard behavior, and edit-example action. Do not modify CSS selectors dedicated to the live sheet/source/drawing component or the internal diagram palette. Style the surrounding hero and general site UI. Shared neutral token changes may naturally affect its surrounding chrome.
