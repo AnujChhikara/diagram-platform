@@ -1,0 +1,43 @@
+import { listTeams, type Role, type Team } from "./cloud.ts";
+import { readStorage, writeStorage } from "./ui.ts";
+
+const SPACE_KEY = "dg:space";
+export const PERSONAL = "";
+const MANAGE = "__manage";
+
+export type Workspace = { space: string; name: string; role: Role };
+
+export function chosenSpace(): string {
+  const fromUrl = new URLSearchParams(location.search).get("space");
+  return fromUrl ?? readStorage<string>(SPACE_KEY, PERSONAL);
+}
+
+export function rememberSpace(space: string): void {
+  writeStorage(SPACE_KEY, space);
+}
+
+export async function workspaces(): Promise<{ teams: Team[]; current: Workspace }> {
+  const teams = await listTeams().catch(() => []);
+  const wanted = chosenSpace();
+  const team = teams.find((item) => item.space === wanted);
+  if (wanted !== PERSONAL && !team) rememberSpace(PERSONAL);
+  return { teams, current: team ? { space: team.space, name: team.name, role: team.role } : { space: PERSONAL, name: "Personal", role: "owner" } };
+}
+
+export function spaceSelect(teams: readonly Team[], current: string, onChange: (space: string) => void): HTMLSelectElement {
+  const select = document.createElement("select");
+  select.className = "select space-select";
+  select.setAttribute("aria-label", "Workspace");
+  select.append(new Option("Personal", PERSONAL, false, current === PERSONAL));
+  for (const team of teams) select.append(new Option(`${team.name}${team.role === "viewer" ? " (view only)" : ""}`, team.space, false, team.space === current));
+  select.append(new Option("Manage teams…", MANAGE));
+  select.addEventListener("change", () => {
+    if (select.value === MANAGE) {
+      location.href = "/teams.html";
+      return;
+    }
+    rememberSpace(select.value);
+    onChange(select.value);
+  });
+  return select;
+}
