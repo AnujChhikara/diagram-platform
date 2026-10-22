@@ -73,7 +73,7 @@ pnpm --filter @dg/cloud exec wrangler r2 bucket create diagrams-madebetter
 pnpm --filter @dg/cloud exec wrangler queues create diagrams-jobs
 ```
 
-Record the D1 UUID under `env.production.d1_databases` in `wrangler.jsonc`. D1 and the queue have already been created for this account; do not recreate them.
+Record the D1 UUID under `env.production.d1_databases` in `wrangler.jsonc`. D1, the R2 bucket, and the queue have already been created for this account; do not recreate them.
 
 ### Google sign-in
 
@@ -121,11 +121,16 @@ pnpm deploy:cloud
 
 Google consent and the actual user sign-in need verification with a real Google account; localhost developer login does not validate Google's configuration.
 
+### Public compute rate limits
+
+The Worker limits public render, format, and import requests to approximately 300 requests per minute per client IP. Image exports and shared SVG/PNG downloads have a separate allowance of approximately 30 requests per minute. Exhausted requests receive HTTP 429 and `Retry-After: 60`; health checks, sign-in, diagram saves, and normal page navigation do not consume these allowances.
+
+These are Cloudflare Rate Limiting bindings, so counters are approximate and apply independently in each Cloudflare location. They are abuse protection rather than a strict global quota. Local development simulates the same bindings.
+
 ### Remaining launch items
 
-- R2 account activation and production bucket creation.
-- OAuth client configuration and production secrets.
-- Rate limiting for public rendering endpoints before opening the app broadly.
+- Google OAuth web client creation by Anuj, then installation of the production credentials.
+- Worker/domain deployment and a real Google sign-in check.
 - Cloud PDF export remains unavailable; SVG, PNG, and JPEG are supported.
 
-Sources: [Cloudflare custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/), [Google server-side OAuth](https://developers.google.com/identity/protocols/oauth2/web-server).
+Sources: [Cloudflare rate limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), [Cloudflare custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/), [Google server-side OAuth](https://developers.google.com/identity/protocols/oauth2/web-server).

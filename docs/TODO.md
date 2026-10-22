@@ -6,9 +6,9 @@ What is planned but not built, in rough order. Shelved items wait for a decision
 
 ### Cloud deploy: diagrams.madebetter.dev
 
-The production Wrangler environment targets `https://diagrams.madebetter.dev`. D1 (`diagrams`) and Queue (`diagrams-jobs`) are provisioned. Local cloud checks cover login/session storage, diagram saves and versions, sharing, rendering, queued thumbnails, and remote MCP operations.
+The production Wrangler environment targets `https://diagrams.madebetter.dev`. D1 (`diagrams`), R2 (`diagrams-madebetter`), and Queue (`diagrams-jobs`) are provisioned; production database migrations are applied. Local cloud checks cover login/session storage, diagram saves and versions, sharing, rendering, queued thumbnails, and remote MCP operations.
 
-Still required: activate R2 on the account, create `diagrams-madebetter`, configure the Google OAuth web client and production secrets, deploy the Worker/custom domain, and verify real Google sign-in. See `apps/cloud/README.md` for the exact setup and callback URL. The site is not deployed yet.
+Public rendering and export rate limits are implemented and tested. Anuj is creating the dedicated Google OAuth web client. Still required: install its production credentials, deploy the Worker/custom domain, and verify real Google sign-in. See `apps/cloud/README.md` for the exact setup and callback URL. The site is not deployed yet.
 
 ## Shelved
 
@@ -19,7 +19,6 @@ An Apps Script add-on that inserts a diagram from a `.dg` file or text, stores t
 ## Known gaps
 
 - **PDF export in the cloud.** The Worker renders SVG, PNG and JPEG; PDF still needs the Node server. pdfkit's browser build could bring it to the Worker.
-- **No rate limits yet on the cloud API.** Public render endpoints should get Cloudflare rate limiting before the site is public.
 
 - **Source lost on paste into Google Docs.** Docs re-encodes pasted images, dropping the embedded text. Only the add-on can keep it; until then, keep the `.dg` in a repository and link it.
 - **Kerning in embedded SVG fonts.** The font subset has no kerning table, while layout measures with kerning. Lines can come out a pixel or two narrower than measured.
