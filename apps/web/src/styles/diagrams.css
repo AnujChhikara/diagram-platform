@@ -85,7 +85,7 @@
   position: relative;
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius);
   background: var(--surface);
   overflow: hidden;
   transition:
@@ -97,7 +97,7 @@
 @media (hover: hover) and (pointer: fine) {
   .diagram-card:hover {
     border-color: var(--border-strong);
-    box-shadow: 0 14px 30px -20px var(--shadow-color);
+    box-shadow: 0 12px 28px -22px var(--shadow-color);
     translate: 0 -2px;
   }
 }
@@ -117,6 +117,7 @@
 }
 
 .card-thumb {
+  position: relative;
   display: grid;
   place-items: center;
   min-width: 0;
@@ -124,13 +125,7 @@
   aspect-ratio: 16 / 10;
   padding: 14px;
   border-bottom: 1px solid var(--border);
-  background: #ffffff;
-  background-image: radial-gradient(rgb(17 19 24 / 0.08) 1px, transparent 1.4px);
-  background-size: 14px 14px;
-}
-
-.card-thumb {
-  position: relative;
+  background: var(--surface-2);
 }
 
 .card-thumb img {
@@ -219,7 +214,7 @@
   gap: 12px;
   padding: 72px 24px;
   border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius);
   text-align: center;
 }
 

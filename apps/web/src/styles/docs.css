@@ -19,7 +19,7 @@
 
 .docs-nav-title {
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text-faint);
@@ -34,11 +34,12 @@
   margin-block-start: 72px;
   padding-block-start: 20px;
   border-top: 1px solid var(--border);
-  font-size: 12.5px;
-  font-weight: 650;
-  letter-spacing: 0.05em;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--text-faint);
   scroll-margin-top: calc(var(--header-height) + 16px);
 }
 
@@ -73,8 +74,8 @@
 }
 
 .docs-nav a[aria-current="true"] {
-  color: var(--accent);
-  border-inline-start-color: var(--accent);
+  color: var(--text);
+  border-inline-start-color: var(--text);
   font-weight: 600;
 }
 
@@ -84,9 +85,9 @@
 }
 
 .docs-hero h1 {
-  font-size: clamp(36px, 4.6vw, 56px);
-  font-weight: 650;
-  letter-spacing: -0.035em;
+  font-size: clamp(38px, 5vw, 58px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
 }
 
 .docs-hero .lead {
@@ -104,7 +105,7 @@
 
 .docs-content h2 {
   font-size: 28px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.025em;
 }
 
@@ -143,12 +144,6 @@ td {
   vertical-align: top;
 }
 
-th {
-  font-size: 13px;
-  font-weight: 560;
-  color: var(--text-faint);
-}
-
 tr:last-child td {
   border-bottom: 0;
 }
@@ -160,8 +155,8 @@ td {
 .example {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   overflow: hidden;
   background: var(--surface);
 }
@@ -188,10 +183,6 @@ td {
   gap: 12px;
   padding: 16px;
   background-color: var(--surface);
-  background-image:
-    linear-gradient(var(--grid-minor) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
-  background-size: 16px 16px;
 }
 
 .example-render img {
