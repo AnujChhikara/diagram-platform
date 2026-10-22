@@ -5,7 +5,7 @@
 ## Confirmed
 
 - Anuj has verified production Google login and saving diagrams.
-- Free accounts may save 20 new diagrams per day. Existing diagrams have a separate edit allowance.
+- Free accounts may save 20 new diagrams per day and 1,000 saved edits per day (both confirmed by Anuj).
 - The allowance must be configurable so it can increase and support paid plans later.
 - Protect the editor and account areas behind authentication.
 - Add an account dashboard with remaining credits, usage, and settings.
@@ -19,7 +19,7 @@ These are proposed launch defaults, not measured cost guarantees. Validate them 
 | Resource | Proposed free allowance | Meaning |
 |---|---|---|
 | New saved diagrams | 20 per day (confirmed) | Every newly persisted source file, regardless of website, MCP, import, duplication, shared copy, or workspace |
-| Saved edits | 1,000 per day; 20 per minute | Changed source accepted by the server; identical retries and no-op saves do not consume another unit |
+| Saved edits | 1,000 per day (confirmed); 20 per minute (proposed) | Changed source accepted by the server; identical retries and no-op saves do not consume another unit |
 | Live previews | 2,000 per day; 60 per minute | Separate compute allowance; do not consume new-diagram credits; reuse identical results where safe |
 | Downloads | 50 per day; 5 per minute | User-requested raster/vector exports; public shared-image requests need their own cached delivery controls |
 | Saved diagrams | 100 per account | Storage allowance, not a daily credit balance; deleting a diagram does not refund its daily create credit |
@@ -30,7 +30,7 @@ Start with a single free plan and no payment checkout. Give every user the free 
 
 Daily allowances reset at 00:00 UTC (05:30 India time), do not accumulate, and show the local reset time in the dashboard. This timezone is proposed, not yet approved.
 
-Numbers above still need product agreement. A hard byte budget covering sources, retained versions, generated renders, and thumbnails also needs to be selected after measuring their sizes. Limit output pixels and graph complexity independently of source bytes; a small source file can still request expensive rendering.
+The 20 daily creates and 1,000 daily saved edits are agreed. Other numbers above still need product agreement. A hard byte budget covering sources, retained versions, generated renders, and thumbnails also needs to be selected after measuring their sizes. Limit output pixels and graph complexity independently of source bytes; a small source file can still request expensive rendering.
 
 ## What spends a new-diagram credit
 
@@ -99,3 +99,7 @@ Keep creation, edits, previews, and downloads as distinct usage metrics. Do not 
 7. Update user/admin/API documentation; deploy after the reviewed local behavior is accepted.
 
 Cloudflare reference: [D1 batch transaction behavior](https://developers.cloudflare.com/d1/worker-api/d1-database/).
+
+## Visual direction agreed on 2026-10-22
+
+Use the supplied screenshot as the reference for a spacious black-and-white visual theme: large centered sans-serif heading, restrained navigation, subtle gray borders, and monochrome actions. Preserve the existing homepage live diagram/source component and its behavior. Anuj explicitly requests that UI implementation be delegated to OpenCode with a DeepSeek model, rather than authored by the primary agent. Existing diagram rendering internals remain outside the visual redesign scope.
