@@ -1,10 +1,3 @@
-.editor-page {
-  height: 100dvh;
-  display: grid;
-  grid-template-rows: var(--header-height) minmax(0, 1fr);
-  overflow: hidden;
-}
-
 .workbench {
   --left: 46%;
   display: grid;
@@ -533,7 +526,7 @@
 }
 
 @media (max-width: 760px) {
-  .editor-page {
+  .editor-workbench {
     height: auto;
     overflow: visible;
   }
@@ -631,7 +624,7 @@
   display: none;
 }
 
-body[data-dropping] .workbench {
+.editor-workbench[data-dropping] .workbench {
   outline: 2px dashed var(--accent);
   outline-offset: -6px;
 }
@@ -883,7 +876,7 @@ body[data-dropping] .workbench {
   color: var(--danger);
 }
 
-body[data-view-only] .file-more {
+.editor-workbench[data-view-only] .file-more {
   display: none;
 }
 

@@ -52,11 +52,23 @@ export function writeStorage(key: string, value: unknown): void {
 
 export const OPEN_IN_EDITOR_KEY = "dg:open-in-editor";
 
-export function openInEditor(name: string, source: string, extra: Record<string, string> = {}): void {
+/**
+ * Put a diagram in the editor's hand-off slot. The caller navigates with the
+ * router, so the page is never reloaded and the hand-off survives the trip.
+ */
+export function stageEditorHandoff(name: string, source: string, extra: Record<string, string> = {}): void {
   try {
     sessionStorage.setItem(OPEN_IN_EDITOR_KEY, JSON.stringify({ name, source, extra }));
   } catch {
     return;
   }
-  window.location.href = "/editor.html";
+}
+
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
 }

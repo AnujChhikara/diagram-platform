@@ -1,0 +1,33 @@
+/**
+ * Every query key starts with a scope so that private data can be dropped in
+ * one go when the account changes, without touching public data.
+ *
+ * Private keys also carry the account id, so one account's data can never be
+ * read out of another account's cache, even if the identity changes without
+ * this tab signing out.
+ */
+export const scope = {
+  public: "public",
+  private: "private",
+  session: "session",
+} as const;
+
+export const ANONYMOUS = "anonymous";
+
+export const keys = {
+  session: [scope.session] as const,
+  examples: [scope.public, "examples"] as const,
+  /** Shared pages show ownership, so the viewer's identity is part of the key. */
+  shared: (token: string, viewer: string) => [scope.public, "shared", token, viewer] as const,
+  private: {
+    root: [scope.private] as const,
+    forUser: (userId: string) => [scope.private, userId] as const,
+    diagrams: (userId: string, space: string) => [scope.private, userId, "diagrams", space] as const,
+    diagram: (userId: string, id: string) => [scope.private, userId, "diagram", id] as const,
+    versions: (userId: string, id: string) => [scope.private, userId, "versions", id] as const,
+    teams: (userId: string) => [scope.private, userId, "teams"] as const,
+    members: (userId: string, teamId: string) => [scope.private, userId, "members", teamId] as const,
+    invites: (userId: string, teamId: string) => [scope.private, userId, "invites", teamId] as const,
+    tokens: (userId: string) => [scope.private, userId, "tokens"] as const,
+  },
+} as const;

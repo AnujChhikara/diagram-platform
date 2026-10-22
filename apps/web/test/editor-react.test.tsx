@@ -1,0 +1,165 @@
+// @vitest-environment jsdom
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { EditorView } from "@codemirror/view";
+import { undo, redo } from "@codemirror/commands";
+import { EditorPage } from "../src/features/editor/EditorPage.tsx";
+import * as api from "../src/shared/api.ts";
+import * as cloud from "../src/shared/cloud.ts";
+
+const auth = vi.hoisted(() => ({ id: "", disposals: vi.fn(), schedule: vi.fn(), disconnect: vi.fn() }));
+vi.mock("../src/components/AuthGate.tsx", () => ({ AuthGate: ({ children }: { children: (user: { id: string }) => React.ReactNode }) => children({ id: auth.id }) }));
+vi.mock("../src/shared/api.ts", async (original) => ({ ...await original<typeof api>(), loadExamples: vi.fn(), renderDiagram: vi.fn() }));
+vi.mock("../src/shared/cloud.ts", async (original) => ({
+  ...await original<typeof cloud>(), listTeams: vi.fn(), listRemote: vi.fn(),
+  CloudSync: class {
+    schedule = auth.schedule;
+    dispose = auth.disposals;
+    isSaved = () => false;
+    flush = async () => {};
+    idOf = () => undefined;
+    isShared = () => false;
+  },
+}));
+vi.mock("../src/shared/ui.ts", async (original) => ({ ...await original<typeof import("../src/shared/ui.ts")>(), loadPolyfills: vi.fn(), toast: vi.fn() }));
+
+function mount(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+  const result = render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/editor"]}><EditorPage /></MemoryRouter></QueryClientProvider>);
+  return { ...result, client };
+}
+function editor(): EditorView {
+  const element = document.querySelector<HTMLElement>(".cm-editor")!;
+  return EditorView.findFromDOM(element)!;
+}
+beforeEach(() => {
+  vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); auth.id = "";
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect = auth.disconnect; });
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => setTimeout(() => callback(0), 0));
+  vi.stubGlobal("cancelAnimationFrame", clearTimeout);
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+  URL.createObjectURL = vi.fn(() => "blob:preview"); URL.revokeObjectURL = vi.fn();
+  HTMLDialogElement.prototype.close = vi.fn();
+  HTMLElement.prototype.hidePopover = vi.fn();
+  vi.mocked(api.loadExamples).mockResolvedValue({ "place-order.dg": 'sequence "Order"\nAlice -> Bob "Hi"\n', "second.dg": 'flow "Second"\n' });
+  vi.mocked(api.renderDiagram).mockResolvedValue({ ok: true, svg: "<svg />", width: 100, height: 100, kind: "sequence", diagnostics: [] });
+  vi.mocked(cloud.listTeams).mockResolvedValue([]);
+  vi.mocked(cloud.listRemote).mockResolvedValue({ sources: { "one.dg": 'flow "One"\n' }, diagrams: [], role: "owner" });
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+describe("React workbench lifecycle", () => {
+  it("mounts once per entry, disposes CodeMirror and observer, and reopens the local draft", async () => {
+    const first = mount();
+    await waitFor(() => expect(editor().state.doc.toString()).toContain('sequence "Order"'));
+    expect(document.querySelectorAll(".cm-editor")).toHaveLength(1);
+    expect(document.querySelector(".site-header")).toBeNull();
+    const view = editor();
+    view.dispatch({ changes: { from: view.state.doc.length, insert: "# my draft\n" } });
+    const destroy = vi.spyOn(view, "destroy");
+    first.unmount();
+    expect(destroy).toHaveBeenCalledOnce(); expect(auth.disconnect).toHaveBeenCalled();
+    expect(URL.revokeObjectURL).toHaveBeenCalled();
+    mount();
+    await waitFor(() => expect(editor().state.doc.toString()).toContain("# my draft"));
+    expect(document.querySelectorAll(".cm-editor")).toHaveLength(1);
+  });
+  it("keeps each file's undo and redo state when switching tabs", async () => {
+    mount(); await screen.findByRole("button", { name: "place-order.dg" });
+    const view = editor();
+    view.dispatch({ changes: { from: view.state.doc.length, insert: "# saved history\n" } });
+    fireEvent.change(screen.getByLabelText("File"), { target: { value: "second.dg" } });
+    fireEvent.change(screen.getByLabelText("File"), { target: { value: "place-order.dg" } });
+    expect(editor().state.doc.toString()).toContain("saved history");
+    expect(undo(editor())).toBe(true); expect(editor().state.doc.toString()).not.toContain("saved history");
+    expect(redo(editor())).toBe(true); expect(editor().state.doc.toString()).toContain("saved history");
+  });
+  it("ignores late initialization after disposal and removes global drop listeners", async () => {
+    let finish!: (files: api.Files) => void;
+    vi.mocked(api.loadExamples).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const first = mount(); const root = document.querySelector<HTMLElement>(".editor-workbench")!;
+    first.unmount(); finish({ "place-order.dg": "flow\n" });
+    await Promise.resolve(); await Promise.resolve();
+    fireEvent.dragEnter(window, { dataTransfer: { types: ["Files"] } });
+    expect(root.dataset.dropping).toBeUndefined();
+    expect(api.renderDiagram).not.toHaveBeenCalled();
+    expect(localStorage.getItem("dg:workspace")).toBeNull();
+  });
+  it("keeps unsaved journals per account and never restores another user's draft", async () => {
+    auth.id = "alice"; const first = mount();
+    await waitFor(() => expect(editor().state.doc.toString()).toContain('flow "One"'));
+    editor().dispatch({ changes: { from: 0, insert: "# Alice private\n" } });
+    first.unmount(); expect(auth.disposals).toHaveBeenCalledOnce();
+    expect(localStorage.getItem("dg:cloud-draft:alice:")).toContain("Alice private");
+    auth.id = "bob"; const second = mount();
+    await waitFor(() => expect(editor().state.doc.toString()).toContain('flow "One"'));
+    expect(editor().state.doc.toString()).not.toContain("Alice private");
+    second.unmount(); auth.id = "alice"; mount();
+    await waitFor(() => expect(editor().state.doc.toString()).toContain("Alice private"));
+  });
+  it("fails closed on cloud load failure without opening browser-only examples", async () => {
+    auth.id = "alice"; vi.mocked(cloud.listRemote).mockRejectedValue(new Error("Cloud unavailable"));
+    mount(); await screen.findByText("Cloud unavailable");
+    expect(api.loadExamples).not.toHaveBeenCalled();
+    expect(editor().state.readOnly).toBe(true);
+    expect(auth.schedule).not.toHaveBeenCalled();
+  });
+  it("keeps a conflicting unsaved draft without writing over newer cloud changes", async () => {
+    auth.id = "alice";
+    localStorage.setItem("dg:cloud-draft:alice:", JSON.stringify({ files: { "one.dg": "flow \"My unsaved edit\"\n" }, active: "one.dg", base: { "one.dg": "flow \"Old\"\n" } }));
+    mount();
+    await waitFor(() => expect(editor().state.doc.toString()).toContain("My unsaved edit"));
+    expect(auth.schedule).not.toHaveBeenCalled();
+    expect(await screen.findByText(/Changed elsewhere; your draft is preserved/)).toBeTruthy();
+    expect(localStorage.getItem("dg:cloud-draft:alice:")).toContain("My unsaved edit");
+  });
+  it("retries a failed workspace entry with a new editor lifecycle", async () => {
+    auth.id = "alice"; vi.mocked(cloud.listRemote).mockRejectedValueOnce(new Error("Temporary failure"));
+    mount(); fireEvent.click(await screen.findByRole("button", { name: "Retry loading workspace" }));
+    await waitFor(() => expect(editor().state.doc.toString()).toContain('flow "One"'));
+    expect(document.querySelectorAll(".cm-editor")).toHaveLength(1);
+  });
+  it("keeps viewer workspaces read only and skips pending example handoffs", async () => {
+    auth.id = "viewer"; vi.mocked(cloud.listRemote).mockResolvedValue({ sources: { "one.dg": "flow\n" }, diagrams: [], role: "viewer" });
+    sessionStorage.setItem("dg:open-in-editor", JSON.stringify({ name: "injected.dg", source: "flow\n" }));
+    mount(); await waitFor(() => expect(editor().state.doc.toString()).toBe("flow\n"));
+    expect(editor().state.readOnly).toBe(true);
+    expect(auth.schedule).not.toHaveBeenCalled();
+    expect(localStorage.getItem("dg:cloud-draft:viewer:")).toBeNull();
+  });
+
+  it("initializes under actual StrictMode with one shared QueryClient after an aborted first entry", async () => {
+    auth.id = "alice";
+    vi.mocked(cloud.listTeams).mockImplementationOnce((signal) => new Promise((_resolve, reject) => {
+      signal?.addEventListener("abort", () => queueMicrotask(() => reject(new DOMException("Aborted", "AbortError"))), { once: true });
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<React.StrictMode><QueryClientProvider client={client}><MemoryRouter initialEntries={["/editor"]}><EditorPage /></MemoryRouter></QueryClientProvider></React.StrictMode>);
+    await waitFor(() => expect(editor().state.doc.toString()).toContain('flow "One"'));
+    expect(cloud.listTeams).toHaveBeenCalledTimes(2);
+    expect(document.querySelectorAll(".cm-editor")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Retry loading workspace" })).toBeNull();
+  });
+  it("starts a fresh source request when remounting immediately with the same QueryClient", async () => {
+    auth.id = "alice";
+    let firstSignal: AbortSignal | undefined;
+    vi.mocked(cloud.listRemote).mockImplementationOnce((_space, signal) => {
+      firstSignal = signal;
+      return new Promise((_resolve, reject) => {
+        signal?.addEventListener("abort", () => queueMicrotask(() => reject(new DOMException("Aborted", "AbortError"))), { once: true });
+      });
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const first = mount(client);
+    await waitFor(() => expect(cloud.listRemote).toHaveBeenCalledOnce());
+    first.unmount(); mount(client);
+    expect(firstSignal?.aborted).toBe(true);
+    await waitFor(() => expect(editor().state.doc.toString()).toContain('flow "One"'));
+    expect(cloud.listRemote).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("button", { name: "Retry loading workspace" })).toBeNull();
+  });
+
+});

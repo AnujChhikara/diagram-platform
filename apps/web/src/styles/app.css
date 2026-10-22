@@ -1,0 +1,201 @@
+/* Styles that belong to the app shell: the shared header slot, the route
+   gates, the landing-page refinements and the small shared bits. */
+
+html {
+  /* The gutter stays the same on every page, so going from a scrolling page
+     to the editor never moves the content sideways. */
+  scrollbar-gutter: stable;
+}
+
+/* The account slot keeps its size whatever the session is doing, so the theme
+   toggle and the navigation never move while the sign-in is being checked. */
+.account-slot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: none;
+  min-width: 84px;
+  min-height: 34px;
+}
+
+.account-slot[data-state="pending"] .avatar-placeholder,
+.account-slot[data-state="error"] .avatar-alert {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--text-faint);
+  font-size: 13px;
+  font-weight: 650;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+.account-slot[data-state="error"] .avatar-alert {
+  cursor: pointer;
+  color: var(--pencil);
+  border: 0;
+}
+
+.account-slot[data-state="signed-out"] .account-signin {
+  width: 84px;
+}
+
+/* The route gates. They are plain, centred panels: the page is locked until
+   the server says who you are. */
+.gate-panel {
+  width: min(560px, 100% - 32px);
+  margin: 64px auto;
+  padding: 28px;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.gate-panel .gate-title {
+  margin: 0;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+
+.gate-panel .gate-lead {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.gate-panel .gate-note {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* A quiet secondary button: an outline, not a filled block. */
+.btn-outline {
+  background: transparent;
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.btn-outline:hover,
+.btn-outline:focus-visible {
+  border-color: var(--text);
+  background: var(--surface-2);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-outline:hover {
+    background: var(--surface-2);
+  }
+}
+
+/* The hero: one soft, static wash behind the words. No motion, no beams,
+   nothing behind the drawing itself. */
+.intro-copy {
+  position: relative;
+  isolation: isolate;
+}
+
+.intro-copy::before {
+  content: "";
+  position: absolute;
+  inset: -40px -48px -8px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 0%, light-dark(#f2f3f6, #17181b) 0%, transparent 72%);
+}
+
+/* Where it goes: one card per destination. */
+.destinations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(228px, 1fr));
+  gap: 14px;
+}
+
+.destination-card {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  transition: border-color 150ms ease;
+}
+
+.destination-card:hover,
+.destination-card:focus-within {
+  border-color: var(--border-strong);
+}
+
+.destination-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 2px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.destination-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.destination-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+
+.destination-detail {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.destination-action {
+  margin-top: 4px;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 560;
+  text-decoration: none;
+}
+
+.destination-action:hover,
+.destination-action:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .destinations {
+    grid-template-columns: 1fr;
+  }
+
+  .intro-copy::before {
+    inset-inline: -16px;
+  }
+}
+
+/* The shared header remains mounted above the route-owned workbench. */
+.editor-workbench {
+  min-height: 0;
+  height: calc(100dvh - var(--header-height));
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+
+@media (max-width: 760px) {
+  .editor-workbench { height: auto; overflow: visible; }
+}

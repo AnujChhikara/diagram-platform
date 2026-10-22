@@ -39,7 +39,9 @@ export type RenderResult = {
   diagnostics: Diagnostic[];
 };
 
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  constructor(message: string, readonly status?: number) { super(message); }
+}
 
 async function post(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
   const init: RequestInit = {
@@ -49,9 +51,9 @@ async function post(path: string, body: unknown, signal?: AbortSignal): Promise<
   };
   if (signal) init.signal = signal;
   const response = await fetch(path, init);
-  if (response.status >= 500 || response.status === 400 || response.status === 404) {
+  if (!response.ok && response.status !== 422) {
     const detail = await response.json().catch(() => ({ error: response.statusText }));
-    throw new ApiError((detail as { error?: string }).error ?? `request failed (${response.status})`);
+    throw new ApiError((detail as { error?: string }).error ?? `request failed (${response.status})`, response.status);
   }
   return response;
 }
@@ -76,14 +78,15 @@ export async function pngDiagram(
   files: Files,
   entry: string,
   options: { theme: "light" | "dark"; scale?: number; docs?: boolean; format?: "png" | "jpeg" | "pdf"; source?: boolean },
+  signal?: AbortSignal,
 ): Promise<Blob> {
-  const response = await post("/api/file", { files, entry, ...options });
+  const response = await post("/api/file", { files, entry, ...options }, signal);
   if (!response.ok) throw new ApiError("fix the errors in the diagram first");
   return response.blob();
 }
 
-export async function loadExamples(): Promise<Files> {
-  const response = await fetch("/api/examples");
+export async function loadExamples(signal?: AbortSignal): Promise<Files> {
+  const response = await fetch("/api/examples", { signal });
   if (!response.ok) throw new ApiError("could not load the examples");
   return ((await response.json()) as { files: Files }).files;
 }

@@ -76,3 +76,90 @@ describe("cloud sync in a team workspace", () => {
     expect(calls[0]!.body).toEqual({ name: "x.dg", source: "flow", space: "t:team-1" });
   });
 });
+
+describe("cloud sync disposal", () => {
+  it("cancels scheduled saves when leaving the editor", async () => {
+    vi.useFakeTimers();
+    try {
+      const calls = fakeServer(() => json(diagram("a.dg", "a-id")));
+      const state = vi.fn();
+      const sync = new CloudSync(undefined, { diagrams: [], sources: {} }, state, vi.fn());
+      sync.schedule({ "a.dg": "flow" });
+      sync.dispose();
+      await vi.runAllTimersAsync();
+      await sync.flush();
+      expect(calls).toHaveLength(0);
+      expect(state).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("ignores late answers and never sends later writes under a changed session", async () => {
+    let reply!: (value: Response) => void;
+    const fetcher = vi.fn((_path: string, _init: RequestInit) => new Promise<Response>((resolve) => { reply = resolve; }));
+    vi.stubGlobal("fetch", fetcher);
+    const state = vi.fn();
+    const sync = new CloudSync(undefined, { diagrams: [], sources: {} }, state, vi.fn());
+    sync.schedule({ "a.dg": "flow", "b.dg": "flow" });
+    const running = sync.flush();
+    sync.dispose();
+    expect(fetcher.mock.calls[0]![1].signal!.aborted).toBe(true);
+    reply(json(diagram("a.dg", "a-id")));
+    await running;
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(sync.idOf("a.dg")).toBeUndefined();
+    expect(state).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("cloud sync does not replay unsafe writes", () => {
+  it.each([401, 403])("stops retries on %i", async (status) => {
+    vi.useFakeTimers();
+    try {
+      const calls = fakeServer(() => json({error:"not permitted"}, status));
+      const sync = new CloudSync(undefined, {diagrams:[diagram("a.dg","a-id")],sources:{"a.dg":"flow"}}, vi.fn(), vi.fn());
+      sync.schedule({"a.dg":"flow\n# changed"});
+      await sync.flush();
+      await vi.advanceTimersByTimeAsync(30_000);
+      await sync.flush(); // visibility changes must not replay a rejected write either
+      expect(calls).toHaveLength(1);
+      sync.dispose();
+    } finally {vi.useRealTimers();}
+  });
+  it("does not replay a create whose response was lost", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetcher = vi.fn(async () => {throw new TypeError("response lost");});
+      vi.stubGlobal("fetch", fetcher);
+      const sync = new CloudSync(undefined,{diagrams:[],sources:{}},vi.fn(),vi.fn());
+      sync.schedule({"new.dg":"flow"});
+      await sync.flush();
+      await vi.advanceTimersByTimeAsync(30_000);
+      await sync.flush();
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      sync.dispose();
+    } finally {vi.useRealTimers();}
+  });
+});
+
+
+it("serializes simultaneous flush requests behind a pending save", async () => {
+  let release!: (value: Response) => void;
+  let version = 1;
+  const fetcher = vi.fn(async () => {
+    version += 1;
+    if (version === 2) return new Promise<Response>((resolve) => { release = resolve; });
+    return json(diagram("a.dg", "a-id", version));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const sync = new CloudSync(undefined,{diagrams:[diagram("a.dg","a-id")],sources:{"a.dg":"flow"}},vi.fn(),vi.fn());
+  sync.schedule({"a.dg":"flow\n# first"});
+  const first = sync.flush();
+  sync.schedule({"a.dg":"flow\n# latest"});
+  const second = sync.flush();
+  const third = sync.flush();
+  release(json(diagram("a.dg","a-id",2)));
+  await Promise.all([first,second,third]);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(sync.isSaved({"a.dg":"flow\n# latest"})).toBe(true);
+  sync.dispose();
+});

@@ -28,31 +28,14 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
-let status: Promise<CloudStatus> | undefined;
-
-export function cloudStatus(): Promise<CloudStatus> {
-  status ??= fetch("/api/me", { credentials: "same-origin" })
-    .then(async (response) => {
-      if (!response.ok) return { available: false, user: null, google: false };
-      const body = (await response.json()) as { cloud?: boolean; user: Account | null; google: boolean };
-      return { available: body.cloud === true, user: body.user, google: body.google };
-    })
-    .catch(() => ({ available: false, user: null, google: false }));
-  return status;
-}
-
-export function signInUrl(): string {
-  return `/auth/google?return=${encodeURIComponent(location.pathname + location.search)}`;
-}
-
 export async function signOut(): Promise<void> {
   await call("/auth/logout", { method: "POST" });
 }
 
 export type Role = "owner" | "editor" | "viewer";
 
-export async function listRemote(space?: string): Promise<{ diagrams: RemoteDiagram[]; sources: Files; role: Role }> {
-  return call(`/api/diagrams?sources=1${space ? `&space=${encodeURIComponent(space)}` : ""}`);
+export async function listRemote(space?: string, signal?: AbortSignal): Promise<{ diagrams: RemoteDiagram[]; sources: Files; role: Role }> {
+  return call(`/api/diagrams?sources=1${space ? `&space=${encodeURIComponent(space)}` : ""}`, { signal });
 }
 
 export async function shareRemote(id: string, on: boolean): Promise<{ url: string | null }> {
@@ -61,24 +44,24 @@ export async function shareRemote(id: string, on: boolean): Promise<{ url: strin
 
 export type Version = { version: number; size: number; createdAt: number };
 
-export async function listVersions(id: string): Promise<Version[]> {
-  return (await call<{ versions: Version[] }>(`/api/diagrams/${id}/versions`)).versions;
+export async function listVersions(id: string, signal?: AbortSignal): Promise<Version[]> {
+  return (await call<{ versions: Version[] }>(`/api/diagrams/${id}/versions`, { signal })).versions;
 }
 
-export async function readVersion(id: string, version: number): Promise<string> {
-  return (await call<{ source: string }>(`/api/diagrams/${id}/versions/${version}`)).source;
+export async function readVersion(id: string, version: number, signal?: AbortSignal): Promise<string> {
+  return (await call<{ source: string }>(`/api/diagrams/${id}/versions/${version}`, { signal })).source;
 }
 
-export async function listSummaries(space?: string): Promise<{ diagrams: RemoteDiagram[]; role: Role }> {
-  return call(`/api/diagrams${space ? `?space=${encodeURIComponent(space)}` : ""}`);
+export async function listSummaries(space?: string, signal?: AbortSignal): Promise<{ diagrams: RemoteDiagram[]; role: Role }> {
+  return call(`/api/diagrams${space ? `?space=${encodeURIComponent(space)}` : ""}`, { signal });
 }
 
 export type Team = { id: string; name: string; role: Role; members: number; space: string };
 export type Member = { userId: string; name: string | null; email: string; avatarUrl: string | null; role: Role; joinedAt: number };
 export type TeamInvite = { id: string; role: Role; createdAt: number; expiresAt: number };
 
-export async function listTeams(): Promise<Team[]> {
-  return (await call<{ teams: Team[] }>("/api/teams")).teams;
+export async function listTeams(signal?: AbortSignal): Promise<Team[]> {
+  return (await call<{ teams: Team[] }>("/api/teams", { signal })).teams;
 }
 
 export async function createTeam(name: string): Promise<Team> {
@@ -93,8 +76,8 @@ export async function deleteTeam(id: string): Promise<void> {
   await call(`/api/teams/${id}`, { method: "DELETE" });
 }
 
-export async function listMembers(id: string): Promise<Member[]> {
-  return (await call<{ members: Member[] }>(`/api/teams/${id}/members`)).members;
+export async function listMembers(id: string, signal?: AbortSignal): Promise<Member[]> {
+  return (await call<{ members: Member[] }>(`/api/teams/${id}/members`, { signal })).members;
 }
 
 export async function setMemberRole(id: string, userId: string, role: Role): Promise<void> {
@@ -105,8 +88,8 @@ export async function removeMember(id: string, userId: string): Promise<void> {
   await call(`/api/teams/${id}/members/${encodeURIComponent(userId)}`, { method: "DELETE" });
 }
 
-export async function listInvites(id: string): Promise<TeamInvite[]> {
-  return (await call<{ invites: TeamInvite[] }>(`/api/teams/${id}/invites`)).invites;
+export async function listInvites(id: string, signal?: AbortSignal): Promise<TeamInvite[]> {
+  return (await call<{ invites: TeamInvite[] }>(`/api/teams/${id}/invites`, { signal })).invites;
 }
 
 export async function createInvite(id: string, role: Role): Promise<TeamInvite & { url: string }> {
@@ -117,8 +100,8 @@ export async function revokeInvite(id: string, inviteId: string): Promise<void> 
   await call(`/api/teams/${id}/invites/${inviteId}`, { method: "DELETE" });
 }
 
-export async function describeInvite(token: string): Promise<{ team: string; role: Role; expiresAt: number; member: boolean }> {
-  return call(`/api/invites/${encodeURIComponent(token)}`);
+export async function describeInvite(token: string, signal?: AbortSignal): Promise<{ team: string; role: Role; expiresAt: number; member: boolean }> {
+  return call(`/api/invites/${encodeURIComponent(token)}`, { signal });
 }
 
 export async function acceptInvite(token: string): Promise<Team> {
@@ -129,10 +112,10 @@ export async function deleteRemote(id: string): Promise<void> {
   await call(`/api/diagrams/${id}`, { method: "DELETE" });
 }
 
-export type SharedDiagram = { name: string; title: string | null; kind: string; updatedAt: number; source: string; owned: boolean; image: string; png: string };
+export type SharedDiagram = { name: string; title: string | null; kind: string; updatedAt: number; source: string; owned: boolean; space?: string; image: string; png: string };
 
-export async function sharedDiagram(token: string): Promise<SharedDiagram> {
-  return call(`/api/shared/${encodeURIComponent(token)}`);
+export async function sharedDiagram(token: string, signal?: AbortSignal): Promise<SharedDiagram> {
+  return call(`/api/shared/${encodeURIComponent(token)}`, { signal });
 }
 
 export async function copyShared(token: string): Promise<{ name: string }> {
@@ -141,8 +124,8 @@ export async function copyShared(token: string): Promise<{ name: string }> {
 
 export type ApiToken = { id: string; name: string; prefix: string; createdAt: number; lastUsedAt: number | null };
 
-export async function listTokens(): Promise<ApiToken[]> {
-  return (await call<{ tokens: ApiToken[] }>("/api/tokens")).tokens;
+export async function listTokens(signal?: AbortSignal): Promise<ApiToken[]> {
+  return (await call<{ tokens: ApiToken[] }>("/api/tokens", { signal })).tokens;
 }
 
 export async function createToken(name: string): Promise<ApiToken & { token: string }> {
@@ -161,8 +144,8 @@ export async function readRemote(id: string): Promise<RemoteDiagram & { source: 
   return call(`/api/diagrams/${id}`);
 }
 
-export async function createRemote(name: string, source: string, space?: string): Promise<RemoteDiagram> {
-  return call("/api/diagrams", { method: "POST", body: JSON.stringify({ name, source, ...(space ? { space } : {}) }) });
+export async function createRemote(name: string, source: string, space?: string, signal?: AbortSignal): Promise<RemoteDiagram> {
+  return call("/api/diagrams", { method: "POST", signal, body: JSON.stringify({ name, source, ...(space ? { space } : {}) }) });
 }
 
 export function thumbUrl(diagram: RemoteDiagram): string {
@@ -177,6 +160,19 @@ export class CloudSync {
   private running: Promise<void> | undefined;
   private latest: Files = {};
   private checkpoints = new Set<string>();
+  private disposed = false;
+  private paused = false;
+  private readonly controller = new AbortController();
+
+  dispose(): void {
+    this.disposed = true;
+    clearTimeout(this.timer);
+    this.controller.abort();
+  }
+
+  private assertActive(): void {
+    if (this.disposed) throw new DOMException("Editor closed", "AbortError");
+  }
 
   constructor(
     private readonly space: string | undefined,
@@ -187,6 +183,11 @@ export class CloudSync {
     for (const diagram of initial.diagrams) {
       this.remote.set(diagram.name, { id: diagram.id, version: diagram.version, source: initial.sources[diagram.name] ?? "", shared: diagram.shared });
     }
+  }
+
+  isSaved(files: Files): boolean {
+    return !this.disposed && Object.keys(files).length === this.remote.size &&
+      Object.entries(files).every(([name, source]) => this.remote.get(name)?.source === source);
   }
 
   idOf(name: string): string | undefined {
@@ -207,11 +208,15 @@ export class CloudSync {
   }
 
   async rename(from: string, to: string): Promise<{ files: Files; updated: string[] }> {
+    this.assertActive();
     await this.flush();
+    this.assertActive();
     const known = this.remote.get(from);
     if (!known) throw new CloudError(404, "save the file before renaming it");
-    const result = await call<RemoteDiagram & { updated: string[] }>(`/api/diagrams/${known.id}`, { method: "PATCH", body: JSON.stringify({ name: to }) });
-    const fresh = await listRemote(this.space);
+    const result = await call<RemoteDiagram & { updated: string[] }>(`/api/diagrams/${known.id}`, { method: "PATCH", signal: this.controller.signal, body: JSON.stringify({ name: to }) });
+    this.assertActive();
+    const fresh = await listRemote(this.space, this.controller.signal);
+    this.assertActive();
     this.remote.clear();
     for (const diagram of fresh.diagrams) {
       this.remote.set(diagram.name, { id: diagram.id, version: diagram.version, source: fresh.sources[diagram.name] ?? "", shared: diagram.shared });
@@ -221,7 +226,9 @@ export class CloudSync {
   }
 
   schedule(files: Files): void {
+    if (this.disposed) return;
     this.latest = { ...files };
+    this.paused = false;
     clearTimeout(this.timer);
     this.onState("saving");
     this.timer = setTimeout(() => void this.flush(), SYNC_DELAY_MS);
@@ -229,32 +236,46 @@ export class CloudSync {
 
   async flush(): Promise<void> {
     clearTimeout(this.timer);
-    if (this.running) await this.running;
+    if (this.disposed || this.paused) return;
+    if (this.running) {
+      await this.running;
+      return this.flush();
+    }
     this.running = this.push(this.latest).finally(() => (this.running = undefined));
     return this.running;
   }
 
   private async push(files: Files): Promise<void> {
+    let mayRetry = true;
     try {
       for (const [name, source] of Object.entries(files)) {
+        this.assertActive();
         const known = this.remote.get(name);
         if (!known) {
-          const created = await createRemote(name, source, this.space);
+          // A lost POST response may already have created the file. Never replay it automatically.
+          mayRetry = false;
+          const created = await createRemote(name, source, this.space, this.controller.signal);
+          this.assertActive();
+          mayRetry = true;
           this.remote.set(name, { id: created.id, version: created.version, source, shared: false });
         } else if (known.source !== source) {
           const checkpoint = this.checkpoints.has(name);
-          const saved = await call<RemoteDiagram>(`/api/diagrams/${known.id}`, { method: "PUT", body: JSON.stringify({ source, version: known.version, checkpoint }) });
+          const saved = await call<RemoteDiagram>(`/api/diagrams/${known.id}`, { method: "PUT", signal: this.controller.signal, body: JSON.stringify({ source, version: known.version, checkpoint }) });
+          this.assertActive();
           this.checkpoints.delete(name);
           this.remote.set(name, { ...known, version: saved.version, source });
         }
       }
       for (const [name, known] of [...this.remote]) {
+        this.assertActive();
         if (name in files) continue;
-        await call(`/api/diagrams/${known.id}`, { method: "DELETE" });
+        await call(`/api/diagrams/${known.id}`, { method: "DELETE", signal: this.controller.signal });
+        this.assertActive();
         this.remote.delete(name);
       }
-      this.onState("saved");
+      if (!this.disposed) this.onState("saved");
     } catch (error) {
+      if (this.disposed) return;
       if (error instanceof CloudError && error.status === 409 && error.message.includes("changed somewhere else")) {
         this.onState("error", error.message);
         this.onConflict();
@@ -262,6 +283,10 @@ export class CloudSync {
       }
       this.onState("error", error instanceof Error ? error.message : "could not save");
       clearTimeout(this.timer);
+      if (!mayRetry || (error instanceof CloudError && error.status >= 400 && error.status < 500)) {
+        this.paused = true;
+        return;
+      }
       this.timer = setTimeout(() => void this.flush(), RETRY_DELAY_MS);
     }
   }

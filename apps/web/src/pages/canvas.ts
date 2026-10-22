@@ -26,13 +26,14 @@ type Drag = {
   next?: string;
 };
 
-export type Canvas = { show: (result: RenderResult) => void; clear: () => void; dragging: () => boolean; layout: () => void };
+export type Canvas = { show: (result: RenderResult) => void; clear: () => void; dragging: () => boolean; layout: () => void; dispose: () => void };
 
 function snap(value: number, free: boolean): number {
   return free ? Math.round(value) : Math.round(value / GRID) * GRID;
 }
 
 export function createCanvas(host: CanvasHost): Canvas {
+  let disposed = false;
   let handles: NodeHandle[] = [];
   let offset = { x: 0, y: 0 };
   let drag: Drag | undefined;
@@ -62,7 +63,7 @@ export function createCanvas(host: CanvasHost): Canvas {
     inflight = true;
     try {
       const result = await host.preview(next);
-      if (result?.svg && result.offset && drag) {
+      if (!disposed && result?.svg && result.offset && drag) {
         host.showLive(result);
         const scale = host.scale();
         host.image.style.translate = `${(offset.x - result.offset.x) * scale}px ${(offset.y - result.offset.y) * scale}px`;
@@ -164,13 +165,22 @@ export function createCanvas(host: CanvasHost): Canvas {
 
   return {
     show(result) {
-      if (drag) return;
+      if (disposed || drag) return;
       const focused = (document.activeElement as HTMLElement | null)?.dataset?.id;
       handles = result.handles ?? [];
       offset = result.offset ?? { x: 0, y: 0 };
       host.image.style.translate = "";
       host.layer.replaceChildren(...handles.map(element));
       if (focused !== undefined) host.layer.querySelector<HTMLElement>(`[data-id="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+    },
+    dispose() {
+      disposed = true;
+      drag = undefined;
+      queued = undefined;
+      handles = [];
+      host.layer.replaceChildren();
+      delete host.layer.dataset.dragging;
+      host.image.style.translate = "";
     },
     clear() {
       handles = [];

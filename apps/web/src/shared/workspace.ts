@@ -16,15 +16,18 @@ export function rememberSpace(space: string): void {
   writeStorage(SPACE_KEY, space);
 }
 
-export async function workspaces(): Promise<{ teams: Team[]; current: Workspace }> {
-  const teams = await listTeams().catch(() => []);
+export async function workspaces(signal?: AbortSignal): Promise<{ teams: Team[]; current: Workspace }> {
+  const teams = await listTeams(signal);
   const wanted = chosenSpace();
   const team = teams.find((item) => item.space === wanted);
-  if (wanted !== PERSONAL && !team) rememberSpace(PERSONAL);
+  if (wanted !== PERSONAL && !team) {
+    if (new URLSearchParams(location.search).has("space")) throw new Error("You do not have access to this workspace");
+    rememberSpace(PERSONAL);
+  }
   return { teams, current: team ? { space: team.space, name: team.name, role: team.role } : { space: PERSONAL, name: "Personal", role: "owner" } };
 }
 
-export function spaceSelect(teams: readonly Team[], current: string, onChange: (space: string) => void): HTMLSelectElement {
+export function spaceSelect(teams: readonly Team[], current: string, onChange: (space: string) => void, navigate?: (path: string) => void): HTMLSelectElement {
   const select = document.createElement("select");
   select.className = "select space-select";
   select.setAttribute("aria-label", "Workspace");
@@ -33,7 +36,8 @@ export function spaceSelect(teams: readonly Team[], current: string, onChange: (
   select.append(new Option("Manage teams…", MANAGE));
   select.addEventListener("change", () => {
     if (select.value === MANAGE) {
-      location.href = "/teams.html";
+      if (navigate) navigate("/teams");
+      else location.href = "/teams";
       return;
     }
     rememberSpace(select.value);

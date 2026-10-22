@@ -1,0 +1,83 @@
+import { lazy, Suspense, useEffect } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { PageBoundary } from "../components/PageBoundary.tsx";
+import { Header } from "../components/Header.tsx";
+import { Footer } from "../components/Footer.tsx";
+import { paths } from "./paths.ts";
+import { useSessionReconciler } from "./session.ts";
+
+const HomePage = lazy(() => import("../features/home/HomePage.tsx").then((m) => ({ default: m.HomePage })));
+const DocsPage = lazy(() => import("../features/docs/DocsPage.tsx").then((m) => ({ default: m.DocsPage })));
+const AgentsPage = lazy(() => import("../features/agents/AgentsPage.tsx").then((m) => ({ default: m.AgentsPage })));
+const DiagramsPage = lazy(() => import("../features/diagrams/DiagramsPage.tsx").then((m) => ({ default: m.DiagramsPage })));
+const TeamsPage = lazy(() => import("../features/teams/TeamsPage.tsx").then((m) => ({ default: m.TeamsPage })));
+const SharePage = lazy(() => import("../features/share/SharePage.tsx").then((m) => ({ default: m.SharePage })));
+const EditorPage = lazy(() => import("../features/editor/EditorPage.tsx").then((m) => ({ default: m.EditorPage })));
+const NotFoundPage = lazy(() => import("../features/misc/NotFoundPage.tsx").then((m) => ({ default: m.NotFoundPage })));
+
+/** An old `.html` link lands on the canonical path, query and hash intact. */
+function LegacyRedirect({ to }: { to: string }) {
+  const location = useLocation();
+  return <Navigate to={{ pathname: to, search: location.search, hash: location.hash }} replace />;
+}
+
+function ScrollToHash() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (!hash) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    let id: string;
+    try { id = decodeURIComponent(hash.slice(1)); } catch { return; }
+    const scroll = (): boolean => {
+      const element = document.getElementById(id);
+      if (!element) return false;
+      element.scrollIntoView();
+      return true;
+    };
+    if (scroll()) return;
+    // Lazy routes can arrive after any network delay. Observe their mount,
+    // then disconnect, instead of keeping a route-owned polling loop alive.
+    const observer = new MutationObserver(() => { if (scroll()) observer.disconnect(); });
+    observer.observe(document.getElementById("root") ?? document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [pathname, hash]);
+  return null;
+}
+
+export function App() {
+  useSessionReconciler();
+  const location = useLocation();
+  const showFooter = location.pathname.replace(/\/+$/, "") !== paths.editor;
+  return (
+    <>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <Header />
+      <ScrollToHash />
+      <PageBoundary key={location.pathname}>
+      <Suspense fallback={<div className="app-loading" aria-busy="true" />}>
+        <Routes>
+          <Route path={paths.home} element={<HomePage />} />
+          <Route path={paths.docs} element={<DocsPage />} />
+          <Route path={paths.agents} element={<AgentsPage />} />
+          <Route path={paths.diagrams} element={<DiagramsPage />} />
+          <Route path={paths.teams} element={<TeamsPage />} />
+          <Route path="/s/:token" element={<SharePage />} />
+          <Route path={paths.editor} element={<EditorPage />} />
+          <Route path="/index.html" element={<LegacyRedirect to={paths.home} />} />
+          <Route path="/editor.html" element={<LegacyRedirect to={paths.editor} />} />
+          <Route path="/docs.html" element={<LegacyRedirect to={paths.docs} />} />
+          <Route path="/agents.html" element={<LegacyRedirect to={paths.agents} />} />
+          <Route path="/diagrams.html" element={<LegacyRedirect to={paths.diagrams} />} />
+          <Route path="/teams.html" element={<LegacyRedirect to={paths.teams} />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Suspense>
+      </PageBoundary>
+      {showFooter ? <Footer /> : null}
+    </>
+  );
+}
