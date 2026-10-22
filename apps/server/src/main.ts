@@ -1,0 +1,82 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { fileURLToPath } from "node:url";
+import { BadRequest, CONTENT_TYPES, formatSource, importAny, importFromMermaid, mermaidFor, loadExamples, readPngRequest, readRenderRequest, render, renderPng } from "./api.ts";
+
+const HOST = process.env.DG_API_HOST ?? "127.0.0.1";
+const PORT = Number(process.env.DG_API_PORT ?? 5180);
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
+const REQUEST_TIMEOUT_MS = 30_000;
+const EXAMPLES_DIR = fileURLToPath(new URL("../../../examples", import.meta.url));
+
+type Handler = (body: unknown) => Promise<unknown>;
+
+const routes: Record<string, Handler> = {
+  "POST /api/render": async (body) => render(readRenderRequest(body)),
+  "POST /api/format": async (body) => formatSource(body),
+  "POST /api/import-mermaid": async (body) => importFromMermaid(body),
+  "POST /api/import": async (body) => importAny(body),
+  "POST /api/mermaid": async (body) => mermaidFor(body),
+  "GET /api/examples": async () => ({ files: loadExamples(EXAMPLES_DIR) }),
+  "GET /api/health": async () => ({ ok: true }),
+  "GET /api/me": async () => ({ cloud: false, user: null, google: false }),
+};
+
+async function readBody(request: IncomingMessage): Promise<unknown> {
+  if (request.method === "GET") return undefined;
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_BODY_BYTES) throw new BadRequest("request body too large");
+    chunks.push(chunk as Buffer);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new BadRequest("body is not valid JSON");
+  }
+}
+
+function send(response: ServerResponse, status: number, body: unknown): void {
+  response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+  response.end(JSON.stringify(body));
+}
+
+async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  const path = new URL(request.url ?? "/", "http://local").pathname;
+  const key = `${request.method} ${path}`;
+  try {
+    if (key === "POST /api/png" || key === "POST /api/file") {
+      const fileRequest = readPngRequest(await readBody(request));
+      const result = await renderPng(fileRequest);
+      if (Buffer.isBuffer(result)) {
+        response.writeHead(200, { "content-type": CONTENT_TYPES[fileRequest.format ?? "png"], "cache-control": "no-store" });
+        response.end(result);
+      } else {
+        send(response, 422, result);
+      }
+      return;
+    }
+    const route = routes[key];
+    if (!route) {
+      send(response, 404, { error: `no route for ${key}` });
+      return;
+    }
+    send(response, 200, await route(await readBody(request)));
+  } catch (error) {
+    if (error instanceof BadRequest) {
+      send(response, 400, { error: error.message });
+      return;
+    }
+    console.error(error);
+    send(response, 500, { error: "render failed" });
+  }
+}
+
+const server = createServer((request, response) => void handle(request, response));
+server.requestTimeout = REQUEST_TIMEOUT_MS;
+server.listen(PORT, HOST, () => console.log(`dg api on http://${HOST}:${PORT}`));
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.on(signal, () => server.close(() => process.exit(0)));
+}

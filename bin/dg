@@ -1,0 +1,3 @@
+#!/bin/sh
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+exec node --disable-warning=ExperimentalWarning "$here/../apps/cli/src/main.ts" "$@"
