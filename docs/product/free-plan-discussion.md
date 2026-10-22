@@ -102,4 +102,10 @@ Cloudflare reference: [D1 batch transaction behavior](https://developers.cloudfl
 
 ## Visual direction agreed on 2026-10-22
 
-Use the supplied screenshot as the reference for a spacious black-and-white visual theme: large centered sans-serif heading, restrained navigation, subtle gray borders, and monochrome actions. Preserve the existing homepage live diagram/source component and its behavior. Anuj explicitly requests that UI implementation be delegated to OpenCode with a DeepSeek model, rather than authored by the primary agent. Existing diagram rendering internals remain outside the visual redesign scope.
+Use the supplied screenshot as the reference for a spacious black-and-white visual theme: large centered sans-serif heading, restrained navigation, subtle gray borders, and monochrome actions. Preserve the existing homepage live diagram/source component and its behavior. Anuj explicitly requested delegation to OpenCode, initially with DeepSeek, and then authorized another free model when DeepSeek was unavailable. MiniMax M3.1 Flash Free implemented the theme; the primary agent reviewed and integrated it. Existing diagram rendering internals remain outside the visual redesign scope. See [the UI handoff](monochrome-ui-handoff.md) for validation and local/deployment status.
+
+## Existing issues observed during local UI review
+
+- Opening a homepage example in an otherwise empty signed-in workspace copies the selected source but does not include its referenced `system.dg`. The editor reports `E113` for the missing dependency. Address example dependency transfer during the product-readiness work; the theme leaves the existing controller unchanged.
+- Existing footer copy says nothing is uploaded, which is inaccurate for cloud accounts that save sources and images. Review privacy/storage copy alongside the authenticated cloud flows.
+- At a 320px viewport, the existing editor toolbars extend beyond the viewport even though the redesigned navigation fits. Improve narrow-editor toolbar layout during the editor usability work.

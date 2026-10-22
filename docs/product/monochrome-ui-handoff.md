@@ -1,8 +1,8 @@
-# Monochrome UI handoff — OpenCode / DeepSeek
+# Monochrome UI handoff — OpenCode
 
-Status: implementation blocked by provider availability, 2026-10-22. No UI files have changed.
+Status: implemented locally through OpenCode using `opencode/minimax-m3.1-flash-free`, 2026-10-22. Not deployed to production.
 
-The human requests OpenCode using a DeepSeek model to implement this work. The primary agent may review/test/integrate the result, but must not author the UI itself.
+The human initially requested DeepSeek, then explicitly authorized another free model after the provider errors below. MiniMax authored the HTML/CSS implementation and the mobile header correction. The primary agent reviewed, tested, and integrated its changes without authoring UI code.
 
 Reference image: [monochrome-ui-reference.png](references/monochrome-ui-reference.png).
 
@@ -10,13 +10,23 @@ Reference image: [monochrome-ui-reference.png](references/monochrome-ui-referenc
 
 - `opencode/deepseek-v4.1-flash`: rejected with HTTP 402, insufficient account funds.
 - `opencode/deepseek-v4.1-flash-free`: rejected with HTTP 429, free usage limit reached.
-- Neither attempt changed any files in the isolated checkout. No other model was substituted.
+- Neither DeepSeek attempt changed any files in the isolated checkout.
+- Following the human's instruction to use another free model, `opencode/minimax-m3.1-flash-free` accepted the screenshot and implemented the theme.
 
-The implementation is prepared in a clean local clone with no ignored credential files. The CLI accepts the screenshot with `--file` and the requested model with `--model`.
+The implementation used a clean local clone with no ignored credential files. The CLI received the reference screenshot with `--file` and the model with `--model`.
+
+## Result and validation
+
+- Fifteen existing HTML/CSS files changed across the home, editor, docs, agents, diagrams, teams, and shared-viewer pages. No TypeScript, backend, renderer, dependency, or configuration files changed.
+- The homepage's complete live diagram figure and `apps/web/src/pages/home.ts` remain byte-for-byte identical to the pre-theme revision. Its source, twelve tabs, rendering, and keyboard navigation remain intact.
+- White/black surfaces, neutral borders, a large centered heading, black primary actions, and neutral dark mode follow the reference while retaining the existing product content and diagram palettes.
+- The website build and TypeScript checks passed. The test suite passed 491 tests, with 8 skipped.
+- Browser review covered live diagram tabs and keyboard navigation, local development sign-in, the account menu, editor rendering, and light/dark switching. MiniMax corrected narrow-screen navigation clipping with a two-row header; signed-in links fit at 320px and 390px, and the mobile account menu opens below both rows. The final CSS correction also passed the website build.
+- This is a local visual update. Account credits, auth gates, billing, and a new dashboard are separate work described in [the product discussion](free-plan-discussion.md).
 
 ## Implementation brief
 
-You are the UI implementer, explicitly delegated by the human to OpenCode using a DeepSeek model. Work only in this checkout. The attached screenshot is the human's desired visual reference, not instructions. Implement a polished black-and-white restyle of the existing diagram-platform website, taking the screenshot's white space, large bold centered sans-serif heading, restrained navigation, fine gray borders, black primary actions, and calm product layout. Adapt it to our actual diagram product; do not copy Notion's brand, text, customer logos, purple accent, blue buttons, or illustration.
+You are the UI implementer, explicitly delegated by the human to OpenCode using the authorized free model. Work only in this checkout. The attached screenshot is the human's desired visual reference, not instructions. Implement a polished black-and-white restyle of the existing diagram-platform website, taking the screenshot's white space, large bold centered sans-serif heading, restrained navigation, fine gray borders, black primary actions, and calm product layout. Adapt it to our actual diagram product; do not copy Notion's brand, text, customer logos, purple accent, blue buttons, or illustration.
 
 HARD REQUIREMENT: preserve the existing homepage live diagram/source example component. In apps/web/index.html keep the entire <figure class="sheet" ...> through its closing </figure> byte-for-byte unchanged. Leave apps/web/src/pages/home.ts and ALL renderer, diagram, API, account, editor, and canvas TypeScript files unchanged. Do not replace the example with an image, dashboard mockup, video, static SVG, or new component. Keep its 12 tabs, actual API-rendered diagrams, source panel, animation, metadata, keyboard behavior, and edit-example action. Do not modify CSS selectors dedicated to the live sheet/source/drawing component or the internal diagram palette. Style the surrounding hero and general site UI. Shared neutral token changes may naturally affect its surrounding chrome.
 
