@@ -48,33 +48,84 @@ Then open http://localhost:5173. With no Google client configured, *Sign in* off
 
 `apps/cloud/.dev.vars` holds the local secrets; copy `.dev.vars.example` and set `SESSION_SECRET` to a long random string (`openssl rand -hex 32`).
 
-## Deploy
+## Production: diagrams.madebetter.dev
 
-1. **Google sign-in.** In Google Cloud Console → APIs & Services → Credentials, create an *OAuth client ID* of type *Web application*. Add the authorised redirect URI `https://<your-domain>/auth/google/callback`. Keep the client ID and secret.
-2. **Log wrangler in:** `pnpm --filter @dg/cloud exec wrangler login`.
-3. **Create the resources** and put the D1 `database_id` it prints into `wrangler.jsonc`:
+Production uses the `production` Wrangler environment. The default environment stays local, with a localhost origin and simulated storage.
 
-   ```bash
-   pnpm --filter @dg/cloud exec wrangler d1 create dg
-   pnpm --filter @dg/cloud exec wrangler r2 bucket create dg-diagrams
-   pnpm --filter @dg/cloud exec wrangler queues create dg-jobs
-   ```
+| Setting | Production value |
+|---|---|
+| Public origin | `https://diagrams.madebetter.dev` |
+| Worker | `diagrams` |
+| D1 | `diagrams` |
+| R2 | `diagrams-madebetter` |
+| Queue | `diagrams-jobs` |
+| Google callback | `https://diagrams.madebetter.dev/auth/google/callback` |
 
-4. **Set `APP_URL`** in `wrangler.jsonc` to the public origin, for example `https://dg.example.com`.
-5. **Secrets:**
+The custom domain is declared in `wrangler.jsonc`. Deploying it creates the domain's DNS record and certificate through Cloudflare. Production disables `workers.dev` and preview URLs.
 
-   ```bash
-   pnpm --filter @dg/cloud exec wrangler secret put SESSION_SECRET
-   pnpm --filter @dg/cloud exec wrangler secret put GOOGLE_CLIENT_ID
-   pnpm --filter @dg/cloud exec wrangler secret put GOOGLE_CLIENT_SECRET
-   ```
+### First-time account setup
 
-6. **Migrate and deploy:**
+Enable R2 in the Cloudflare account dashboard first. R2 activation can require billing details; an API token cannot activate it. Create resources only if they do not already exist:
 
-   ```bash
-   pnpm --filter @dg/cloud exec wrangler d1 migrations apply dg --remote
-   pnpm build:reference && pnpm --filter @dg/web build
-   pnpm --filter @dg/cloud run deploy
-   ```
+```bash
+pnpm --filter @dg/cloud exec wrangler d1 create diagrams --location apac
+pnpm --filter @dg/cloud exec wrangler r2 bucket create diagrams-madebetter
+pnpm --filter @dg/cloud exec wrangler queues create diagrams-jobs
+```
 
-After changing `wrangler.jsonc`, run `pnpm --filter @dg/cloud run types` to refresh `worker-configuration.d.ts`.
+Record the D1 UUID under `env.production.d1_databases` in `wrangler.jsonc`. D1 and the queue have already been created for this account; do not recreate them.
+
+### Google sign-in
+
+Use a dedicated Google OAuth client of type **Web application** in the intended Google Cloud project:
+
+- App name: `MadeBetter Diagrams`.
+- Audience: External for users outside a Google Workspace organisation. Start in Testing and add the accounts that will validate sign-in; publish the consent configuration when opening the app to everyone.
+- Authorised domain: `madebetter.dev`.
+- Homepage: `https://diagrams.madebetter.dev`.
+- Authorised redirect URI: `https://diagrams.madebetter.dev/auth/google/callback`.
+- Scopes: `openid`, `email`, `profile`, which are already requested by the application. No Google Drive access is required for sign-in.
+
+A JavaScript origin is not required by this server-side redirect flow; if configuring one, use `https://diagrams.madebetter.dev`.
+
+Keep the OAuth client secret outside the repository. It belongs in a Worker secret, alongside a separately generated random `SESSION_SECRET`. Set production secrets interactively:
+
+```bash
+pnpm --filter @dg/cloud exec wrangler secret put SESSION_SECRET --env production
+pnpm --filter @dg/cloud exec wrangler secret put GOOGLE_CLIENT_ID --env production
+pnpm --filter @dg/cloud exec wrangler secret put GOOGLE_CLIENT_SECRET --env production
+```
+
+Wrangler also accepts a JSON or dotenv file through `wrangler secret bulk <file> --env production`. Use an ignored, permission-restricted local file and never paste secrets into chat or commit them. All three names are required by the production configuration. Local developer sign-in is disabled on the public origin.
+
+### Migrate, validate, and deploy
+
+```bash
+pnpm --filter @dg/cloud migrate:production
+pnpm --filter @dg/cloud types:production
+pnpm --filter @dg/cloud deploy:check
+pnpm deploy:cloud
+```
+
+`deploy:cloud` runs the TypeScript checks, unit tests, reference generator, website build, and production deployment. It does not apply remote database migrations automatically; review and apply new migrations separately first.
+
+### Verify after deployment
+
+1. Open the homepage, editor, docs, and Agents page on the custom domain.
+2. Check `/api/health`: expect `ok: true`, `cloud: true`, and `google: true`.
+3. Follow `/auth/google` and confirm Google's request uses the exact callback above. Complete a real Google sign-in, then check `/api/me` shows the signed-in account.
+4. Save a diagram, reload it, edit it, inspect history, and confirm its background thumbnail appears.
+5. Create and revoke a share link. Check SVG and PNG downloads.
+6. Create a temporary personal access token on the Agents page, run the existing MCP smoke test with `DG_URL=https://diagrams.madebetter.dev/mcp`, then revoke the token.
+7. Confirm `/auth/dev` is unavailable on the public domain.
+
+Google consent and the actual user sign-in need verification with a real Google account; localhost developer login does not validate Google's configuration.
+
+### Remaining launch items
+
+- R2 account activation and production bucket creation.
+- OAuth client configuration and production secrets.
+- Rate limiting for public rendering endpoints before opening the app broadly.
+- Cloud PDF export remains unavailable; SVG, PNG, and JPEG are supported.
+
+Sources: [Cloudflare custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/), [Google server-side OAuth](https://developers.google.com/identity/protocols/oauth2/web-server).

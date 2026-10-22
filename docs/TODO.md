@@ -2,11 +2,15 @@
 
 What is planned but not built, in rough order. Shelved items wait for a decision from Anuj.
 
+## In progress
+
+### Cloud deploy: diagrams.madebetter.dev
+
+The production Wrangler environment targets `https://diagrams.madebetter.dev`. D1 (`diagrams`) and Queue (`diagrams-jobs`) are provisioned. Local cloud checks cover login/session storage, diagram saves and versions, sharing, rendering, queued thumbnails, and remote MCP operations.
+
+Still required: activate R2 on the account, create `diagrams-madebetter`, configure the Google OAuth web client and production secrets, deploy the Worker/custom domain, and verify real Google sign-in. See `apps/cloud/README.md` for the exact setup and callback URL. The site is not deployed yet.
+
 ## Shelved
-
-### Cloud deploy
-
-The Cloudflare backend (`apps/cloud`: Worker, D1, R2, Queues, Google sign-in, saved diagrams, share links) is built and tested locally. Deploying needs Anuj's Cloudflare account and a Google OAuth client; the steps are in `apps/cloud/README.md`.
 
 ### Google Docs add-on
 
