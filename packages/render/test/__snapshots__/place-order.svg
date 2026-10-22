@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="713" height="594" viewBox="0 0 713 594" role="img" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Place an order</title>
+<style>.bg{fill:#ffffff}.t{fill:#1f2933}.t-muted{fill:#52606d}.halo{stroke:#ffffff}.node{fill:#eef2ff;stroke:#4c5bd4}.terminal{fill:#e0f5f2;stroke:#23917f}.group{fill:#f5f7fa;stroke:#9aa5b1}.glyph{fill:none;stroke:#4c5bd4}.lifeline{stroke:#9aa5b1}.message{stroke:#3e4c59}.head{fill:#3e4c59;stroke:#3e4c59}.head-open{fill:none;stroke:#3e4c59}.note{fill:#fff8db;stroke:#d4a600}.fragment{fill:none;stroke:#7b8794}.fragment-tab{fill:#e4e7eb;stroke:#7b8794}.divider{stroke:#7b8794}.head-hollow{fill:#ffffff;stroke:#3e4c59}.record-head{fill:#dfe4fb;stroke:#4c5bd4}.rule{stroke:#4c5bd4}.grid{stroke:#e3e7ef}.dependency{stroke:#52606d}.t-accent{fill:#4c5bd4}.t-on-solid{fill:#ffffff}@media (prefers-color-scheme: dark){.bg{fill:#0d1117}.t{fill:#e6edf3}.t-muted{fill:#9da7b3}.halo{stroke:#0d1117}.node{fill:#1c2541;stroke:#7c8cff}.terminal{fill:#0f2e2b;stroke:#3fb5a7}.group{fill:#161b22;stroke:#484f58}.glyph{fill:none;stroke:#7c8cff}.lifeline{stroke:#6e7681}.message{stroke:#c9d1d9}.head{fill:#c9d1d9;stroke:#c9d1d9}.head-open{fill:none;stroke:#c9d1d9}.note{fill:#3a3214;stroke:#c9a227}.fragment{fill:none;stroke:#8b949e}.fragment-tab{fill:#21262d;stroke:#8b949e}.divider{stroke:#8b949e}.head-hollow{fill:#0d1117;stroke:#c9d1d9}.record-head{fill:#263166;stroke:#7c8cff}.rule{stroke:#7c8cff}.grid{stroke:#262c38}.dependency{stroke:#9da7b3}.t-accent{fill:#7c8cff}.t-on-solid{fill:#0d1117}}</style>
+<defs><marker id="head-sync" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto" markerUnits="userSpaceOnUse"><path class="head" d="M0 0L10 5L0 10z" stroke-width="1"/></marker><marker id="head-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse"><path class="head-open" d="M1 1L9 5L1 9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="head-fail" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="12" markerHeight="12" orient="auto" markerUnits="userSpaceOnUse"><path class="head-open" d="M1 1L9 9M9 1L1 9" stroke-width="1.6" stroke-linecap="round"/></marker></defs>
+<rect class="bg" x="0" y="0" width="713" height="594"/>
+<text class="t" x="24" y="41.46" font-size="18" font-weight="600" text-anchor="start"><tspan x="24">Place an order</tspan></text>
+<polyline points="79,123.06 79,505.86" class="lifeline" fill="none" stroke-width="1" stroke-dasharray="4 4"/>
+<polyline points="237,123.06 237,505.86" class="lifeline" fill="none" stroke-width="1" stroke-dasharray="4 4"/>
+<polyline points="395,123.06 395,505.86" class="lifeline" fill="none" stroke-width="1" stroke-dasharray="4 4"/>
+<polyline points="573.4,123.06 573.4,505.86" class="lifeline" fill="none" stroke-width="1" stroke-dasharray="4 4"/>
+<rect class="node" x="24" y="59.46" width="110" height="63.6" rx="6" stroke-width="1.5"/><circle class="glyph" cx="79" cy="70.46" r="5" stroke-width="1.5"/><path class="glyph" d="M70 85.46Q79 71.46 88 85.46" stroke-width="1.5" stroke-linecap="round"/>
+<text class="t" x="79" y="109.84" font-size="14" font-weight="600" text-anchor="middle"><tspan x="79">Customer</tspan></text>
+<rect class="node" x="182" y="59.46" width="110" height="63.6" rx="6" stroke-width="1.5"/>
+<text class="t" x="237" y="97.84" font-size="14" font-weight="600" text-anchor="middle"><tspan x="237">Checkout</tspan></text>
+<path class="node" d="M340 66.46A55 7 0 0 1 450 66.46V116.06A55 7 0 0 1 340 116.06Z" stroke-width="1.5"/><path class="node" d="M340 66.46A55 7 0 0 0 450 66.46" fill="none" stroke-width="1.5"/>
+<text class="t" x="395" y="97.84" font-size="14" font-weight="600" text-anchor="middle"><tspan x="395">Redis</tspan></text>
+<rect class="node" x="498" y="59.46" width="150.79" height="63.6" rx="6" stroke-width="1.5"/>
+<text class="t" x="573.4" y="97.84" font-size="14" font-weight="600" text-anchor="middle"><tspan x="573.4">Fulfilment worker</tspan></text>
+<text class="halo" x="158" y="167.44" font-size="14" font-weight="400" text-anchor="middle" fill="none" stroke-width="5" stroke-linejoin="round"><tspan x="158">POST /orders</tspan></text><text class="t" x="158" y="167.44" font-size="14" font-weight="400" text-anchor="middle"><tspan x="158">POST /orders</tspan></text>
+<polyline points="79,176.66 237,176.66" class="message" fill="none" stroke-width="1.5" marker-end="url(#head-sync)"/>
+<text class="halo" x="316" y="211.04" font-size="14" font-weight="400" text-anchor="middle" fill="none" stroke-width="5" stroke-linejoin="round"><tspan x="316">SET cart lock NX</tspan></text><text class="t" x="316" y="211.04" font-size="14" font-weight="400" text-anchor="middle"><tspan x="316">SET cart lock NX</tspan></text>
+<polyline points="237,220.26 395,220.26" class="message" fill="none" stroke-width="1.5" marker-end="url(#head-sync)"/>
+<rect class="fragment" x="65" y="238.26" width="522.4" height="182" rx="4" stroke-width="1.2"/>
+<path class="fragment-tab" d="M65 238.26H97.65V255.86L89.65 263.86H65Z" stroke-width="1.2"/>
+<text class="t" x="73" y="257.64" font-size="14" font-weight="600" text-anchor="start"><tspan x="73">alt</tspan></text>
+<text class="halo" x="107.65" y="257.64" font-size="14" font-weight="400" text-anchor="start" fill="none" stroke-width="5" stroke-linejoin="round"><tspan x="107.65">[lock free]</tspan></text><text class="t t-muted" x="107.65" y="257.64" font-size="14" font-weight="400" text-anchor="start"><tspan x="107.65">[lock free]</tspan></text>
+<polyline points="65,357.06 587.4,357.06" class="divider" fill="none" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text class="halo" x="73" y="377.44" font-size="14" font-weight="400" text-anchor="start" fill="none" stroke-width="5" stroke-linejoin="round"><tspan x="73">[lock held]</tspan></text><text class="t t-muted" x="73" y="377.44" font-size="14" font-weight="400" text-anchor="start"><tspan x="73">[lock held]</tspan></text>
+<text class="halo" x="405.2" y="286.24" font-size="14" font-weight="400" text-anchor="middle" fill="none" stroke-width="5" stroke-linejoin="round"><tspan x="405.2">queue order</tspan></text><text class="t" x="405.2" y="286.24" font-size="14" font-weight="400" text-anchor="middle"><tspan x="405.2">queue order</tspan></text>
+<polyline points="237,295.46 573.4,295.46" class="message" fill="none" stroke-width="1.5" marker-end="url(#head-open)"/>
+<text class="halo" x="158" y="329.84" font-size="14" font-weight="400" text-anchor="middle" fill="none" stroke-width="5" stroke-linejoin="round"><tspan x="158">200</tspan></text><text class="t" x="158" y="329.84" font-size="14" font-weight="400" text-anchor="middle"><tspan x="158">200</tspan></text>
+<polyline points="237,339.06 79,339.06" class="message" fill="none" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#head-open)"/>
+<text class="halo" x="158" y="401.04" font-size="14" font-weight="400" text-anchor="middle" fill="none" stroke-width="5" stroke-linejoin="round"><tspan x="158">409</tspan></text><text class="t" x="158" y="401.04" font-size="14" font-weight="400" text-anchor="middle"><tspan x="158">409</tspan></text>
+<polyline points="237,410.26 79,410.26" class="message" fill="none" stroke-width="1.5" marker-end="url(#head-fail)"/>
+<path class="note" d="M458.63 438.26H678.17L688.17 448.26V477.86H458.63Z" stroke-width="1.2"/><path class="note" d="M678.17 438.26V448.26H688.17" fill="none" stroke-width="1.2"/>
+<text class="t" x="468.63" y="464.64" font-size="14" font-weight="400" text-anchor="start"><tspan x="468.63">picks and packs within the hour</tspan></text>
+<rect class="node" x="24" y="505.86" width="110" height="63.6" rx="6" stroke-width="1.5"/><circle class="glyph" cx="79" cy="516.86" r="5" stroke-width="1.5"/><path class="glyph" d="M70 531.86Q79 517.86 88 531.86" stroke-width="1.5" stroke-linecap="round"/>
+<text class="t" x="79" y="556.24" font-size="14" font-weight="600" text-anchor="middle"><tspan x="79">Customer</tspan></text>
+<rect class="node" x="182" y="505.86" width="110" height="63.6" rx="6" stroke-width="1.5"/>
+<text class="t" x="237" y="544.24" font-size="14" font-weight="600" text-anchor="middle"><tspan x="237">Checkout</tspan></text>
+<path class="node" d="M340 512.86A55 7 0 0 1 450 512.86V562.46A55 7 0 0 1 340 562.46Z" stroke-width="1.5"/><path class="node" d="M340 512.86A55 7 0 0 0 450 512.86" fill="none" stroke-width="1.5"/>
+<text class="t" x="395" y="544.24" font-size="14" font-weight="600" text-anchor="middle"><tspan x="395">Redis</tspan></text>
+<rect class="node" x="498" y="505.86" width="150.79" height="63.6" rx="6" stroke-width="1.5"/>
+<text class="t" x="573.4" y="544.24" font-size="14" font-weight="600" text-anchor="middle"><tspan x="573.4">Fulfilment worker</tspan></text>
+</svg>
