@@ -50,7 +50,7 @@ Then open http://localhost:5173. With no Google client configured, *Sign in* off
 
 ## Production: diagrams.madebetter.dev
 
-Production uses the `production` Wrangler environment. The default environment stays local, with a localhost origin and simulated storage.
+Deployed on 2026-10-22 at [diagrams.madebetter.dev](https://diagrams.madebetter.dev), Worker version `32c472ce-f9ae-4b13-8036-1942cad7c694`. Production uses the `production` Wrangler environment. The default environment stays local, with a localhost origin and simulated storage.
 
 | Setting | Production value |
 |---|---|
@@ -127,10 +127,15 @@ The Worker limits public render, format, and import requests to approximately 30
 
 These are Cloudflare Rate Limiting bindings, so counters are approximate and apply independently in each Cloudflare location. They are abuse protection rather than a strict global quota. Local development simulates the same bindings.
 
+### Deployment verification
+
+Production HTTPS checks pass for the homepage, editor, docs, Agents, and diagrams pages. `/api/health` reports all of `ok`, `cloud`, and `google` as true. Live SVG and PNG rendering pass. Saved diagrams and MCP refuse unauthenticated requests; developer login is unavailable on the public hostname. The Google redirect uses the production callback, PKCE S256, and a Secure/HttpOnly/SameSite cookie.
+
+At deployment time, public resolvers (1.1.1.1 and 8.8.8.8) returned the new hostname, while this network's resolver retained a negative DNS cache entry. The checks used a public DNS answer while retaining HTTPS hostname/certificate verification; normal local browser access may need to wait for that cached negative result to expire.
+
 ### Remaining launch items
 
-- Google OAuth web client creation by Anuj, then installation of the production credentials.
-- Worker/domain deployment and a real Google sign-in check.
+- Complete a real Google sign-in in a browser, then verify saved diagrams and the authenticated MCP smoke test against production. The credentials are installed, and the live Google redirect has been checked.
 - Cloud PDF export remains unavailable; SVG, PNG, and JPEG are supported.
 
 Sources: [Cloudflare rate limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), [Cloudflare custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/), [Google server-side OAuth](https://developers.google.com/identity/protocols/oauth2/web-server).

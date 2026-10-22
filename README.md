@@ -23,6 +23,8 @@ api --> buyer: 201 Created
 
 Everything runs locally by default. Source is maintained in the private [diagram-platform GitHub repository](https://github.com/AnujChhikara/diagram-platform).
 
+Hosted app: [diagrams.madebetter.dev](https://diagrams.madebetter.dev). The cloud version uses Google sign-in to save diagrams.
+
 ## Quick start
 
 Use Node.js 24.14 or later and pnpm 11.22.0.

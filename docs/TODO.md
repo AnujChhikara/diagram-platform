@@ -4,11 +4,11 @@ What is planned but not built, in rough order. Shelved items wait for a decision
 
 ## In progress
 
-### Cloud deploy: diagrams.madebetter.dev
+### Cloud deploy: live, real sign-in validation pending
 
 The production Wrangler environment targets `https://diagrams.madebetter.dev`. D1 (`diagrams`), R2 (`diagrams-madebetter`), and Queue (`diagrams-jobs`) are provisioned; production database migrations are applied. Local cloud checks cover login/session storage, diagram saves and versions, sharing, rendering, queued thumbnails, and remote MCP operations.
 
-Public rendering and export rate limits are implemented and tested. Anuj is creating the dedicated Google OAuth web client. Still required: install its production credentials, deploy the Worker/custom domain, and verify real Google sign-in. See `apps/cloud/README.md` for the exact setup and callback URL. The site is not deployed yet.
+The Worker is deployed at `https://diagrams.madebetter.dev` with production secrets and Google OAuth configured. Public rendering and export rate limits are implemented and tested. Live HTTPS page, health, rendering, access-control, and Google redirect checks pass. Still required: complete a real Google sign-in and exercise production account saves/MCP. This network retained an old negative DNS cache entry at launch; public DNS already resolves the hostname. See `apps/cloud/README.md` for setup and verification details.
 
 ## Shelved
 
