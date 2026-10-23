@@ -2,11 +2,12 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { DIAGRAM_KINDS, KINDS } from "@dg/model";
-import { buildReference, canTurn, compile, kindReference, layout, layoutNotes, listIcons, listKinds, type Compiled } from "@dg/core/portable";
+import { ChartSeries, DIAGRAM_KINDS, KINDS, RECORD_NODE_TYPES } from "@dg/model";
+import { EditError, buildReference, canTurn, compile, editSource, kindReference, layout, layoutNotes, listIcons, listKinds, type Compiled, type EditOperation } from "@dg/core/portable";
 import {
   MAX_SOURCE_BYTES,
   RevisionConflictError,
+  access,
   createDiagram,
   deleteDiagram,
   findByName,
@@ -35,7 +36,8 @@ const DRAFT_NAME = "draft.dg";
 const PREVIEW_SCALE = 1.5;
 
 const INSTRUCTIONS = `dg draws diagrams from a small text language, and this server works with the diagrams saved in the signed-in user's dg account: a personal workspace and any team workspaces (list_workspaces; pass workspace to choose one, personal by default).
-Workflow: call list_kinds, then language_reference for the chosen kind. Write the text, check it with validate_diagram (apply each error's fix), look at it with render_diagram, preview changes with preview_changes, then save it with write_diagram. Use list_diagrams and read_diagram before changing an existing diagram, and keep the user's other content intact.
+Workflow: call list_kinds, then language_reference for the chosen kind. Write the text, check it with validate_diagram (apply each error's fix), look at it with render_diagram, preview changes with preview_changes, then save it with write_diagram. For small targeted changes to an existing diagram, use edit_diagram with structured operations; call get_capabilities first to learn per-kind restrictions.
+Use list_diagrams and read_diagram before changing an existing diagram, and keep the user's other content intact.
 Saving never stores a diagram with errors. Updating an existing diagram requires the revision from read_diagram (pass it as revision); a missing or stale revision returns a 409 conflict with a semantic diff so you can retry. Every successful save is its own version, so the user can undo it from the editor's History panel. Diagrams can use other files in the account with "use ./name.dg".`;
 
 const nameSchema = z.string().max(80).describe("File name in the account, like order-flow.dg");
@@ -98,6 +100,63 @@ async function check(env: Env, space: string, name: string, source: string): Pro
 
 function diagnosticsOf(compiled: Compiled) {
   return compiled.diagnostics.map((item) => ({ ...item, fix: item.fix?.text }));
+}
+
+const operationSchema = z.discriminatedUnion("op", [
+  z.object({ op: z.literal("set_series"), series: ChartSeries }).describe("Replace or add chart data by stable series ID; other series/comments are preserved"),
+  z.object({
+    op: z.literal("add_node"),
+    id: z.string(),
+    type: z.string().describe("Node type allowed in this kind, e.g. service, step, table, class, topic, task"),
+    label: z.string().optional(),
+    parent: z.string().optional().describe("Group, section or parent topic id"),
+    attrs: z.record(z.string(), z.string()).optional().describe("e.g. {duration: \"3d\", after: \"a,b\"} for gantt tasks"),
+  }),
+  z.object({ op: z.literal("remove"), id: z.string() }),
+  z.object({ op: z.literal("rename"), id: z.string(), to: z.string() }),
+  z.object({ op: z.literal("set_label"), id: z.string(), label: z.string() }),
+  z.object({ op: z.literal("set_attr"), id: z.string(), key: z.string(), value: z.string().optional().describe("Omit to remove the attribute") }),
+  z.object({
+    op: z.literal("connect"),
+    from: z.string(),
+    to: z.string(),
+    arrow: z.string().optional().describe("->, ->>, -->, -x; er: ||--o{ etc.; class: --|>, ..|>, *--, o--, -->"),
+    label: z.string().optional(),
+  }),
+  z.object({ op: z.literal("disconnect"), from: z.string(), to: z.string() }),
+  z.object({ op: z.literal("add_field"), id: z.string(), field: z.string().describe('Table column like "email text uk" or class member like "+pay(): Receipt"') }),
+  z.object({ op: z.literal("remove_field"), id: z.string(), name: z.string() }),
+  z.object({ op: z.literal("pin"), id: z.string(), x: z.number(), y: z.number() }).describe("Fix a node's top-left corner (or a group's) at x, y in layout units; graph kinds only. render_diagram returns each node's current position"),
+  z.object({ op: z.literal("unpin"), id: z.string().optional().describe("Omit to remove every pin") }),
+]);
+
+function kindEditCapabilities(kind: (typeof DIAGRAM_KINDS)[number]) {
+  const spec = KINDS[kind];
+  const supportsConnect = spec.relations !== "none";
+  const supportsFields = spec.syntax === "records";
+  const supportsPins = spec.layout === "layered";
+  const supportedOperations: string[] = ["add_node", "remove", "rename", "set_label", "set_attr"];
+  if (supportsConnect) supportedOperations.push("connect", "disconnect");
+  if (supportsFields) supportedOperations.push("add_field", "remove_field");
+  if (supportsPins) supportedOperations.push("pin", "unpin");
+  if (kind === "chart") supportedOperations.push("set_series");
+  return {
+    nodeTypes: spec.nodeTypes,
+    supportedOperations,
+    supportsConnect,
+    supportsFields,
+    supportsPins,
+    relations: spec.relations,
+    layout: spec.layout,
+  };
+}
+
+function editCapabilities() {
+  return {
+    operations: ["add_node", "remove", "rename", "set_label", "set_attr", "connect", "disconnect", "add_field", "remove_field", "set_series", "pin", "unpin"],
+    globalRestrictions: { maxOperationsPerEdit: 100 },
+    kinds: Object.fromEntries(DIAGRAM_KINDS.map((kind) => [kind, kindEditCapabilities(kind)])),
+  };
 }
 
 export function createCloudServer(env: Env, user: User): McpServer {
@@ -304,6 +363,62 @@ export function createCloudServer(env: Env, user: User): McpServer {
         const saved = await createDiagram(env, user, space, file, body, idempotencyKey);
         return text({ saved: file, created: true, version: saved.version, revision: saved.revision, editor: editorUrl(env, file, space), warnings: diagnosticsOf(compiled), layoutNotes: notes });
       }),
+  );
+
+  server.registerTool(
+    "edit_diagram",
+    {
+      title: "Edit a diagram with structured operations",
+      description:
+        "Apply small structured operations to a saved diagram. Call get_capabilities first to learn which operations each kind supports. Requires the current revision from read_diagram; a stale revision returns a 409 conflict with a semantic diff. Invalid edits are not saved; valid but semantically questionable edits return warnings but are still saved.",
+      inputSchema: {
+        diagramId: z.string().max(80).describe("The diagram ID from list_diagrams or read_diagram"),
+        expectedRevision: z.string().max(200).describe("The current revision from read_diagram"),
+        operations: z.array(operationSchema).min(1).max(100),
+        idempotencyKey: z.string().max(128).optional().describe("Optional idempotency key so the same edit can be retried safely"),
+      },
+      annotations: { destructiveHint: false, idempotentHint: true },
+    },
+    async ({ diagramId, expectedRevision, operations, idempotencyKey }) =>
+      guarded(async () => {
+        const row = await access(env, user, diagramId, "write");
+        const files = await spaceFiles(env, row.space);
+        const current = files[row.name];
+        if (current === undefined) throw new HttpError(404, "diagram not found");
+        let edited: string;
+        try {
+          edited = editSource(current, operations as EditOperation[]);
+        } catch (error) {
+          if (error instanceof EditError) {
+            return failure("the edit is not valid", { code: "EDIT_INVALID", message: error.message });
+          }
+          throw error;
+        }
+        const { compiled, notes } = await check(env, row.space, row.name, edited);
+        if (!compiled.ok) return failure("the edited diagram has errors, so it was not saved", diagnosticsOf(compiled));
+        const saved = await saveDiagram(env, user, row.id, edited, row.version, false, expectedRevision, idempotencyKey, "edit");
+        return text({
+          saved: row.name,
+          created: false,
+          version: saved.version,
+          revision: saved.revision,
+          source: edited,
+          diagnostics: diagnosticsOf(compiled),
+          layoutNotes: notes,
+          editor: editorUrl(env, row.name, row.space),
+        });
+      }),
+  );
+
+  server.registerTool(
+    "get_capabilities",
+    {
+      title: "Get edit capabilities",
+      description: "The structured operations each diagram kind supports, plus global limits. Use before edit_diagram.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    async () => text(editCapabilities()),
   );
 
   server.registerTool(

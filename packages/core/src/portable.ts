@@ -3,6 +3,7 @@ export { DOCS_MAX_PIXELS, DOCS_PAGE_WIDTH_PX, DOCS_PIXEL_RATIO, canTurn, docsSca
 export { toMermaid } from "./mermaid.ts";
 export { READABILITY_POINTS, layoutNotes, readability, type Readability } from "./readability.ts";
 export { buildReference, kindReference, listIcons, listKinds, type IconEntry } from "./reference.ts";
+export { EditError, applyEdits, editSource, type EditOperation } from "./edit.ts";
 export { copyName, moveFile, moveFiles, relativePath, type Moved } from "./moves.ts";
 export {
   CLOUD_MAX_RASTER_PIXELS,

@@ -1,6 +1,6 @@
 import type { Env } from "./env.ts";
 
-export type AuditOperation = "create" | "update" | "rename" | "delete" | "share" | "preview";
+export type AuditOperation = "create" | "update" | "rename" | "delete" | "share" | "preview" | "edit";
 export type AuditResult = "success" | "conflict" | "unchanged" | "error";
 
 export type AuditEntry = {

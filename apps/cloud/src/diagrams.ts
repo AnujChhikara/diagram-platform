@@ -264,9 +264,9 @@ async function revisionConflict(env: Env, row: DiagramRow, source: string): Prom
   return new RevisionConflictError(sourceRevision(row), row.version, diff);
 }
 
-export async function saveDiagram(env: Env, user: User, id: string, source: string, baseVersion: unknown, checkpoint = false, expectedRevision?: unknown, idempotencyKey?: unknown): Promise<DiagramSummary> {
+export async function saveDiagram(env: Env, user: User, id: string, source: string, baseVersion: unknown, checkpoint = false, expectedRevision?: unknown, idempotencyKey?: unknown, operation: AuditOperation = "update"): Promise<DiagramSummary> {
   const row = await access(env, user, id, "write");
-  const cached = await checkIdempotency(env, user.id, idempotencyKey, "update");
+  const cached = await checkIdempotency(env, user.id, idempotencyKey, operation);
   if (cached) return cached as DiagramSummary;
   const hasVersion = typeof baseVersion === "number";
   const hasRevision = expectedRevision !== undefined;
@@ -275,8 +275,8 @@ export async function saveDiagram(env: Env, user: User, id: string, source: stri
   if (hasRevision && expectedRevision !== sourceRevision(row)) throw await revisionConflict(env, row, source);
   readSource(source);
   if (await readCurrent(env, row) === source) {
-    await auditWrite(env, { actor: user.id, operation: "update", resource: id, space: row.space, revisionBefore: sourceRevision(row), revisionAfter: sourceRevision(row), result: "unchanged", idempotencyKey });
-    await recordIdempotency(env, user.id, idempotencyKey, "update", id, summary(row));
+    await auditWrite(env, { actor: user.id, operation, resource: id, space: row.space, revisionBefore: sourceRevision(row), revisionAfter: sourceRevision(row), result: "unchanged", idempotencyKey });
+    await recordIdempotency(env, user.id, idempotencyKey, operation, id, summary(row));
     return summary(row);
   }
   const beforeRevision = sourceRevision(row);
@@ -305,8 +305,8 @@ export async function saveDiagram(env: Env, user: User, id: string, source: stri
   await env.JOBS.send({ type: "render", diagramId: id, version }).catch(error => console.error("render enqueue failed", error));
   if (!coalesce && version > KEEP_VERSIONS) await env.JOBS.send({ type: "prune", diagramId: id, userId: row.user_id }).catch(error => console.error("prune enqueue failed", error));
   const result = summary({ ...row, kind, title, version, size, updated_at: now, source_key: key });
-  await auditWrite(env, { actor: user.id, operation: "update", resource: id, space: row.space, revisionBefore: beforeRevision, revisionAfter: key, result: "success", idempotencyKey });
-  await recordIdempotency(env, user.id, idempotencyKey, "update", id, result);
+  await auditWrite(env, { actor: user.id, operation, resource: id, space: row.space, revisionBefore: beforeRevision, revisionAfter: key, result: "success", idempotencyKey });
+  await recordIdempotency(env, user.id, idempotencyKey, operation, id, result);
   return result;
 }
 
