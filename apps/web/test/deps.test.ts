@@ -21,3 +21,8 @@ describe("dependencies", () => {
     ]);
   });
 });
+it('keeps the cloud starter small even when the gallery grows',async()=>{
+ const {starterFiles}=await import('../src/shared/deps.ts');
+ const files={'place-order.dg':'sequence\nuse ./system.dg','system.dg':'model',...Object.fromEntries(Array.from({length:40},(_,i)=>['example'+i+'.dg','flow']))};
+ expect(Object.keys(starterFiles(files))).toEqual(['place-order.dg','system.dg']);
+});

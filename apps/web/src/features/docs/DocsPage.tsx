@@ -13,7 +13,7 @@ import { usePageMeta } from "../../app/meta.ts";
 import { useScheme } from "../../app/use-scheme.ts";
 import { EXAMPLES, sourcesOf, type DocExample } from "./examples.ts";
 
-const GENERATED_KINDS = ["state", "swimlane", "c4", "orgchart", "timeline", "quadrant", "sankey", "venn"] as const;
+const GENERATED_KINDS = Object.keys(KINDS).filter(kind=>!["model","sequence","flow","architecture","er","class","mindmap","gantt"].includes(kind)) as (keyof typeof KINDS)[];
 const WIDE_RATIO = 1.6;
 const TICK_EVERY_PX = 140;
 
@@ -179,7 +179,7 @@ export function DocsPage() {
             </li>
             {generated.map((item) => (
               <li key={item.kind}>
-                <a href={`#${item.kind}`}>{`${item.spec.name}s`}</a>
+                <a href={`#${item.kind}`}>{item.kind === "network" ? "Network topologies" : `${item.spec.name}s`}</a>
               </li>
             ))}
           </ol>
@@ -225,7 +225,7 @@ export function DocsPage() {
           <header className="docs-hero">
             <h1>Documentation</h1>
             <p className="lead">
-              Everything about dg on one page: how to run it, every kind of diagram, the language and how to get diagrams out. One statement per line, the same four arrows everywhere, and errors that name the fix. Every example is drawn live; open any of them in the editor.
+              Everything about dg on one page: how to run it, every kind of diagram, the language and how to get diagrams out. One statement per line, shared conventions across diagram kinds, and errors that name the fix. Every example is drawn live; open any of them in the editor.
             </p>
           </header>
 
@@ -442,7 +442,7 @@ pnpm dev</code>
 
           {generated.map((item) => (
             <section id={item.kind} key={item.kind}>
-              <h2>{`${item.spec.name}s`}</h2>
+              <h2>{item.kind === "network" ? "Network topologies" : `${item.spec.name}s`}</h2>
               <p>{item.spec.summary}</p>
               <ul className="docs-list">
                 {item.spec.notes.map((note) => (
@@ -471,7 +471,7 @@ pnpm dev</code>
 
           <section id="arrows">
             <h2>Arrows</h2>
-            <p>The same four arrows work in every kind of diagram.</p>
+            <p>Graph and sequence diagrams share these four arrow styles. Charts, boards, trees and Git graphs use their own data or hierarchy syntax.</p>
             <div className="table-wrap">
               <table>
                 <thead>

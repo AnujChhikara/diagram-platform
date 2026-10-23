@@ -10,7 +10,7 @@ export const GRAPH_PROFILES = {
  deployment:{
   kind:'deployment',name:'Deployment diagram',summary:'Service instances deployed onto hosts inside environments.',implicitNodes:false,syntax:'graph',relations:'arrows',layout:'layered',direction:'right',
   nodeTypes:['environment','host','instance','store','external','group'],implicitType:'instance',containers:['environment','host','group'],
-  notes:['Every instance belongs directly to a host. Environments and hosts nest with braces.','An optional use ./system.dg plus instance web ref=api references a model definition without reusing its ID. tech= displays a technology caption.','This is a deployment profile, not full UML deployment interchange.'],
+  notes:['Every instance belongs directly to a host. Environments and hosts nest with braces.','An optional use ./system.dg plus instance web ref=api references a model definition without reusing its ID. Connections target deployed local IDs; imported definitions are only used by ref=. tech= displays a technology caption.','This is a deployment profile, not full UML deployment interchange.'],
   example:'deployment "Production"\nenvironment prod "Production" {\n  host edge "Cloudflare" {\n    instance web "Web worker" tech=TypeScript\n  }\n}\nstore db "D1"\nweb -> db "SQL"',
  },
  network:{

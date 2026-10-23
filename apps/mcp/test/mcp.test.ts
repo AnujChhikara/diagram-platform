@@ -166,3 +166,13 @@ describe("dg MCP server", () => {
     expect((await call("get_example", { name: "../package.json" })).isError).toBe(true);
   });
 });
+
+it('discovers and edits the new chart family through the real MCP transport',async()=>{
+ const kinds=JSON.parse((await call('list_kinds')).content[0]!.text!);
+ expect(kinds.find((k:{kind:string})=>k.kind==='chart').aliases).toContain('scatter');
+ const source='chart\nplot bar\ncategories ["A","B"]\nseries sales "Sales" [10,20]';
+ const edited=await call('edit',{source,operations:[{op:'set_series',series:{id:'sales',values:[12,24]}}]});
+ expect(edited.isError).not.toBe(true);expect(json(edited).source).toContain('[12,24]');
+ const image=await call('render',{source:json(edited).source,format:'png',scale:1});
+ expect(image.isError).not.toBe(true);expect(image.content.some(c=>c.type==='image'&&c.mimeType==='image/png')).toBe(true);
+});

@@ -102,7 +102,7 @@ export function createCloudServer(env: Env, user: User): McpServer {
     "language_reference",
     {
       title: "Language reference",
-      description: "How to write dg. With kind, that kind's syntax and an example (a few hundred tokens); without, everything (about 4,000 tokens).",
+      description: "How to write dg. With kind, that kind's syntax and an example (a few hundred tokens); without, the full reference. Prefer a kind to keep the response short.",
       inputSchema: { kind: z.enum(DIAGRAM_KINDS).optional() },
       annotations: { readOnlyHint: true },
     },

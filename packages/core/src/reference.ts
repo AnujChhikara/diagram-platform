@@ -1,3 +1,4 @@
+import { kindCapabilities } from "@dg/model";
 import { ICONS, KINDS, NODE_INFO, PROVIDERS, PROVIDER_NAMES, type KindSpec } from "@dg/model";
 
 const GENERAL = `# dg language reference
@@ -44,6 +45,7 @@ export function kindReference(spec: KindSpec): string {
     spec.summary,
     `Node types: ${types}.`,
     ...spec.notes,
+    `Mermaid export: ${kindCapabilities(spec).mermaidExport}; PDF requires the Node runtime.`,
     "Example:",
     ...spec.example.split("\n").map((line) => `    ${line}`),
   ].join("\n");
@@ -74,6 +76,6 @@ export function listIcons(query?: string): IconEntry[] {
   return entries.filter((entry) => words.some((word) => haystack(entry).includes(word)));
 }
 
-export function listKinds(): { kind: string; name: string; summary: string; nodeTypes: readonly string[]; example: string }[] {
-  return Object.values(KINDS).map((spec) => ({ kind: spec.kind, name: spec.name, summary: spec.summary, nodeTypes: spec.nodeTypes, example: spec.example }));
+export function listKinds() {
+  return Object.values(KINDS).map((spec) => ({ kind: spec.kind, name: spec.name, summary: spec.summary, nodeTypes: spec.nodeTypes, example: spec.example, ...kindCapabilities(spec) }));
 }

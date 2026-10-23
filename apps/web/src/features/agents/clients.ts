@@ -88,7 +88,7 @@ export const LOCAL_CLIENTS: Client[] = [
       { label: "Command", code: `node ${SERVER}` },
       { label: "Most clients (mcpServers)", code: json({ mcpServers: { [NAME]: STDIO } }) },
     ],
-    check: "Ask the agent to call list_kinds; it should answer with sixteen kinds.",
+    check: "Ask the agent to call list_kinds; it should list every available diagram kind, with examples and limitations.",
   },
 ];
 

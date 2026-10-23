@@ -4,7 +4,7 @@ import { KINDS, NODE_INFO } from "@dg/model/kinds";
 
 export const DIAGRAM_KINDS = Object.keys(KINDS);
 export const NODE_TYPES = Object.keys(NODE_INFO);
-export const KEYWORDS = ["use", "direction", "show", "hide", "note", "over", "alt", "opt", "loop", "par", "else", "and", "end", "pin", "rank", "same", "right", "down", "section", "after", "on", "start", "pk", "fk", "uk", "null", "tech", "desc", "unit"];
+export const KEYWORDS = ["use", "direction", "show", "hide", "note", "over", "alt", "opt", "loop", "par", "else", "and", "end", "pin", "rank", "same", "right", "down", "section", "after", "on", "start", "pk", "fk", "uk", "null", "tech", "desc", "unit", "plot", "categories", "series", "branch", "commit", "parent", "merge", "tag", "address", "protocol", "ref", "owner", "priority", "actor", "score"];
 const REST_OF_LINE_KEYWORDS = new Set(["use", "alt", "opt", "loop", "par", "else", "and", "section", "unit"]);
 const CHART_WORD = /^(?:[xy]-axis|top-left|top-right|bottom-left|bottom-right|quadrant-[1-4])(?=\s|$)/;
 const RELATION = /^(\|\||\|o|\}o|\}\||<\||<|\*|o(?=--|\.\.))?(--|\.\.)(\|\||o\||o\{|\|\{|\|>|>|\*|o)?(?=\s)/;

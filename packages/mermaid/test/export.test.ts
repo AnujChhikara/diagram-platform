@@ -3,7 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "@dg/dsl";
-import type { Document } from "@dg/model";
+import { capabilityFor, type Document } from "@dg/model";
 import { exportMermaid, importMermaid } from "../src/index.ts";
 
 const EXAMPLES = resolve(dirname(fileURLToPath(import.meta.url)), "../../../examples");
@@ -20,7 +20,10 @@ function shape(doc: Document) {
 describe.each(readdirSync(EXAMPLES).filter((name) => name.endsWith(".dg")).sort())("Mermaid export of %s", (name) => {
   const doc = parse(readFileSync(join(EXAMPLES, name), "utf8")).doc;
 
-  it("produces Mermaid that imports back without errors", () => {
+  it("exports supported examples or explains unsupported interchange", () => {
+    if(capabilityFor(doc.kind).mermaidExport === "unsupported"){
+      expect(()=>exportMermaid(doc)).toThrow(/not supported/);return;
+    }
     const exported = exportMermaid(doc);
     const back = importMermaid(exported.mermaid);
     expect(back.diagnostics.filter((item) => item.severity === "error")).toEqual([]);

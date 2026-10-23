@@ -56,3 +56,10 @@ export function dependencies(files: Files, entry: string): Record<string, string
   }
   return extra;
 }
+
+/** New cloud accounts start with one complete example, leaving daily allowance for their own work. */
+export function starterFiles(files:Files):Files {
+ const entry=files['place-order.dg']!==undefined?'place-order.dg':Object.keys(files)[0];
+ if(!entry)return {};
+ return {[entry]:files[entry]!,...dependencies(files,entry)};
+}

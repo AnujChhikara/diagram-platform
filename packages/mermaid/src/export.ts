@@ -1,3 +1,4 @@
+import { MermaidError } from "./errors.ts";
 import { KINDS, NODE_INFO, type Document, type Edge, type EdgeEnd, type Node, type Step } from "@dg/model";
 
 export type MermaidExport = { mermaid: string; warnings: string[] };
@@ -14,6 +15,7 @@ function labelOf(node: Node): string {
 }
 
 const FLOW_SHAPE: Record<string, [string, string]> = {
+  ellipse: ["([", "])"],
   terminal: ["([", "])"],
   decision: ["{", "}"],
   choice: ["{", "}"],
@@ -30,11 +32,11 @@ function flowchart(doc: Document, warnings: string[]): string[] {
   const spec = KINDS[doc.kind];
   const direction = (doc.view?.direction ?? spec.direction ?? "down") === "right" ? "LR" : "TD";
   const lines = [`flowchart ${direction}`];
-  const tree = spec.syntax === "outline";
+  const tree = spec.syntax === "outline" || spec.layout === "hierarchy";
   const containers = new Set(tree ? [] : doc.nodes.filter((node) => doc.nodes.some((other) => other.parent === node.id)).map((node) => node.id));
   const describe = (node: Node): string => {
     const shape = FLOW_SHAPE[NODE_INFO[node.type].shape] ?? ["[", "]"];
-    const extras = [node.attrs.tech ? `[${node.attrs.tech}]` : "", node.attrs.desc ?? ""].filter(Boolean);
+    const extras = [node.attrs.tech ? `[${node.attrs.tech}]` : "", node.attrs.desc ?? "", node.attrs.address ?? "", node.attrs.protocol ?? "", node.attrs.ref ? `instance of ${node.attrs.ref}` : ""].filter(Boolean);
     const label = [labelOf(node), ...extras].join("\n");
     return `${node.id}${shape[0]}"${text(label)}"${shape[1]}`;
   };
@@ -255,6 +257,12 @@ function venn(doc: Document): string[] {
 }
 
 const LOSSY: Partial<Record<Document["kind"], string>> = {
+  usecase: "use cases become a generic flowchart; UML include/extend notation is approximate",
+  deployment: "deployment hosts/instances become a generic grouped flowchart",
+  network: "network devices/interfaces become a generic grouped flowchart",
+  dfd: "DFD processes and trust boundaries become a generic flowchart; trust semantics are not preserved",
+  tree: "the hierarchy becomes a generic flowchart",
+  wbs: "the hierarchy becomes a generic flowchart; computed WBS numbering is not preserved",
   model: "a system model becomes a flowchart",
   architecture: "an architecture view becomes a flowchart; show and hide are applied",
   swimlane: "swimlanes become subgraphs in a flowchart",
@@ -264,6 +272,7 @@ const LOSSY: Partial<Record<Document["kind"], string>> = {
 };
 
 export function exportMermaid(doc: Document): MermaidExport {
+  if(["chart","git","journey","kanban"].includes(doc.kind))throw new MermaidError(`Mermaid export is not supported for ${doc.kind} yet; use SVG, PNG, JSON or .dg to preserve the diagram`);
   const warnings: string[] = [];
   const lossy = LOSSY[doc.kind];
   if (lossy) warnings.push(lossy);

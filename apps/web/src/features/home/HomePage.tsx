@@ -1,3 +1,4 @@
+import { KINDS } from "@dg/model/kinds";
 import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { loadExamples, pngDiagram } from "../../shared/api.ts";
@@ -82,7 +83,7 @@ export function HomePage() {
     <main id="main">
       <section className="intro" aria-labelledby="intro-title">
         <div className="container intro-copy">
-          <p className="eyebrow">16 kinds of diagram, one small language</p>
+          <p className="eyebrow">{Object.keys(KINDS).length} diagram kinds, one small language</p>
           <h1 id="intro-title">
             Diagrams you write as text and{" "}
             <em className="scribble">

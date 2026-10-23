@@ -4,7 +4,8 @@ export { exportMermaid, type MermaidExport } from "./export.ts";
 
 export type MermaidImport = { source: string; kind: string; warnings: string[]; diagnostics: Diagnostic[] };
 
-export class MermaidError extends Error {}
+import { MermaidError } from "./errors.ts";
+export { MermaidError } from "./errors.ts";
 
 type Line = { text: string; number: number };
 

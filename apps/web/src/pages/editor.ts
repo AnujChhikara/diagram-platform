@@ -1,3 +1,4 @@
+import { starterFiles } from "../shared/deps.ts";
 import { autocompletion, completionKeymap, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, syntaxHighlighting } from "@codemirror/language";
@@ -359,7 +360,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
       for (const element of root.querySelectorAll<HTMLElement>("[data-editor-command=new-file-dialog], [data-editor-command=import-dialog], .reset-examples, .format-button")) element.hidden = true;
     } else {
       for (const element of root.querySelectorAll<HTMLElement>(".share-only")) element.hidden = false;
-      $(".reset-examples").textContent = "Add the examples";
+      $(".reset-examples").textContent = "Browse examples";
     }
     listen(document, "visibilitychange", () => {
       if (document.visibilityState === "hidden") ignore(sync?.flush());
@@ -388,7 +389,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     if (viewOnly) return { files: { "empty.dg": "# This workspace has no diagrams yet.\nflow\n" }, active: "empty.dg" };
     if (space !== undefined) return { files: { "untitled.dg": template("sequence", {}) }, active: "untitled.dg" };
     const local = readStorage<Workspace | null>(WORKSPACE_KEY, null);
-    const files = local?.files ?? (await lifetime.wait(loadExamples().catch(() => ({}))));
+    const files = local?.files ?? starterFiles(await lifetime.wait(loadExamples().catch(() => ({}))));
     const count = Object.keys(files).length;
     const copy =
       count > 0 &&
@@ -1146,15 +1147,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
   }
 
   async function resetExamples(): Promise<void> {
-    if (sync) {
-      const examples = await lifetime.wait(loadExamples());
-      const added = Object.keys(examples).filter((name) => !(name in workspace.files));
-      for (const name of added) workspace.files[name] = examples[name]!;
-      saveWorkspace();
-      renderFileList();
-      notify(added.length === 0 ? "You already have every example" : `Added ${added.length} example${added.length === 1 ? "" : "s"}`);
-      return;
-    }
+    if (sync) { options.navigate("/docs#usecase"); return; }
     const sure = await lifetime.wait(confirmDialog({
       title: "Reset to the examples?",
       message: "Every file is replaced with the built-in examples. Your edits and your own files will be lost.",

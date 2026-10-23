@@ -424,7 +424,7 @@ pnpm dg render diagram.dg -o diagram.png</code>
             <div className="way">
               <h3>Just the reference</h3>
               <p>
-                For a chat model with no tools, paste <a href="/llms.txt">llms.txt</a> (about 4,000 tokens: every kind, arrow and error) and ask for a <code>.dg</code> file.
+                For a chat model with no tools, paste <a href="/llms.txt">llms.txt</a> (every kind, arrow and error; use the agent tools for a shorter reference) and ask for a <code>.dg</code> file.
               </p>
               <a className="btn" href="/llms.txt">
                 Open llms.txt

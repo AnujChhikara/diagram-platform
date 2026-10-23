@@ -118,8 +118,10 @@ export function mermaidFor(body: unknown): { ok: boolean; mermaid?: string; warn
   const request = readRenderRequest(body);
   const compiled = compile(request.files, request.entry);
   if (!compiled.ok) return { ok: false, warnings: [], diagnostics: compiled.diagnostics };
-  const result = toMermaid(compiled);
-  return { ok: true, mermaid: result.mermaid, warnings: result.warnings, diagnostics: compiled.diagnostics };
+  try {
+    const result = toMermaid(compiled);
+    return { ok: true, mermaid: result.mermaid, warnings: result.warnings, diagnostics: compiled.diagnostics };
+  } catch(error){if(error instanceof MermaidError)throw new BadRequest(error.message);throw error;}
 }
 
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;

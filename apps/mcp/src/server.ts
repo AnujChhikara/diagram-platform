@@ -5,7 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { EditError, InputError, ModelError, buildReference, readWorkspace, type DiagramInput, compile, docsScale, editSource, canTurn, kindReference, layout, layoutNotes, listIcons, listKinds, sourcePayload, toJpeg, toMermaid, toPdf, toPng, toSvg, type Compiled } from "@dg/core";
-import { DIAGRAM_KINDS, KINDS } from "@dg/model";
+import { ChartSeries, DIAGRAM_KINDS, KINDS } from "@dg/model";
 import type { Scene } from "@dg/layout";
 import { MermaidError, SUPPORTED_MERMAID, importMermaid } from "@dg/mermaid";
 import { IMPORT_FORMATS, ImportError, importDiagram } from "@dg/importers";
@@ -43,7 +43,7 @@ const sourceShape = {
   model: z
     .record(z.string(), z.unknown())
     .optional()
-    .describe("The diagram as a JSON model: {kind, title?, nodes: [{id, type, label?, parent?, attrs: {}, fields?}], edges: [{id, from, to, style, label?}], steps?, meta?}"),
+    .describe("The diagram as a JSON model: {kind, title?, nodes: [{id, type, label?, parent?, attrs: {}, fields?}], edges: [{id, from, to, style, label?}], steps?, meta?, chart?: {type, categories?, series: [{id, label?, values?, points?}]} }"),
   path: z.string().max(4096).optional().describe("Path to a .dg file on disk. Used files are read from the same folder."),
   files: z
     .record(z.string(), z.string().max(256 * 1024))
@@ -52,6 +52,7 @@ const sourceShape = {
 };
 
 const operationSchema = z.discriminatedUnion("op", [
+  z.object({op:z.literal("set_series"),series:ChartSeries}).describe("Replace or add chart data by stable series ID; other series/comments are preserved"),
   z.object({
     op: z.literal("add_node"),
     id: z.string(),
@@ -121,7 +122,7 @@ export function createServer(): McpServer {
     {
       title: "Language reference",
       description:
-        "How to write dg diagrams. With kind, only that kind's syntax and an example (a few hundred tokens); without, every kind, arrow and error code (about 2,000 tokens).",
+        "How to write dg diagrams. With kind, only that kind's syntax and an example (a few hundred tokens); without, every kind, arrow and error code (use a kind to keep the reference short).",
       inputSchema: { kind: z.enum(DIAGRAM_KINDS).optional() },
       annotations: { readOnlyHint: true },
     },
@@ -252,7 +253,7 @@ export function createServer(): McpServer {
     {
       title: "Edit a diagram",
       description:
-        "Apply small operations (add_node, remove, rename, set_label, set_attr, connect, disconnect, add_field, remove_field, pin, unpin) and get the new canonical text back with its validation. With path and write=true the file is updated in place.",
+        "Apply small operations (add_node, remove, rename, set_label, set_attr, connect, disconnect, add_field, remove_field, set_series, pin, unpin) and get the new canonical text back with its validation. With path and write=true the file is updated in place.",
       inputSchema: {
         ...sourceShape,
         operations: z.array(operationSchema).min(1).max(100),

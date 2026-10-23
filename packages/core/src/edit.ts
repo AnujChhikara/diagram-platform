@@ -1,7 +1,8 @@
 import { ARROWS, matchClassRelation, matchErRelation, parse, print } from "@dg/dsl";
-import { KINDS, NODE_TYPES, isRecordType, nextEdgeId, nodeTypeAllowed, type Document, type Edge, type Node, type NodeType, type Step } from "@dg/model";
+import { ChartSeries, familyIssues, KINDS, NODE_TYPES, isRecordType, nextEdgeId, nodeTypeAllowed, type Document, type Edge, type Node, type NodeType, type Step } from "@dg/model";
 
 export type EditOperation =
+  | { op: "set_series"; series: import("@dg/model").ChartSeries }
   | { op: "add_node"; id: string; type: string; label?: string | undefined; parent?: string | undefined; attrs?: Record<string, string> | undefined }
   | { op: "remove"; id: string }
   | { op: "rename"; id: string; to: string }
@@ -140,6 +141,7 @@ function rename(doc: Document, id: string, to: string): void {
     const next: Node = { ...node, id: swap(node.id), attrs: { ...node.attrs } };
     if (node.parent !== undefined) next.parent = swap(node.parent);
     if (next.attrs.after) next.attrs.after = next.attrs.after.split(",").map(swap).join(",");
+    if(doc.kind === "git")for(const key of ["branch","parent","merge"])if(next.attrs[key])next.attrs[key]=swap(next.attrs[key]!);
     return next;
   });
   doc.edges = reindexEdges(doc.edges.map((edge) => ({ ...edge, from: swap(edge.from), to: swap(edge.to) })));
@@ -231,6 +233,16 @@ export function applyEdits(doc: Document, operations: readonly EditOperation[]):
   operations.forEach((operation, index) => {
     try {
       switch (operation.op) {
+        case "set_series": {
+          if(next.kind!=="chart"||!next.chart)throw new EditError('set_series requires a chart with a plot');
+          const parsed=ChartSeries.safeParse(operation.series);
+          if(!parsed.success)throw new EditError('series needs a valid ID and finite data arrays (at most 100 values)');
+          const i=next.chart.series.findIndex(s=>s.id===parsed.data.id),old=next.chart.series[i];
+          const series={...old,...parsed.data};
+          if(parsed.data.values)delete series.points;if(parsed.data.points)delete series.values;
+          if(i<0)next.chart.series.push(series);else next.chart.series[i]=series;
+          return;
+        }
         case "add_node":
           return addNode(next, operation);
         case "remove":
@@ -267,6 +279,8 @@ export function applyEdits(doc: Document, operations: readonly EditOperation[]):
       throw error;
     }
   });
+  const issues=familyIssues(next,new Set(),next.uses.length>0);
+  if(issues.length)throw new EditError(issues.map(i=>i.message).join("; "));
   return next;
 }
 
