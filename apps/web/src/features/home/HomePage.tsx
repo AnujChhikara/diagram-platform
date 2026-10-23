@@ -101,7 +101,7 @@ export function HomePage() {
             <AppLink className="btn btn-primary btn-lg" href="/editor">
               Open the editor
             </AppLink>
-            <AppLink className="btn btn-outline" href="/docs">
+            <AppLink className="btn btn-outline btn-lg" href="/docs">
               Read the docs
             </AppLink>
           </div>

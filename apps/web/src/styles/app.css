@@ -245,3 +245,11 @@ html {
 
 .editor-workbench { position: relative; }
 .editor-loading-overlay { position: absolute; inset: 0; height: 100%; z-index: 1; background: var(--bg); }
+
+/* An occasional pointer hover gets a quiet directional cue; keyboard focus
+   keeps its instant underline, and touch has no synthetic hover movement. */
+.destination-action > span { display: inline-block; }
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .destination-action > span { transition: transform var(--press) var(--ease-out); }
+  .destination-action:hover:not(:focus-visible) > span { transform: translateX(3px); }
+}

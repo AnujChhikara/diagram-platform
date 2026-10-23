@@ -75,13 +75,31 @@
 }
 
 .intro-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 380px);
   gap: 12px;
-  flex-wrap: wrap;
   margin-block-start: 10px;
 }
+
+/* The same size on both actions, with a full-width stack on narrow phones. */
+.intro-actions .btn {
+  width: 100%;
+}
+
+@media (max-width: 420px) {
+  .intro-actions { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Feedback only: transforms leave the button's layout box unchanged. */
+@media (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) and (pointer: fine) {
+    .intro-actions .btn:hover:not(:focus-visible) { transform: translateY(-1px); }
+    .intro-actions .btn:active:not(:focus-visible) { transform: scale(0.97); }
+  }
+}
+
+.intro-actions .btn:focus-visible { transition: none; }
 
 .text-link {
   color: var(--text);

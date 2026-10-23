@@ -298,8 +298,8 @@ kbd {
     color 150ms ease;
 }
 
-.btn:active,
-.icon-btn:active {
+.btn:active:not(:focus-visible),
+.icon-btn:active:not(:focus-visible) {
   transform: scale(0.97);
 }
 
@@ -1065,4 +1065,11 @@ table th {
   color: var(--text);
   font-family: var(--font-mono);
   font-size: 12.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .icon-btn {
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+  .btn:active:not(:focus-visible), .icon-btn:active:not(:focus-visible) { transform: none; }
 }
