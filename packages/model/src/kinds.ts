@@ -6,7 +6,7 @@ export type Syntax = "graph" | "sequence" | "records" | "outline" | "schedule" |
 
 export type RelationStyle = "arrows" | "er" | "uml" | "none";
 
-export type LayoutEngine = "hierarchy" | "layered" | "sequence" | "mindmap" | "orgchart" | "gantt" | "lanes" | "timeline" | "quadrant" | "sankey" | "venn";
+export type LayoutEngine = "git" | "hierarchy" | "layered" | "sequence" | "mindmap" | "orgchart" | "gantt" | "lanes" | "timeline" | "quadrant" | "sankey" | "venn";
 
 export type KindSpec = {
   kind: DiagramKind;
@@ -28,6 +28,8 @@ export type KindSpec = {
 export type NodeTypeInfo = { shape: string; summary: string };
 
 export const NODE_INFO: Record<NodeType, NodeTypeInfo> = {
+  branch: { shape: "box", summary: "a named Git branch" },
+  commit: { shape: "point", summary: "a Git commit" },
   item: { shape: "box", summary: "a tree item or work package" },
   usecase: { shape: "ellipse", summary: "a system capability" },
   environment: { shape: "group", summary: "a deployment environment" },

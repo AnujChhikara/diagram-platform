@@ -2,13 +2,13 @@ import { KINDS } from './kinds.ts';
 import type { Document, Node } from './schema.ts';
 
 export type FamilyIssue={id?:string;message:string};
-const NEW_GRAPH=new Set(['usecase','deployment','network','dfd','tree','wbs']);
+const NEW_GRAPH=new Set(['usecase','deployment','network','dfd','tree','wbs','git']);
 /** Semantic checks shared by DSL and JSON authoring, before formatting/layout. */
 export function familyIssues(doc:Document, external:ReadonlySet<string>=new Set(), unresolved=false):FamilyIssue[]{
  if(!NEW_GRAPH.has(doc.kind))return [];
  const issues:FamilyIssue[]=[];
  const add=(message:string,id?:string)=>issues.push(id?{message,id}:{message});
- if(doc.nodes.length>200)add('at most 200 nodes per diagram');
+ if(doc.kind!=='git'&&doc.nodes.length>200)add('at most 200 nodes per diagram');
  if((doc.kind==='tree'||doc.kind==='wbs')&&doc.nodes.length&&doc.nodes.filter(n=>!n.parent).length!==1)add('a hierarchy must have exactly one root');
  const byId=new Map<string,Node>();
  for(const n of doc.nodes){if(byId.has(n.id))add(`duplicate id "${n.id}"`,n.id);byId.set(n.id,n);}
@@ -30,6 +30,40 @@ export function familyIssues(doc:Document, external:ReadonlySet<string>=new Set(
    if(a&&b&&(a.type==='trust'||b.type==='trust'||(a.type!=='process'&&b.type!=='process')))add('a data flow must connect through a process, not a trust boundary',e.from);
   }
   if(doc.kind==='usecase'&&(e.label==='include'||e.label==='extend')&&(a?.type!=='usecase'||b?.type!=='usecase'))add('include/extend must link two use cases',e.from);
+ }
+ if(doc.kind==='git')issues.push(...gitIssues(doc));
+ return issues;
+}
+
+export type CommitParents={id:string;branch:string;parents:string[]};
+/** Deterministic ancestry; declarations are chronological, so parents cannot loop. */
+export function gitAncestry(doc:Document):CommitParents[]{
+ const latest=new Map<string,string>();
+ return doc.nodes.filter(n=>n.type==='commit').map(n=>{
+  const branch=n.attrs.branch??"";
+  const first=n.attrs.parent??latest.get(branch);
+  const parents=[...(first?[first]:[]),...(n.attrs.merge?[n.attrs.merge]:[])];
+  latest.set(branch,n.id);return {id:n.id,branch,parents};
+ });
+}
+function gitIssues(doc:Document):FamilyIssue[]{
+ const issues:FamilyIssue[]=[];const add=(n:Node,message:string)=>issues.push({id:n.id,message});
+ const branches=doc.nodes.filter(n=>n.type==='branch');const byBranch=new Set(branches.map(n=>n.id));
+ const commits=doc.nodes.filter(n=>n.type==='commit');
+ if(commits.length>200)issues.push({message:'at most 200 commits'});
+ if(branches.length>20)issues.push({message:'at most 20 branches'});
+ const seen=new Map<string,Node>();const ancestry=gitAncestry(doc);
+ for(let i=0;i<commits.length;i++){
+  const n=commits[i]!,row=ancestry[i]!;
+  if(!byBranch.has(row.branch))add(n,`unknown branch "${row.branch}"; declare it and set branch=<id>`);
+  for(const parent of row.parents)if(!seen.has(parent))add(n,`parent "${parent}" must be an earlier commit`);
+  if(n.attrs.merge){
+   const other=seen.get(n.attrs.merge);
+   if(other?.attrs.branch===row.branch)add(n,'merge parent must be on a different branch');
+   if(row.parents.length!==2||row.parents[0]===row.parents[1])add(n,'a merge needs two distinct parents');
+  }
+  if(n.parent)add(n,'Git commits cannot be nested');
+  seen.set(n.id,n);
  }
  return issues;
 }

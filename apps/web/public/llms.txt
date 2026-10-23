@@ -82,6 +82,21 @@ Example:
     user -> login "Credentials"
     login -> sessions "Session token"
 
+## Git graph: git
+Commit ancestry across branches, with merges and release tags.
+Node types: branch (a named Git branch), commit (a Git commit).
+Declare branch id "Label", then commit id "Label" branch=main. Every commit needs a declared branch.
+parent=<earlier commit> starts a branch from another commit; without parent, a commit follows the previous commit on its branch. merge=<earlier commit on another branch> adds a second parent; tag= labels a release.
+Commits are ordered by declaration. At most 200 commits and 20 branches. No Git commands are executed.
+Example:
+    git "Release"
+    branch main "Main"
+    branch feature "Feature"
+    commit c1 "Initial" branch=main
+    commit c2 "Change" branch=feature parent=c1
+    commit c3 "Main change" branch=main
+    commit c4 "Merge feature" branch=main merge=c2 tag=v1
+
 ## Tree / file structure: tree
 A hierarchy of explicitly named items, including folders and files.
 Node types: item (a tree item or work package).

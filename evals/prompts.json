@@ -1909,6 +1909,37 @@
         "minNodes": 5,
         "mustUse": []
       }
+    },
+    {
+      "id": "git-release",
+      "prompt": "Draw a Git graph with Main and Feature branches. Initial is on Main, Change branches from Initial onto Feature, and Merge returns Feature into Main with tag v1. Use declared branches and stable commit IDs.",
+      "expectedKind": "git",
+      "checks": {
+        "requiredLabels": [
+          "Main",
+          "Feature",
+          "Initial",
+          "Change",
+          "Merge"
+        ],
+        "minNodes": 5,
+        "mustUse": []
+      }
+    },
+    {
+      "id": "git-hotfix",
+      "prompt": "Draw Main and Hotfix Git branches. Create Base on Main, Patch on Hotfix from Base, another Main commit, and then a merge of Patch into Main tagged v2.",
+      "expectedKind": "git",
+      "checks": {
+        "requiredLabels": [
+          "Main",
+          "Hotfix",
+          "Base",
+          "Patch"
+        ],
+        "minNodes": 6,
+        "mustUse": []
+      }
     }
   ]
 }

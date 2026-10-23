@@ -19,7 +19,7 @@ export const DIAGRAM_KINDS = [
   "quadrant",
   "sankey",
   "venn",
-  "usecase", "deployment", "network", "dfd", "tree", "wbs",
+  "usecase", "deployment", "network", "dfd", "tree", "wbs", "git",
 ] as const;
 
 export const NODE_TYPES = [
@@ -58,6 +58,7 @@ export const NODE_TYPES = [
   "stage",
   "set",
   "overlap",
+  "branch", "commit",
   "item",
   "usecase", "environment", "host", "instance", "subnet", "device", "port", "process", "trust",
 ] as const;
