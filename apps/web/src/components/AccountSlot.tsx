@@ -43,8 +43,8 @@ export function AccountSlot() {
 
   if (session.status === "pending") {
     return (
-      <div className="account-slot" data-state="pending">
-        <span className="avatar avatar-placeholder" aria-hidden="true" />
+      <div className="account-slot" data-state="pending" aria-busy="true">
+        <span className="skeleton account-placeholder" aria-hidden="true" />
         <span className="visually-hidden">Checking the sign-in…</span>
       </div>
     );

@@ -163,3 +163,14 @@ describe("React workbench lifecycle", () => {
   });
 
 });
+it('keeps a shaped workspace placeholder until cloud files arrive',async()=>{
+ auth.id='loading-user';
+ let resolve!: (value:Awaited<ReturnType<typeof cloud.listRemote>>)=>void;
+ vi.mocked(cloud.listRemote).mockImplementationOnce(()=>new Promise(done=>{resolve=done;}));
+ mount();
+ expect(screen.getByText('Loading workspace…')).toBeTruthy();
+ await waitFor(()=>expect(resolve).toBeTypeOf('function'));
+ resolve({sources:{'one.dg':'flow "One"\n'},diagrams:[],role:'owner'});
+ await waitFor(()=>expect(screen.queryByText('Loading workspace…')).toBeNull());
+ expect(document.querySelector<HTMLElement>('.workbench')!.style.visibility).toBe('');
+});

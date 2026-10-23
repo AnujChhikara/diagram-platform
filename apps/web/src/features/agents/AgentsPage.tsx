@@ -1,3 +1,4 @@
+import { LoadingRows } from "../../components/Loading.tsx";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -81,7 +82,7 @@ function TokenPanel({ userId, onToken }: { userId: string; onToken: (token: stri
           </div>
         </div>
       ) : null}
-      {tokens.isPending ? <p role="status">Loading access tokens…</p> : tokens.isError ? (
+      {tokens.isPending ? <LoadingRows label="Loading access tokens…" /> : tokens.isError ? (
         <div role="alert"><p>Could not load access tokens.</p><button className="btn" type="button" onClick={() => void tokens.refetch()}>Try again</button></div>
       ) : rows.length > 0 ? (
         <ul className="token-list">

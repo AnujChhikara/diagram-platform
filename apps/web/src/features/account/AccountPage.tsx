@@ -1,3 +1,4 @@
+import { PageSkeleton } from "../../components/Loading.tsx";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -73,7 +74,7 @@ function Account({ userId }: { userId: string }) {
     return () => window.clearTimeout(timer);
   }, [resetAt, queryClient, userId]);
 
-  if (query.isPending) return <main id="main" className="container account-page"><h1>Account</h1><p role="status">Loading your account…</p></main>;
+  if (query.isPending) return <PageSkeleton kind="account" label="Loading your account…" />;
   if (query.isError) return <main id="main" className="container account-page"><h1>Account</h1><div className="account-panel" role="alert"><h2>Could not load your account</h2><p>{query.error instanceof Error ? query.error.message : "Try again in a moment."}</p><button className="btn btn-primary" type="button" onClick={() => void query.refetch()}>Try again</button></div></main>;
   const { user, plan, usage, storage } = query.data;
   const expired = usage.resetAt <= now;

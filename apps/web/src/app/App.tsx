@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { PageBoundary } from "../components/PageBoundary.tsx";
+import { RouteSkeleton } from "../components/Loading.tsx";
 import { Header } from "../components/Header.tsx";
 import { Footer } from "../components/Footer.tsx";
 import { paths } from "./paths.ts";
@@ -59,7 +60,7 @@ export function App() {
       <Header />
       <ScrollToHash />
       <PageBoundary key={location.pathname}>
-      <Suspense fallback={<div className="app-loading" aria-busy="true" />}>
+      <Suspense fallback={<RouteSkeleton />}>
         <Routes>
           <Route path={paths.home} element={<HomePage />} />
           <Route path={paths.docs} element={<DocsPage />} />

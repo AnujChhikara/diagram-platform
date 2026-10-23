@@ -1,3 +1,4 @@
+import { PageSkeleton } from "../../components/Loading.tsx";
 import { useEffect, useRef } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -122,9 +123,7 @@ function SharedView() {
 
   if (!info) {
     return (
-      <main id="main" className="container share" aria-busy="true">
-        <p className="share-loading">Loading the diagram…</p>
-      </main>
+      <PageSkeleton kind="share" label="Loading the diagram…" />
     );
   }
 

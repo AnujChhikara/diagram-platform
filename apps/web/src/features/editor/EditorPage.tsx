@@ -1,3 +1,4 @@
+import { EditorLoading } from "../../components/Loading.tsx";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -12,10 +13,14 @@ function Workbench({ userId }: { userId: string | null }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [entry, restart] = useState(0);
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
     if (!root.current) return;
+    let active = true;
+    setLoading(true);
     const editor = mountEditor(root.current, { userId, queryClient: client, navigate, restart: () => restart((value) => value + 1) });
-    return () => editor.dispose();
+    void editor.ready.then(() => { if (active) setLoading(false); });
+    return () => { active = false; editor.dispose(); };
   }, [userId, client, navigate, entry, location.key]);
   const command = (id: string, action: string): void => {
     const target = root.current?.querySelector<HTMLElement>(`#${id}`);
@@ -24,7 +29,8 @@ function Workbench({ userId }: { userId: string | null }) {
     else target?.togglePopover();
   };
   return <div key={`${entry}:${location.key}`} ref={root} className="editor-workbench">
-    <main id="main" className="workbench">
+    {loading ? <EditorLoading /> : null}
+    <main id="main" className="workbench" aria-busy={loading} style={{ visibility: loading ? "hidden" : undefined }}>
       <aside className="files-pane" aria-label="Files">
         <div className="pane-header">
           <h2>Files</h2>

@@ -199,3 +199,49 @@ html {
 @media (max-width: 760px) {
   .editor-workbench { height: auto; overflow: visible; }
 }
+
+/* Fixed shell geometry: authentication and content length cannot move the nav. */
+@media (min-width: 721px) {
+  .site-header { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .site-header .brand { justify-self: start; }
+  .header-end { justify-self: end; }
+}
+.account-slot { width: 84px; height: 34px; }
+.account-slot .account-placeholder { width: 84px; height: 34px; }
+.page-state, .loading-page { min-height: calc(100svh - var(--header-height)); }
+.page-state { display: flow-root; }
+
+/* A static block reserves space; only its highlight transforms per frame. */
+.skeleton { display: block; position: relative; flex: none; height: 14px; max-width: 100%; overflow: hidden; border-radius: var(--radius-sm); background: var(--surface-3); }
+.skeleton::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 15%, light-dark(rgb(255 255 255 / .65), rgb(255 255 255 / .07)) 50%, transparent 85%); transform: translateX(-100%); animation: skeleton-shimmer 1.7s ease-in-out infinite; }
+.skeleton-circle { border-radius: 50%; }
+@keyframes skeleton-shimmer { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .skeleton::after { animation: none; display: none; } }
+.loading-page { padding-block: 48px 96px; }
+.loading-heading { display: grid; gap: 14px; margin-bottom: 28px; }
+.loading-rows { display: grid; align-content: start; gap: 16px; min-width: 0; }
+.loading-panel { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; }
+.loading-profile { flex: 1; display: grid; gap: 12px; min-width: 0; }
+.loading-allowance { display: grid; gap: 26px; }
+.loading-diagrams > .skeleton { margin-bottom: 20px; }
+.loading-thumbnail { height: auto; aspect-ratio: 16 / 10; border-radius: 0; }
+.loading-diagrams .card-body { display: grid; gap: 12px; }
+.loading-docs-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; }
+.loading-teams-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 24px; }
+.loading-home { padding-top: 100px; }
+.loading-home .loading-heading { justify-items: center; gap: 28px; }
+.loading-home > .loading-rows { justify-items: center; }
+.loading-home > .loading-rows > :last-child { width: 100%; margin-top: 64px; }
+.loading-editor { height: calc(100dvh - var(--header-height)); display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr); }
+.loading-editor > *:not(.visually-hidden) { display: grid; align-content: start; gap: 20px; min-width: 0; padding: 20px; border-right: 1px solid var(--border); }
+.loading-editor > .loading-preview { align-content: center; justify-items: center; }
+@media (max-width: 760px) {
+  .loading-page { padding-block: 28px 64px; }
+  .loading-docs-layout, .loading-teams-layout { grid-template-columns: minmax(0, 1fr); }
+  .loading-docs-layout > :first-child { display: none; }
+  .loading-editor { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .loading-editor > aside { display: none; }
+}
+
+.editor-workbench { position: relative; }
+.editor-loading-overlay { position: absolute; inset: 0; height: 100%; z-index: 1; background: var(--bg); }

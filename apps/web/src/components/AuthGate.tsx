@@ -1,3 +1,4 @@
+import { RouteSkeleton } from "./Loading.tsx";
 import { Fragment, type ReactNode } from "react";
 import { useRetrySession, useSessionState } from "../app/session.ts";
 import { signInUrl } from "../shared/session.ts";
@@ -27,43 +28,39 @@ export function AuthGate({ children, pending, local, signedOut, allowLocal = fal
   const retry = useRetrySession();
 
   if (session.status === "pending") {
-    return (
-      <div className="gate-panel" data-state="pending" role="status">
-        {pending ?? <p className="gate-lead">Checking the sign-in…</p>}
-      </div>
-    );
+    return pending ?? <RouteSkeleton />;
   }
 
   if (session.status === "error") {
     return (
-      <div className="gate-panel" data-state="error" role="alert">
+      <main id="main" className="page-state"><div className="gate-panel" data-state="error" role="alert">
         <h1 className="gate-title">We could not check the sign-in</h1>
         <p className="gate-lead">{session.message}</p>
         <p className="gate-note">Try again to open this page.</p>
         <button className="btn btn-primary" type="button" onClick={retry}>
           Try again
         </button>
-      </div>
+      </div></main>
     );
   }
 
   if (session.status === "local") {
     if (allowLocal) return <Fragment key="local">{typeof children === "function" ? children({ id: "", email: "", name: null, avatarUrl: null }) : children}</Fragment>;
     return (
-      <div className="gate-panel" data-state="local">
+      <main id="main" className="page-state"><div className="gate-panel" data-state="local">
         {local ?? (
           <>
             <h1 className="gate-title">This copy of dg has no accounts</h1>
             <p className="gate-lead">Accounts, saved diagrams and teams live in the cloud version of dg.</p>
           </>
         )}
-      </div>
+      </div></main>
     );
   }
 
   if (session.status === "signed-out") {
     return (
-      <div className="gate-panel" data-state="signed-out">
+      <main id="main" className="page-state"><div className="gate-panel" data-state="signed-out">
         {signedOut ?? (
           <>
             <h1 className="gate-title">Sign in to use this page</h1>
@@ -73,7 +70,7 @@ export function AuthGate({ children, pending, local, signedOut, allowLocal = fal
         <a className="btn btn-primary" href={signInUrl()}>
           Sign in with Google
         </a>
-      </div>
+      </div></main>
     );
   }
 

@@ -1,3 +1,4 @@
+import { PageSkeleton } from "../../components/Loading.tsx";
 import { usePageMeta } from "../../app/meta.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -234,7 +235,7 @@ function Diagrams({ userId }: { userId: string }) {
     </div></main>;
   }
   if (teams.isPending || list.isPending) {
-    return <main id="main" className="container dashboard"><p role="status">Loading your diagrams…</p></main>;
+    return <PageSkeleton kind="diagrams" label="Loading your diagrams…" />;
   }
 
   return (

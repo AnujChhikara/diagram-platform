@@ -1,3 +1,4 @@
+import { LoadingRows } from "../../components/Loading.tsx";
 import { usePageMeta } from "../../app/meta.ts";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -231,7 +232,7 @@ function Teams({ userId }: { userId: string }) {
 
       {inviteToken ? <InviteCard userId={userId} token={inviteToken} onAccept={(token) => accept.mutate(token)} pending={accept.isPending} /> : null}
 
-      {teams.isError ? <div role="alert"><p>{teams.error instanceof Error ? teams.error.message : "Could not load your teams"}</p><button className="btn" type="button" onClick={() => void teams.refetch()}>Try again</button></div> : teams.isPending ? <p role="status">Loading your teams…</p> : <div className="teams-layout">
+      {teams.isError ? <div role="alert"><p>{teams.error instanceof Error ? teams.error.message : "Could not load your teams"}</p><button className="btn" type="button" onClick={() => void teams.refetch()}>Try again</button></div> : teams.isPending ? <LoadingRows label="Loading your teams…" /> : <div className="teams-layout">
         <aside className="teams-list-pane">
           <form
             className="team-create"
@@ -296,7 +297,7 @@ function Teams({ userId }: { userId: string }) {
 
               <section className="team-section">
                 <h3>{members.data ? `Members (${members.data.length})` : "Members"}</h3>
-                {members.isPending ? <p role="status">Loading members…</p> : members.isError ? <div role="alert"><p>{members.error instanceof Error ? members.error.message : "Could not load members"}</p><button className="btn" type="button" onClick={() => void members.refetch()}>Retry members</button></div> : null}
+                {members.isPending ? <LoadingRows label="Loading members…" /> : members.isError ? <div role="alert"><p>{members.error instanceof Error ? members.error.message : "Could not load members"}</p><button className="btn" type="button" onClick={() => void members.refetch()}>Retry members</button></div> : null}
                 <ul className="member-list">
                   {(members.data ?? []).map((member) => (
                     <li className="member-row" key={member.userId}>
@@ -379,7 +380,7 @@ function Teams({ userId }: { userId: string }) {
                       </div>
                     </div>
                   ) : null}
-                  {invites.isPending ? <p role="status">Loading invite links…</p> : invites.isError ? <div role="alert"><p>{invites.error instanceof Error ? invites.error.message : "Could not load invites"}</p><button className="btn" type="button" onClick={() => void invites.refetch()}>Retry invites</button></div> : null}
+                  {invites.isPending ? <LoadingRows label="Loading invite links…" /> : invites.isError ? <div role="alert"><p>{invites.error instanceof Error ? invites.error.message : "Could not load invites"}</p><button className="btn" type="button" onClick={() => void invites.refetch()}>Retry invites</button></div> : null}
                   {(invites.data ?? []).length > 0 ? (
                     <ul className="invite-list">
                       {(invites.data ?? []).map((item: TeamInvite) => (
