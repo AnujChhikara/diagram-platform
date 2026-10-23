@@ -1,4 +1,6 @@
 .intro {
+  /* Keep the decorative wash inside the page, without adding a scroll container. */
+  overflow-x: clip;
   position: relative;
   padding-block: 104px 96px;
   border-bottom: 1px solid var(--border);

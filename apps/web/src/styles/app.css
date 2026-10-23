@@ -203,8 +203,9 @@ html {
 /* Fixed shell geometry: authentication and content length cannot move the nav. */
 @media (min-width: 721px) {
   .site-header { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
-  .site-header .brand { justify-self: start; }
-  .header-end { justify-self: end; }
+  .site-header .brand { justify-self: start; grid-area: 1 / 1; }
+  .site-header .site-nav { grid-area: 1 / 2; }
+  .header-end { justify-self: end; grid-area: 1 / 3; }
 }
 .account-slot { width: 84px; height: 34px; }
 .account-slot .account-placeholder { width: 84px; height: 34px; }
