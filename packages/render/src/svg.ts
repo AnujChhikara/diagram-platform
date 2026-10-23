@@ -6,7 +6,19 @@ import type { BandItem } from "@dg/layout";
 
 export type Theme = "auto" | "light" | "dark";
 
-export type SvgOptions = { theme?: Theme; background?: boolean; metadata?: string; embedFonts?: boolean; palette?: PaletteOverride | undefined };
+export type SvgOptions = {
+  theme?: Theme;
+  background?: boolean;
+  metadata?: string;
+  embedFonts?: boolean;
+  palette?: PaletteOverride | undefined;
+  /** Override the output width. The viewBox is adjusted to match. */
+  width?: number;
+  /** Override the output height. The viewBox is adjusted to match. */
+  height?: number;
+  /** Wrap the diagram items in a `<g transform="...">`. Useful for PDF page placement. */
+  transform?: string;
+};
 
 const MARKER_FOR_STYLE: Record<string, string | undefined> = {
   sync: "head-sync",
@@ -43,8 +55,8 @@ const END_MARKERS: Record<string, { body: string; hollow?: boolean }> = {
 
 export function renderSvg(scene: Scene, options: SvgOptions = {}): string {
   const theme = options.theme ?? "auto";
-  const width = num(scene.width);
-  const height = num(scene.height);
+  const width = num(options.width ?? scene.width);
+  const height = num(options.height ?? scene.height);
   const parts: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" font-family="${options.embedFonts ? `${EMBEDDED_FAMILY}, ${FONT_STACK}` : FONT_STACK}">`,
   ];
@@ -64,7 +76,9 @@ export function renderSvg(scene: Scene, options: SvgOptions = {}): string {
   parts.push(`<style>${options.embedFonts ? fontFaces(scene.items) : ""}${styles(theme, { tones, variants, lanes }, options.palette)}</style>`);
   parts.push(markers(ends));
   if (options.background ?? true) parts.push(`<rect class="bg" x="0" y="0" width="${width}" height="${height}"/>`);
+  if (options.transform !== undefined) parts.push(`<g transform="${escape(options.transform)}">`);
   for (const item of scene.items) parts.push(renderItem(item));
+  if (options.transform !== undefined) parts.push("</g>");
   parts.push("</svg>");
   return parts.join("\n") + "\n";
 }

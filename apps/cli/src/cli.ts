@@ -164,13 +164,13 @@ async function produce(compiled: Compiled, format: (typeof FORMATS)[number], opt
   const presetOptions = {
     theme: options.theme,
     scale: options.scale,
-    background: !options.transparent,
+    ...(options.transparent ? { background: false } : {}),
     ...(marginOpts === undefined ? {} : { margins: marginOpts }),
     source: options.source,
     fonts: options.fonts,
   };
 
-  let settings = resolvePreset(findPreset("raw")!, "svg", presetOptions);
+  let settings: import("@dg/core").ExportSettings;
 
   if (format === "docs") {
     const googleDocs = findPreset("google-docs")!;

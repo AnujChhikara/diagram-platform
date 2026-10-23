@@ -33,7 +33,7 @@ describe("dg presets", () => {
     expect(result.out).toContain("google-docs");
     expect(result.out).toContain("github-readme-dark");
     expect(result.out).toContain("a4-portrait");
-    expect(result.out).toContain("slides-16:9");
+    expect(result.out).toContain("slides-16-9");
   });
 });
 
@@ -94,7 +94,7 @@ describe("destination presets", () => {
 
   it("exports a Slides 16:9 PNG", async () => {
     const root = folder({ "a.dg": "flow\na -> b" });
-    await dg(root, "export", "a.dg", "--preset", "slides-16:9", "-f", "png", "-o", "slides.png");
+    await dg(root, "export", "a.dg", "--preset", "slides-16-9", "-f", "png", "-o", "slides.png");
     expect(readFileSync(join(root, "slides.png")).subarray(1, 4).toString()).toBe("PNG");
   });
 
@@ -107,7 +107,7 @@ describe("destination presets", () => {
 
   it("warns when the cloud raster budget forces a downscale", async () => {
     const root = folder({ "a.dg": "flow\n" + Array.from({ length: 30 }, (_, i) => `step n${i} "Node ${i}"`).join("\n") });
-    const result = await dg(root, "export", "a.dg", "--preset", "slides-16:9", "-f", "png", "--scale", "6");
+    const result = await dg(root, "export", "a.dg", "--preset", "slides-16-9", "-f", "png", "--scale", "6");
     expect(result.err).toContain("cloud raster limit");
   });
 });

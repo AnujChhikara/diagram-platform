@@ -12,6 +12,10 @@ Confirmed free allowance: **20 newly saved diagrams per day**, with **1,000 save
 
 React + TypeScript routes, TanStack Query, stable shared navigation/auth, editor lifecycle and landing refinements are implemented in this change. The release includes these SPA changes. See `apps/web/README.md` and `docs/architecture.md`.
 
+### Destination-aware export presets (A3)
+
+Implemented preset definitions for A4/Letter portrait and landscape, Google Docs page content width, Slides/PowerPoint 16:9, Confluence narrow/full width, Notion narrow/full width, and GitHub README light/dark. Each preset carries configurable margins, scale, theme, text-size target, background, and transparent-output support. The CLI gained `--preset`, `--transparent`, and `--margin`, rejects unsupported host+format pairs with a clear reason, and prints a quality preview warning when the cloud raster budget forces a downscale. See `docs/exports.md` for the preset table and usage.
+
 
 ### Cloud deploy: live, release sign-in validation pending
 

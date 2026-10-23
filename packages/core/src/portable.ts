@@ -4,3 +4,20 @@ export { toMermaid } from "./mermaid.ts";
 export { READABILITY_POINTS, layoutNotes, readability, type Readability } from "./readability.ts";
 export { buildReference, kindReference, listIcons, listKinds, type IconEntry } from "./reference.ts";
 export { copyName, moveFile, moveFiles, relativePath, type Moved } from "./moves.ts";
+export {
+  CLOUD_MAX_RASTER_PIXELS,
+  CLOUD_MAX_RASTER_SIDE,
+  effectiveScale,
+  findPreset,
+  isFormatSupported,
+  listPresets,
+  qualityPreview,
+  rasterBudgetScale,
+  resolvePreset,
+  type ExportFormat,
+  type ExportPreset,
+  type ExportQualityPreview,
+  type ExportSettings,
+  type PresetMargins,
+  type PresetOverrides,
+} from "./presets.ts";
