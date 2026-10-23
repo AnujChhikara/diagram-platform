@@ -15,3 +15,5 @@ Regression checks cover fresh anonymous caches, repeated focus/visibility, expir
 ![Account placeholders during the deliberately delayed initial auth check](references/account-loading.png)
 
 Verification: 866 tests passed with 23 existing compatibility skips; type checks, production web build, Worker deployment dry run and independent review passed.
+
+Deployed 2026-10-23 as Cloudflare Worker version `308a6d44-8739-49cf-944f-7261b5b1d6d0`. Production browser navigation from Docs to Diagrams preserved the same navbar bounds and resolved to the signed-out gate. Live health returned 200, unauthenticated account access 401, and direct editor navigation an authentication redirect. The temporary local delay proxy was stopped after verification.
