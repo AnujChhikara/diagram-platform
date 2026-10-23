@@ -10,4 +10,4 @@ Browser checks confirmed matching desktop/mobile geometry and keyboard focus wit
 
 Deployed 2026-10-23 as Worker version `e41c5e38-6165-42d0-a00d-5cc3501980f9`. Production browser measurements confirmed both homepage actions at 184 × 46px; the screenshot above is from the deployed homepage.
 
-The documentation action now has a stronger 2px `--text-muted` outline, increasing to the text color on hover/focus. Production browser checks confirmed both outer boxes remain 184 × 46px. This follow-up was built, deployment-checked, pushed and deployed as Worker version `f57e5db0-c109-40a0-964c-a64dca7e6577`; the screenshot is a close-up of the live actions.
+The documentation action now has a stronger 2px `--text-muted` outline, increasing to the text color on hover/focus. Production browser checks confirmed both outer boxes remain 184 × 46px. This follow-up was built, deployment-checked, pushed and deployed as Worker version `f57e5db0-c109-40a0-964c-a64dca7e6577`; the screenshot shows the live homepage.
