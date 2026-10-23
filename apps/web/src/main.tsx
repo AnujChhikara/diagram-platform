@@ -27,12 +27,30 @@ void loadPolyfills();
 const container = document.getElementById("root");
 if (!container) throw new Error("the app root is missing");
 
-createRoot(container).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </QueryClientProvider>
-  </StrictMode>,
-);
+/**
+ * In development the mock cloud worker (MSW) answers every cloud endpoint, so
+ * sign-in, saving, teams, invites, tokens and the account page all work with
+ * the local render server alone. Set VITE_MOCK_CLOUD=0 to talk to a real
+ * backend instead. Never starts in a production build.
+ */
+async function bootstrap(): Promise<void> {
+  if (import.meta.env.DEV && import.meta.env.VITE_MOCK_CLOUD !== "0") {
+    try {
+      const { startMockWorker } = await import("./mocks/browser.ts");
+      await startMockWorker();
+    } catch (error) {
+      console.warn("The mock cloud did not start; falling back to the real API.", error);
+    }
+  }
+  createRoot(container!).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+}
+
+void bootstrap();
