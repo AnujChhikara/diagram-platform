@@ -1,3 +1,4 @@
+import { STRUCTURED_PROFILES } from "./structured-profiles.ts";
 import { GRAPH_PROFILES } from "./graph-profiles.ts";
 import type { DiagramKind, Direction, NodeType } from "./schema.ts";
 
@@ -5,7 +6,7 @@ export type Syntax = "graph" | "sequence" | "records" | "outline" | "schedule" |
 
 export type RelationStyle = "arrows" | "er" | "uml" | "none";
 
-export type LayoutEngine = "layered" | "sequence" | "mindmap" | "orgchart" | "gantt" | "lanes" | "timeline" | "quadrant" | "sankey" | "venn";
+export type LayoutEngine = "hierarchy" | "layered" | "sequence" | "mindmap" | "orgchart" | "gantt" | "lanes" | "timeline" | "quadrant" | "sankey" | "venn";
 
 export type KindSpec = {
   kind: DiagramKind;
@@ -27,6 +28,7 @@ export type KindSpec = {
 export type NodeTypeInfo = { shape: string; summary: string };
 
 export const NODE_INFO: Record<NodeType, NodeTypeInfo> = {
+  item: { shape: "box", summary: "a tree item or work package" },
   usecase: { shape: "ellipse", summary: "a system capability" },
   environment: { shape: "group", summary: "a deployment environment" },
   host: { shape: "group", summary: "a deployment host" },
@@ -78,6 +80,7 @@ const FLOW_TYPES = ["start", "end", "step", "decision", "state", "group"] as con
 
 export const KINDS: Record<DiagramKind, KindSpec> = {
   ...GRAPH_PROFILES,
+  ...STRUCTURED_PROFILES,
   model: {
     kind: "model",
     name: "System model",

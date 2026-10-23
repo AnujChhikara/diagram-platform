@@ -84,6 +84,35 @@ Example:
     user -> login "Credentials"
     login -> sessions "Session token"
 
+## Tree / file structure: tree
+A hierarchy of explicitly named items, including folders and files.
+Node types: item (a tree item or work package).
+item id "Label" { ... } nests children. Use one root and stable IDs; commas remain part of labels.
+At most 200 items and 32 nesting levels. This is a structural tree, not a filesystem import.
+Example:
+    tree "Project"
+    item root "src" {
+      item ui "components" {
+        item button "Button.tsx"
+      }
+      item api "api.ts"
+    }
+
+## Work breakdown structure: wbs
+Deliverables decomposed into numbered work packages.
+Node types: item (a tree item or work package).
+Use item id "Deliverable" with braces for children. Numbering is computed from sibling order; IDs stay stable.
+One root, at most 200 items and 32 levels. Durations and schedule dependencies belong in gantt.
+Example:
+    wbs "Release"
+    item release "Release" {
+      item build "Build" {
+        item api "API"
+        item ui "Web app"
+      }
+      item launch "Launch"
+    }
+
 ## System model: model
 Describe a system once; other diagrams `use` it and reuse its names.
 Node types: person (a person or role), service (a running service), worker (a background worker), store (a database or store), queue (a queue or topic), external (something outside the system), group (a container drawn around other nodes).

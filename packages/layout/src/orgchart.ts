@@ -22,10 +22,16 @@ export function splitMember(label: string): { name: string; role: string | undef
 
 export async function layoutOrgChart(doc: Document): Promise<Scene> {
   const depth = new Map<string, number>();
+  const numbering = new Map<string,string>();
+  const siblings = new Map<string,number>();
   const entries = doc.nodes.map((node) => {
     const level = node.parent === undefined ? 0 : (depth.get(node.parent) ?? 0) + 1;
     depth.set(node.id, level);
-    const { name, role } = splitMember(node.label ?? node.id);
+    const parentKey=node.parent??"";
+    const index=(siblings.get(parentKey)??0)+1;siblings.set(parentKey,index);
+    const number=node.parent?`${numbering.get(node.parent)}.${index}`:String(index);numbering.set(node.id,number);
+    const original=node.label??node.id;
+    const { name, role } = doc.kind === "orgchart" ? splitMember(original) : {name:doc.kind === "wbs"?`${number} ${original}`:original,role:undefined};
     const nameLines = wrapText(name, NAME_FONT, MAX_TEXT, "semibold");
     const roleLines = role ? wrapText(role, ROLE_FONT, MAX_TEXT) : [];
     const width = Math.max(MIN_WIDTH, widestLine(nameLines, NAME_FONT, "semibold") + PAD_X * 2, widestLine(roleLines, ROLE_FONT) + PAD_X * 2);

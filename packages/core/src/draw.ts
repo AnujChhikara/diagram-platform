@@ -20,6 +20,7 @@ export async function layout(compiled: Compiled): Promise<Scene> {
   if (engine === "gantt") return layoutGantt(doc);
   if (engine === "lanes") return layoutLanes(doc);
   if (engine === "timeline") return layoutTimeline(doc);
+  if (engine === "hierarchy") return layoutOrgChart(doc);
   if (engine === "orgchart") return layoutOrgChart(doc);
   if (engine === "quadrant") return layoutQuadrant(doc);
   if (engine === "sankey") return layoutSankey(doc);

@@ -1847,6 +1847,68 @@
         "minEdges": 1,
         "mustUse": []
       }
+    },
+    {
+      "id": "tree-project",
+      "prompt": "Show a project file tree with src containing components/Button.tsx and api.ts. Use stable explicit IDs.",
+      "expectedKind": "tree",
+      "checks": {
+        "requiredLabels": [
+          "src",
+          "components",
+          "Button.tsx",
+          "api.ts"
+        ],
+        "minNodes": 4,
+        "mustUse": []
+      }
+    },
+    {
+      "id": "tree-organization",
+      "prompt": "Show the directories docs and examples inside a root named project, with guide.md under docs.",
+      "expectedKind": "tree",
+      "checks": {
+        "requiredLabels": [
+          "project",
+          "docs",
+          "examples",
+          "guide.md"
+        ],
+        "minNodes": 4,
+        "mustUse": []
+      }
+    },
+    {
+      "id": "wbs-release",
+      "prompt": "Break Release down into Build and Launch; break Build into API and UI deliverables.",
+      "expectedKind": "wbs",
+      "checks": {
+        "requiredLabels": [
+          "Release",
+          "Build",
+          "Launch",
+          "API",
+          "UI"
+        ],
+        "minNodes": 5,
+        "mustUse": []
+      }
+    },
+    {
+      "id": "wbs-migration",
+      "prompt": "Break Migration down into Inventory, Transfer and Verification work packages, with a Rollback plan under Transfer.",
+      "expectedKind": "wbs",
+      "checks": {
+        "requiredLabels": [
+          "Migration",
+          "Inventory",
+          "Transfer",
+          "Verification",
+          "Rollback"
+        ],
+        "minNodes": 5,
+        "mustUse": []
+      }
     }
   ]
 }

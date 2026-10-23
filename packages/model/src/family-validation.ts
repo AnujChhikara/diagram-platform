@@ -2,13 +2,14 @@ import { KINDS } from './kinds.ts';
 import type { Document, Node } from './schema.ts';
 
 export type FamilyIssue={id?:string;message:string};
-const NEW_GRAPH=new Set(['usecase','deployment','network','dfd']);
+const NEW_GRAPH=new Set(['usecase','deployment','network','dfd','tree','wbs']);
 /** Semantic checks shared by DSL and JSON authoring, before formatting/layout. */
 export function familyIssues(doc:Document, external:ReadonlySet<string>=new Set(), unresolved=false):FamilyIssue[]{
  if(!NEW_GRAPH.has(doc.kind))return [];
  const issues:FamilyIssue[]=[];
  const add=(message:string,id?:string)=>issues.push(id?{message,id}:{message});
  if(doc.nodes.length>200)add('at most 200 nodes per diagram');
+ if((doc.kind==='tree'||doc.kind==='wbs')&&doc.nodes.length&&doc.nodes.filter(n=>!n.parent).length!==1)add('a hierarchy must have exactly one root');
  const byId=new Map<string,Node>();
  for(const n of doc.nodes){if(byId.has(n.id))add(`duplicate id "${n.id}"`,n.id);byId.set(n.id,n);}
  for(const n of doc.nodes){
