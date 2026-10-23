@@ -27,6 +27,10 @@ The Worker is deployed at `https://diagrams.madebetter.dev` with production secr
 
 Cloud diagram saves now require an `expectedRevision` (body `revision`/`expectedRevision`, or `If-Match`) for existing diagrams. A stale revision returns HTTP 409 `REVISION_CONFLICT` with the current revision, version and a bounded semantic diff (node/edge IDs and types only — no source text). The remote MCP `write_diagram` tool requires `revision` for updates; missing it returns a deprecation error rather than silently overwriting. A new `preview_changes` tool renders the candidate picture, semantic diff and quality report without spending save allowance. Writes are audited (`actor`, `operation`, `resource`, `revisionBefore`, `revisionAfter`, `result`) and support optional `idempotencyKey`/`Idempotency-Key` for retry safety. See `docs/agents.md` for the updated remote MCP workflow.
 
+### Remote structured edits (B2)
+
+The remote MCP server now exposes `edit_diagram` and `get_capabilities`. `edit_diagram` takes `diagramId`, `expectedRevision`, `operations[]` and an optional `idempotencyKey`; it reuses the local MCP semantic edit engine (`editSource` from `@dg/core`), compiles the result before saving, and returns structured diagnostics for invalid operations without persisting them. Stale `expectedRevision` values return HTTP 409 `REVISION_CONFLICT` with current revision, version and semantic diff. `get_capabilities` reflects per-kind restrictions derived from the kind specs (e.g. no connections in `mindmap`, no pins in `sequence`, fields only in record-style kinds). Successful edits are audited as operation `edit` without storing source content; comments and stable IDs are preserved through edits.
+
 ## Shelved
 
 ### Google Docs add-on

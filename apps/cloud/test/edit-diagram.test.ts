@@ -1,12 +1,14 @@
 import { createRequire } from "node:module";
 import { readFileSync, readdirSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createCloudServer } from "../src/mcp.ts";
-import { createDiagram, sourceRevision, access, type DiagramRow } from "../src/diagrams.ts";
+import { createDiagram, access, type DiagramSummary } from "../src/diagrams.ts";
 import type { Env, User } from "../src/env.ts";
+
+vi.mock("../src/engine.ts", () => ({ renderRaster: vi.fn() }));
 
 const require = createRequire(realpathSync(resolve(__dirname, "../node_modules/wrangler/package.json")));
 const { Miniflare } = require("miniflare");
@@ -77,7 +79,7 @@ beforeEach(async () => {
 describe("remote MCP edit_diagram", () => {
   it("applies all supported operations and saves a new version", async () => {
     const row = await createDiagram(env, user, "u:alice", "model.dg", 'model "Shop"\nservice api "API"\nstore db "DB"');
-    const revision = sourceRevision(row);
+    const revision = row.revision;
     const client = await setupMcp();
 
     const result = json(
@@ -113,7 +115,7 @@ describe("remote MCP edit_diagram", () => {
   it("removes nodes, renames, disconnects and unpins", async () => {
     const source = 'model "Shop"\nservice api\nservice worker\napi -> worker\nworker -> api\n';
     const row = await createDiagram(env, user, "u:alice", "model.dg", source);
-    const revision = sourceRevision(row);
+    const revision = row.revision;
     const client = await setupMcp();
 
     const result = json(
@@ -139,7 +141,7 @@ describe("remote MCP edit_diagram", () => {
   it("edits ER and class fields", async () => {
     const source = "er\n\ntable users {\n  id uuid pk\n}\ntable orgs {\n  id uuid pk\n}\n";
     const row = await createDiagram(env, user, "u:alice", "schema.dg", source);
-    const revision = sourceRevision(row);
+    const revision = row.revision;
     const client = await setupMcp();
 
     const result = json(
@@ -162,26 +164,26 @@ describe("remote MCP edit_diagram", () => {
 
   it("returns structured diagnostics and does not persist invalid edits", async () => {
     const row = await createDiagram(env, user, "u:alice", "model.dg", 'model "Shop"\nservice api');
-    const revision = sourceRevision(row);
+    const revision = row.revision;
     const client = await setupMcp();
 
     const result = await call(client, "edit_diagram", {
       diagramId: row.id,
       expectedRevision: revision,
-      operations: [{ op: "connect", from: "missing", to: "api" }],
+      operations: [{ op: "add_node", id: "x", type: "table" }],
     });
 
     expect(result.isError).toBe(true);
     expect(result.content[0]!.text).toContain("EDIT_INVALID");
 
     const after = await access(env, user, row.id, "read");
-    expect(sourceRevision(after)).toBe(revision);
+    expect(after.source_key).toBe(revision);
     expect(after.version).toBe(1);
   });
 
   it("returns 409 with safe retry guidance on a stale revision", async () => {
     const row = await createDiagram(env, user, "u:alice", "model.dg", 'model "First"\nservice api');
-    const staleRevision = sourceRevision(row);
+    const staleRevision = row.revision;
     // Make a concurrent edit through the persistence layer.
     await access(env, user, row.id, "write");
     const updated = await createDiagram(env, user, "u:alice", "stale.dg", 'model "Second"\nservice api\nservice worker');
@@ -217,7 +219,7 @@ describe("remote MCP edit_diagram", () => {
 
     const result = await call(client, "edit_diagram", {
       diagramId: row.id,
-      expectedRevision: sourceRevision(row),
+      expectedRevision: row.revision,
       operations: [{ op: "set_label", id: "api", label: "X" }],
     });
 
@@ -228,7 +230,7 @@ describe("remote MCP edit_diagram", () => {
   it("preserves comments through edits", async () => {
     const source = 'model "Shop"\n# the public api\nservice api "API"\n# data store\nstore db "DB"\n';
     const row = await createDiagram(env, user, "u:alice", "model.dg", source);
-    const revision = sourceRevision(row);
+    const revision = row.revision;
     const client = await setupMcp();
 
     const result = json(
@@ -248,7 +250,7 @@ describe("remote MCP edit_diagram", () => {
   it("keeps stable IDs when renaming", async () => {
     const source = 'model "Shop"\nservice api\napi -> db\n';
     const row = await createDiagram(env, user, "u:alice", "model.dg", source);
-    const revision = sourceRevision(row);
+    const revision = row.revision;
     const client = await setupMcp();
 
     const result = json(

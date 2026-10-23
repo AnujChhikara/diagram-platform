@@ -1,4 +1,4 @@
-import { compile, moveFile } from "@dg/core/portable";
+import { compile, dependencyDigest, moveFile } from "@dg/core/portable";
 import type { Document, Edge, Node } from "@dg/model";
 import { auditWrite, checkIdempotency, recordIdempotency, type AuditOperation, type AuditResult } from "./audit.ts";
 import { usageDay, writeError } from "./accounts.ts";
@@ -15,6 +15,31 @@ export const KEEP_VERSIONS = 50;
 const COALESCE_MS = 2 * 60 * 1000;
 const NAME = /^(?:[A-Za-z0-9][\w.-]{0,40}\/){0,4}[A-Za-z0-9][\w.-]{0,78}\.dg$/;
 const HEADER = /^\s*([a-z][a-z0-9]*)(?:\s+"([^"]*)")?/;
+
+async function digestFor(files: Record<string, string>, entry: string): Promise<string | null> {
+  try {
+    return (await dependencyDigest(files, entry)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export type VersionInfo = { version: number; size: number; createdAt: number; sourceKey: string | null; dependencyDigest: string | null };
+
+export async function versionInfo(env: Env, id: string, version: number): Promise<VersionInfo | undefined> {
+  const row = await env.DB.prepare("SELECT version, size, created_at, source_key, dependency_digest FROM diagram_versions WHERE diagram_id = ? AND version = ?")
+    .bind(id, version)
+    .first<{ version: number; size: number; created_at: number; source_key: string | null; dependency_digest: string | null }>();
+  if (!row) return undefined;
+  return { version: row.version, size: row.size, createdAt: row.created_at, sourceKey: row.source_key, dependencyDigest: row.dependency_digest };
+}
+
+/** A row-like snapshot for a specific revision, usable by the render cache. */
+export async function versionRow(env: Env, row: DiagramRow, version: number): Promise<DiagramRow & { dependency_digest: string | null }> {
+  const info = await versionInfo(env, row.id, version);
+  if (!info) throw new HttpError(404, "version not found");
+  return { ...row, version: info.version, source_key: info.sourceKey, dependency_digest: info.dependencyDigest };
+}
 
 export type DiagramRow = {
   id: string;

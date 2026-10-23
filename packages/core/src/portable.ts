@@ -2,6 +2,7 @@ export { compile, normalisePath, type Compiled, type Files } from "./workspace.t
 export { DOCS_MAX_PIXELS, DOCS_PAGE_WIDTH_PX, DOCS_PIXEL_RATIO, canTurn, docsScale, layout, paletteOf, sourcePayload, toSvg, type SvgOutput } from "./draw.ts";
 export { toMermaid } from "./mermaid.ts";
 export { READABILITY_POINTS, layoutNotes, readability, type Readability } from "./readability.ts";
+export { dependencyDigest, renderIdentityHash, RENDERER_VERSION, type RenderIdentity } from "./render-identity.ts";
 export { buildReference, kindReference, listIcons, listKinds, type IconEntry } from "./reference.ts";
 export { EditError, applyEdits, editSource, type EditOperation } from "./edit.ts";
 export { copyName, moveFile, moveFiles, relativePath, type Moved } from "./moves.ts";

@@ -40,7 +40,23 @@ The loop that works best, and that the server's instructions describe:
 
 With the cloud version, agents can work on the diagrams saved in your account from any machine. Create an access token on the Agents page (*Your account*), then add `https://<your-dg-site>/mcp` as a streamable HTTP server with `Authorization: Bearer <token>`. The page shows the exact setup for Claude Code, Codex, OpenCode, Cursor, VS Code, Gemini CLI and Claude Desktop (through `mcp-remote`).
 
-Saving refuses diagrams with errors and makes each successful save its own version. **Updating an existing diagram requires the `revision` from `read_diagram`**; a stale or missing revision returns a 409 conflict with the current revision, version and a semantic diff so the agent can retry safely. Use `preview_changes` to render the candidate picture and see the diff and quality report without spending your save allowance. You can also pass an `idempotencyKey` to make retries safe. See [apps/cloud](../apps/cloud/README.md#agents-remote-mcp).
+Saving refuses diagrams with errors and makes each successful save its own version. **Updating an existing diagram requires the `revision` from `read_diagram`**; a stale or missing revision returns a 409 conflict with the current revision, version and a semantic diff so the agent can retry safely. Use `preview_changes` to render the candidate picture and see the diff and quality report without spending your save allowance. You can also pass an `idempotencyKey` to make retries safe.
+
+For small targeted changes, `edit_diagram` accepts structured operations (`add_node`, `remove`, `rename`, `set_label`, `set_attr`, `connect`, `disconnect`, `add_field`, `remove_field`, `set_series`, `pin`, `unpin`). It reuses the same engine as the local MCP `edit` tool, validates the result before saving, and rejects stale revisions with the same 409 conflict response. Call `get_capabilities` first to see which operations each kind supports — for example, `mindmap` has no connections, `sequence` has no pins, and only record-style kinds (`er`, `class`) support `add_field`/`remove_field`. Invalid edits return structured diagnostics and are never persisted.
+
+| Tool | What it does |
+|---|---|
+| `list_workspaces` | Personal workspace and teams, with roles. |
+| `list_diagrams` | Saved diagrams with kind, version and revision. |
+| `read_diagram` | The source of a saved diagram; copy its `revision` for edits. |
+| `write_diagram` | Replace a diagram's full source; requires `revision` for updates. |
+| `edit_diagram` | Apply structured operations; validates, audits, and respects `expectedRevision`. |
+| `get_capabilities` | Per-kind supported operations and global limits. |
+| `preview_changes` | Render a candidate source + semantic diff + quality report without saving. |
+| `validate_diagram`, `render_diagram` | Check a source or draw a PNG. |
+| `share_diagram`, `diagram_history`, `read_version`, `delete_diagram` | Sharing, history and deletion. |
+
+See [apps/cloud](../apps/cloud/README.md#agents-remote-mcp).
 
 ## 2. The command line
 
