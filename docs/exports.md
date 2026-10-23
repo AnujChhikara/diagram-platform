@@ -11,6 +11,7 @@ One diagram, every destination. All formats come from the same layout, so they m
 | Print, email, attachments | Vector PDF, page sized to the diagram | Editor: *Download PDF*. CLI: `dg render file.dg -o file.pdf` |
 | Tools that refuse PNG | JPEG at 2× | Editor: *Download JPEG*. CLI: `dg render file.dg -o file.jpg` |
 | Code and other tools | JSON model | `dg export file.dg -f json -o -` |
+| Check layout before exporting | Quality report | `dg quality file.dg` |
 
 ## SVG
 
