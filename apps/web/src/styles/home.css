@@ -87,6 +87,19 @@
   width: 100%;
 }
 
+.intro-actions .btn-outline {
+  border-width: 2px;
+  border-color: var(--text-muted);
+}
+
+.intro-actions .btn-outline:focus-visible {
+  border-color: var(--text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .intro-actions .btn-outline:hover { border-color: var(--text); }
+}
+
 @media (max-width: 420px) {
   .intro-actions { grid-template-columns: minmax(0, 1fr); }
 }
