@@ -101,6 +101,18 @@ body {
   background: color-mix(in srgb, var(--text) 14%, transparent);
 }
 
+/* App shell: the route's main region grows to fill the viewport so the
+   footer always lands at the bottom of the window, even on short pages. */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+#root > main {
+  flex: 1 0 auto;
+}
+
 img,
 svg {
   display: block;
