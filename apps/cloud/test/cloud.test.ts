@@ -153,3 +153,17 @@ describe("workspaces and roles", () => {
     expect(() => readInviteRole("owner")).toThrow(HttpError);
   });
 });
+
+
+it("copies intermediate models when their transitive dependencies collide", () => {
+ const sources={"root.dg":"flow\nuse ./mid.dg\n", "mid.dg":"model mid\nuse ./leaf.dg\n", "leaf.dg":'model leaf\nnode a "Source"\n'};
+ const plan=planCopy(sources,"root.dg",{"mid.dg":sources["mid.dg"],"leaf.dg":'model leaf\nnode a "Wrong"\n'});
+ const files=Object.fromEntries(plan.files);
+ expect(files["root.dg"]).toContain("use ./mid-copy.dg");
+ expect(files["mid-copy.dg"]).toContain("use ./leaf-copy.dg");
+ expect(files["leaf-copy.dg"]).toContain("Source");
+});
+it("rewrites folder-relative and parent-relative copied dependencies",()=>{
+ expect(renameUses("use ./model.dg\nuse ../shared.dg\n",new Map([["folder/model.dg","folder/model-copy.dg"],["shared.dg","shared-copy.dg"]]),"folder/root.dg"))
+ .toBe("use ./model-copy.dg\nuse ../shared-copy.dg\n");
+});

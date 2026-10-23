@@ -15,7 +15,7 @@ export const DEFAULT_RETURN = "/editor";
 export const PUBLIC_ROUTES = ["/", "/docs", "/agents"];
 
 /** Pages that need a signed-in account. */
-export const PROTECTED_ROUTES = ["/editor", "/diagrams", "/teams"];
+export const PROTECTED_ROUTES = ["/editor", "/diagrams", "/teams", "/account"];
 
 /** Old page names of the public pages: they move to the clean route. */
 const PUBLIC_ALIASES: Record<string, string> = {
@@ -29,6 +29,7 @@ const PROTECTED_ALIASES: Record<string, string> = {
   "/editor.html": "/editor",
   "/diagrams.html": "/diagrams",
   "/teams.html": "/teams",
+  "/account.html": "/account",
 };
 
 export type PageRoute =

@@ -11,7 +11,10 @@
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     "html_handling": "none",
-    "run_worker_first": ["/*", "!/assets/*"],
+    "run_worker_first": [
+      "/*",
+      "!/assets/*"
+    ]
   },
   "rules": [
     {
@@ -115,7 +118,10 @@
         "binding": "ASSETS",
         "not_found_handling": "single-page-application",
         "html_handling": "none",
-        "run_worker_first": ["/*", "!/assets/*"],
+        "run_worker_first": [
+          "/*",
+          "!/assets/*"
+        ]
       },
       "ratelimits": [
         {
@@ -129,6 +135,22 @@
         {
           "name": "EXPORT_RATE_LIMITER",
           "namespace_id": "2026102202",
+          "simple": {
+            "limit": 30,
+            "period": 60
+          }
+        },
+        {
+          "name": "WRITE_RATE_LIMITER",
+          "namespace_id": "2026102301",
+          "simple": {
+            "limit": 60,
+            "period": 60
+          }
+        },
+        {
+          "name": "AUTH_RATE_LIMITER",
+          "namespace_id": "2026102302",
           "simple": {
             "limit": 30,
             "period": 60
@@ -149,6 +171,22 @@
     {
       "name": "EXPORT_RATE_LIMITER",
       "namespace_id": "2026102202",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    },
+    {
+      "name": "WRITE_RATE_LIMITER",
+      "namespace_id": "2026102301",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    },
+    {
+      "name": "AUTH_RATE_LIMITER",
+      "namespace_id": "2026102302",
       "simple": {
         "limit": 30,
         "period": 60

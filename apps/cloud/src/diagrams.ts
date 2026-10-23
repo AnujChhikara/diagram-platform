@@ -1,11 +1,14 @@
 import { moveFile } from "@dg/core/portable";
+import { usageDay, writeError } from "./accounts.ts";
 import { randomToken } from "./crypto.ts";
 import type { Env, User } from "./env.ts";
 import { HttpError } from "./http.ts";
+import { workspaceStamp } from "./render-cache.ts";
 import { requireRole, roleIn, type Need, type Role } from "./spaces.ts";
 
 export const MAX_SOURCE_BYTES = 256 * 1024;
 export const MAX_DIAGRAMS_PER_SPACE = 500;
+export const MAX_WORKSPACE_SOURCE_BYTES = 16 * 1024 * 1024;
 export const KEEP_VERSIONS = 50;
 const COALESCE_MS = 2 * 60 * 1000;
 const NAME = /^(?:[A-Za-z0-9][\w.-]{0,40}\/){0,4}[A-Za-z0-9][\w.-]{0,78}\.dg$/;
@@ -13,6 +16,7 @@ const HEADER = /^\s*([a-z][a-z0-9]*)(?:\s+"([^"]*)")?/;
 
 export type DiagramRow = {
   id: string;
+  source_key: string | null;
   user_id: string;
   space: string;
   name: string;
@@ -25,14 +29,18 @@ export type DiagramRow = {
   updated_at: number;
 };
 
-export type DiagramSummary = { id: string; name: string; kind: string; title: string | null; version: number; size: number; shared: boolean; updatedAt: number; space: string };
+export type DiagramSummary = { id: string; name: string; kind: string; title: string | null; version: number; revision: string; size: number; shared: boolean; updatedAt: number; space: string };
 
 export function summary(row: DiagramRow): DiagramSummary {
-  return { id: row.id, name: row.name, kind: row.kind, title: row.title, version: row.version, size: row.size, shared: row.share_token !== null, updatedAt: row.updated_at, space: row.space };
+  return { id: row.id, name: row.name, kind: row.kind, title: row.title, version: row.version, revision: sourceRevision(row), size: row.size, shared: row.share_token !== null, updatedAt: row.updated_at, space: row.space };
 }
 
 export function sourceKey(row: Pick<DiagramRow, "user_id" | "id">, version: number): string {
   return `users/${row.user_id}/diagrams/${row.id}/v${version}.dg`;
+}
+
+export function sourceRevision(row: DiagramRow): string {
+  return row.source_key ?? sourceKey(row, row.version);
 }
 
 export function renderKey(diagramId: string, version: number): string {
@@ -70,12 +78,6 @@ export async function access(env: Env, user: User, id: string, need: Need): Prom
   return { ...row, role };
 }
 
-async function byId(env: Env, id: string): Promise<DiagramRow> {
-  const row = await env.DB.prepare("SELECT * FROM diagrams WHERE id = ?").bind(id).first<DiagramRow>();
-  if (!row) throw new HttpError(404, "diagram not found");
-  return row;
-}
-
 async function readObject(env: Env, key: string): Promise<string> {
   const object = await env.BUCKET.get(key);
   if (!object) throw new HttpError(500, "the stored diagram is missing");
@@ -92,7 +94,7 @@ async function spaceRows(env: Env, space: string): Promise<DiagramRow[]> {
 
 export async function spaceFiles(env: Env, space: string): Promise<Record<string, string>> {
   const rows = await spaceRows(env, space);
-  const texts = await Promise.all(rows.map((row) => readObject(env, sourceKey(row, row.version))));
+  const texts = await Promise.all(rows.map((row) => readCurrent(env, row)));
   return Object.fromEntries(rows.map((row, index) => [row.name, texts[index]!]));
 }
 
@@ -101,72 +103,148 @@ export async function listDiagrams(env: Env, user: User, space: string, withSour
   const rows = await spaceRows(env, space);
   const diagrams = rows.map(summary);
   if (!withSources) return { diagrams, role };
-  const texts = await Promise.all(rows.map((row) => readObject(env, sourceKey(row, row.version))));
+  const texts = await Promise.all(rows.map((row) => readCurrent(env, row)));
   return { diagrams, sources: Object.fromEntries(rows.map((row, index) => [row.name, texts[index]!])), role };
 }
 
 export async function createDiagram(env: Env, user: User, space: string, name: string, source: string): Promise<DiagramSummary> {
-  await requireRole(env, user, space, "write");
-  const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM diagrams WHERE space = ?").bind(space).first<{ total: number }>();
-  if ((count?.total ?? 0) >= MAX_DIAGRAMS_PER_SPACE) throw new HttpError(409, `a workspace can hold up to ${MAX_DIAGRAMS_PER_SPACE} diagrams`);
-  if (await findByName(env, space, name)) throw new HttpError(409, `${name} already exists`);
-  const row = { id: crypto.randomUUID(), user_id: user.id };
-  const now = Date.now();
-  const size = new TextEncoder().encode(source).length;
-  const { kind, title } = diagramHeader(source);
-  await env.BUCKET.put(sourceKey(row, 1), source, { httpMetadata: { contentType: "text/plain; charset=utf-8" } });
-  await env.DB.batch([
-    env.DB.prepare("INSERT INTO diagrams (id, user_id, space, name, kind, title, version, size, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)").bind(
-      row.id,
-      user.id,
-      space,
-      name,
-      kind,
-      title,
-      size,
-      now,
-      now,
-    ),
-    env.DB.prepare("INSERT INTO diagram_versions (diagram_id, version, size, created_at) VALUES (?, 1, ?, ?)").bind(row.id, size, now),
-  ]);
-  await env.JOBS.send({ type: "render", diagramId: row.id, version: 1 });
-  return summary(await byId(env, row.id));
+  return (await createDiagrams(env, user, space, [[name, source]]))[0]!;
 }
 
-export async function saveDiagram(env: Env, user: User, id: string, source: string, baseVersion: unknown, checkpoint = false): Promise<DiagramSummary> {
+/** A transport error can hide a committed D1 batch. Never delete a referenced source. */
+async function discardCandidates(env: Env, keys: string[]): Promise<void> {
+  try {
+    for (let offset = 0; offset < keys.length; offset += 40) {
+      const chunk = keys.slice(offset, offset + 40);
+      const placeholders = chunk.map(() => "?").join(",");
+      const referenced = await env.DB.prepare(`SELECT source_key FROM diagrams WHERE source_key IN (${placeholders})
+        UNION SELECT source_key FROM diagram_versions WHERE source_key IN (${placeholders})`)
+        .bind(...chunk, ...chunk).all<{ source_key: string }>();
+      const live = new Set(referenced.results.map(row => row.source_key));
+      const garbage = chunk.filter(key => !live.has(key));
+      if (garbage.length) await env.BUCKET.delete(garbage);
+    }
+  } catch (error) {
+    // Leave an orphan rather than risk deleting a committed source if D1 is unavailable.
+    console.error("candidate cleanup failed", error);
+  }
+}
+
+/** One database transaction for the complete dependency graph of a copy/import. */
+export async function createDiagrams(env: Env, user: User, space: string, files: [string, string][]): Promise<DiagramSummary[]> {
+  await requireRole(env, user, space, "write");
+  if (!files.length) return [];
+  if (files.length > MAX_DIAGRAMS_PER_SPACE) throw new HttpError(409, `a workspace can hold up to ${MAX_DIAGRAMS_PER_SPACE} diagrams`);
+  const now = Date.now();
+  const rows = files.map(([name, source]) => {
+    readName(name); readSource(source);
+    const id = crypto.randomUUID();
+    return { id, source, name, key: `users/${user.id}/diagrams/${id}/v1-${crypto.randomUUID()}.dg`, size: new TextEncoder().encode(source).length, ...diagramHeader(source) };
+  });
+  try {
+    // Write immutable candidates first: storage failures never reach accounting.
+    for (const row of rows) await env.BUCKET.put(row.key, row.source, { httpMetadata: { contentType: "text/plain; charset=utf-8" } });
+    const { day } = usageDay();
+    await env.DB.batch(rows.flatMap(row => [
+      env.DB.prepare("INSERT INTO diagrams (id,user_id,space,name,kind,title,version,size,created_at,updated_at,source_key,write_actor,write_day) VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?)")
+        .bind(row.id,user.id,space,row.name,row.kind,row.title,row.size,now,now,row.key,user.id,day),
+      env.DB.prepare("INSERT INTO diagram_versions (diagram_id,version,size,created_at,source_key) VALUES (?,1,?,?,?)").bind(row.id,row.size,now,row.key),
+    ]));
+  } catch (error) {
+    await discardCandidates(env, rows.map(row => row.key));
+    writeError(error);
+  }
+  // A queue outage must not tell the client a committed save failed and invite a retry.
+  for (const row of rows) await env.JOBS.send({ type: "render", diagramId: row.id, version: 1 }).catch(error => console.error("render enqueue failed", error));
+  return rows.map(row => summary({ ...row, user_id: user.id, space, version: 1, source_key: row.key, share_token: null, created_at: now, updated_at: now }));
+}
+
+export async function saveDiagram(env: Env, user: User, id: string, source: string, baseVersion: unknown, checkpoint = false, expectedRevision?: unknown): Promise<DiagramSummary> {
   const row = await access(env, user, id, "write");
   if (typeof baseVersion !== "number" || baseVersion !== row.version) throw new HttpError(409, "this diagram changed somewhere else; reload it before saving");
+  if (row.source_key !== null && expectedRevision === undefined) throw new HttpError(409, "reload this diagram and include its latest revision before saving");
+  if (expectedRevision !== undefined && expectedRevision !== sourceRevision(row)) throw new HttpError(409, "this diagram changed somewhere else; reload it before saving");
+  readSource(source);
+  if (await readCurrent(env, row) === source) return summary(row);
   const now = Date.now();
   const size = new TextEncoder().encode(source).length;
   const { kind, title } = diagramHeader(source);
-  const coalesce = !checkpoint && now - row.updated_at < COALESCE_MS && row.version > 1;
+  const coalesce = expectedRevision !== undefined && !checkpoint && now - row.updated_at < COALESCE_MS && row.version > 1;
   const version = coalesce ? row.version : row.version + 1;
-  await env.BUCKET.put(sourceKey(row, version), source, { httpMetadata: { contentType: "text/plain; charset=utf-8" } });
-  const statements = [
-    env.DB.prepare("UPDATE diagrams SET kind = ?, title = ?, version = ?, size = ?, updated_at = ? WHERE id = ? AND version = ?").bind(kind, title, version, size, now, id, row.version),
-    coalesce
-      ? env.DB.prepare("UPDATE diagram_versions SET size = ?, created_at = ? WHERE diagram_id = ? AND version = ?").bind(size, now, id, version)
-      : env.DB.prepare("INSERT INTO diagram_versions (diagram_id, version, size, created_at) VALUES (?, ?, ?, ?)").bind(id, version, size, now),
-  ];
-  const [update] = await env.DB.batch(statements);
-  if (!update?.meta.changes) throw new HttpError(409, "this diagram changed somewhere else; reload it before saving");
-  await env.JOBS.send({ type: "render", diagramId: id, version });
-  if (!coalesce && version > KEEP_VERSIONS) await env.JOBS.send({ type: "prune", diagramId: id, userId: row.user_id });
-  return summary(await byId(env, id));
+  const key = `users/${row.user_id}/diagrams/${id}/v${version}-${crypto.randomUUID()}.dg`;
+  try {
+    await env.BUCKET.put(key, source, { httpMetadata: { contentType: "text/plain; charset=utf-8" } });
+    const [update] = await env.DB.batch([
+      env.DB.prepare("UPDATE diagrams SET kind=?,title=?,version=?,size=?,updated_at=?,source_key=?,write_actor=?,write_day=? WHERE id=? AND version=? AND source_key IS ?")
+        .bind(kind,title,version,size,now,key,user.id,usageDay().day,id,row.version,row.source_key ?? null),
+      // A losing CAS never changes history, including coalesced history.
+      env.DB.prepare(`INSERT INTO diagram_versions (diagram_id,version,size,created_at,source_key)
+        SELECT id,version,size,updated_at,source_key FROM diagrams WHERE id=? AND source_key=?
+        ON CONFLICT(diagram_id,version) DO UPDATE SET size=excluded.size,created_at=excluded.created_at,source_key=excluded.source_key`).bind(id,key),
+    ]);
+    if (!update?.meta.changes) throw new HttpError(409, "this diagram changed somewhere else; reload it before saving");
+  } catch (error) {
+    await discardCandidates(env, [key]);
+    writeError(error);
+  }
+  if (coalesce) await env.BUCKET.delete(row.source_key ?? sourceKey(row, row.version)).catch(() => {});
+  await env.JOBS.send({ type: "render", diagramId: id, version }).catch(error => console.error("render enqueue failed", error));
+  if (!coalesce && version > KEEP_VERSIONS) await env.JOBS.send({ type: "prune", diagramId: id, userId: row.user_id }).catch(error => console.error("prune enqueue failed", error));
+  return summary({ ...row, kind, title, version, size, updated_at: now, source_key: key });
 }
 
 export async function renameDiagram(env: Env, user: User, id: string, name: string): Promise<DiagramSummary & { updated: string[] }> {
-  const row = await access(env, user, id, "write");
+  const original = await access(env, user, id, "write");
+  readName(name);
+  const rows = await spaceRows(env, original.space);
+  const row = rows.find(candidate => candidate.id === id);
+  if (!row) throw new HttpError(404, "diagram not found");
   if (row.name === name) return { ...summary(row), updated: [] };
-  const taken = await findByName(env, row.space, name);
-  if (taken && taken.id !== id) throw new HttpError(409, `${name} already exists`);
-  const moved = moveFile(await spaceFiles(env, row.space), row.name, name);
-  await env.DB.prepare("UPDATE diagrams SET name = ?, updated_at = ? WHERE id = ?").bind(name, Date.now(), id).run();
-  for (const changed of moved.changed) {
-    const target = await findByName(env, row.space, changed);
-    if (target) await saveDiagram(env, user, target.id, moved.files[changed]!, target.version, true);
+  if (rows.some(candidate => candidate.name === name)) throw new HttpError(409, `${name} already exists`);
+  const texts = await Promise.all(rows.map(candidate => readCurrent(env, candidate)));
+  const files = Object.fromEntries(rows.map((candidate, index) => [candidate.name, texts[index]!]));
+  const moved = moveFile(files, row.name, name);
+  const now = Date.now();
+  const edits = moved.changed.map(changed => {
+    const target = changed === name ? row : rows.find(candidate => candidate.name === changed)!;
+    const source = moved.files[changed]!;
+    readSource(source);
+    return { row: target, source, key: `users/${target.user_id}/diagrams/${target.id}/v${target.version + 1}-${crypto.randomUUID()}.dg`, size: new TextEncoder().encode(source).length, ...diagramHeader(source) };
+  });
+  const guard = crypto.randomUUID();
+  const snapshot = JSON.stringify(rows.map(candidate => ({ id: candidate.id, name: candidate.name, version: candidate.version, key: candidate.source_key })));
+  try {
+    for (const edit of edits) await env.BUCKET.put(edit.key, edit.source, { httpMetadata: { contentType: "text/plain; charset=utf-8" } });
+    const { day } = usageDay();
+    await env.DB.batch([
+      // Assert the whole planning snapshot inside the same transaction as every change.
+      // A newly added dependency, concurrent rename or source update invalidates the plan.
+      env.DB.prepare(`INSERT INTO diagram_write_guards(id, valid) VALUES (?, CASE WHEN
+        (SELECT COUNT(*) FROM diagrams WHERE space=?)=? AND NOT EXISTS (
+          SELECT 1 FROM json_each(?) expected LEFT JOIN diagrams d ON d.id=json_extract(expected.value, '$.id')
+          WHERE d.id IS NULL OR d.space<>? OR d.name<>json_extract(expected.value, '$.name')
+            OR d.version<>json_extract(expected.value, '$.version') OR d.source_key IS NOT json_extract(expected.value, '$.key')
+        ) THEN 1 ELSE 0 END)`).bind(guard,row.space,rows.length,snapshot,row.space),
+      env.DB.prepare("UPDATE diagrams SET name=?,updated_at=? WHERE id=?").bind(name,now,id),
+      ...edits.flatMap(edit => [
+        env.DB.prepare("UPDATE diagrams SET kind=?,title=?,version=?,size=?,updated_at=?,source_key=?,write_actor=?,write_day=? WHERE id=?")
+          .bind(edit.kind,edit.title,edit.row.version+1,edit.size,now,edit.key,user.id,day,edit.row.id),
+        env.DB.prepare("INSERT INTO diagram_versions(diagram_id,version,size,created_at,source_key) VALUES (?,?,?,?,?)")
+          .bind(edit.row.id,edit.row.version+1,edit.size,now,edit.key),
+      ]),
+      env.DB.prepare("DELETE FROM diagram_write_guards WHERE id=?").bind(guard),
+    ]);
+  } catch (error) {
+    await discardCandidates(env, edits.map(edit => edit.key));
+    writeError(error);
   }
-  return { ...summary(await byId(env, id)), updated: moved.changed };
+  for (const changed of new Set([id,...edits.map(edit => edit.row.id)])) {
+    const version = changed === id ? row.version + (edits.some(edit => edit.row.id === id) ? 1 : 0) : edits.find(edit => edit.row.id === changed)!.row.version + 1;
+    await env.JOBS.send({ type: "render", diagramId: changed, version }).catch(error => console.error("render enqueue failed", error));
+    if (version > KEEP_VERSIONS) await env.JOBS.send({ type: "prune", diagramId: changed, userId: rows.find(candidate => candidate.id === changed)!.user_id }).catch(error => console.error("prune enqueue failed", error));
+  }
+  const edited = edits.find(edit => edit.row.id === id);
+  return { ...summary({ ...row, name, updated_at: now, ...(edited ? { kind: edited.kind, title: edited.title, version: row.version + 1, size: edited.size, source_key: edited.key } : {}) }), updated: moved.changed };
 }
 
 export async function purgeDiagram(env: Env, row: DiagramRow): Promise<void> {
@@ -192,19 +270,19 @@ export async function listVersions(env: Env, user: User, id: string): Promise<{ 
 
 export async function readVersion(env: Env, user: User, id: string, version: number): Promise<string> {
   const row = await access(env, user, id, "read");
-  const exists = await env.DB.prepare("SELECT version FROM diagram_versions WHERE diagram_id = ? AND version = ?").bind(id, version).first();
+  const exists = await env.DB.prepare("SELECT source_key FROM diagram_versions WHERE diagram_id = ? AND version = ?").bind(id, version).first<{ source_key: string | null }>();
   if (!exists) throw new HttpError(404, "version not found");
-  return readObject(env, sourceKey(row, version));
+  return readObject(env, exists.source_key ?? sourceKey(row, version));
 }
 
 export async function readCurrent(env: Env, row: DiagramRow): Promise<string> {
-  return readObject(env, sourceKey(row, row.version));
+  return readObject(env, row.source_key ?? sourceKey(row, row.version));
 }
 
 export async function thumbnail(env: Env, user: User, id: string): Promise<R2ObjectBody> {
-  await access(env, user, id, "read");
+  const row = await access(env, user, id, "read");
   const object = await env.BUCKET.get(thumbKey(id));
-  if (!object) throw new HttpError(404, "no thumbnail yet");
+  if (!object || object.customMetadata?.stamp !== await workspaceStamp(env, row.space)) throw new HttpError(404, "no thumbnail yet");
   return object;
 }
 
@@ -222,12 +300,12 @@ export async function sharedDiagram(env: Env, token: string): Promise<DiagramRow
 }
 
 export async function pruneVersions(env: Env, userId: string, diagramId: string): Promise<void> {
-  const { results } = await env.DB.prepare("SELECT version FROM diagram_versions WHERE diagram_id = ? ORDER BY version DESC LIMIT -1 OFFSET ?")
+  const { results } = await env.DB.prepare("SELECT version, source_key FROM diagram_versions WHERE diagram_id = ? ORDER BY version DESC LIMIT -1 OFFSET ?")
     .bind(diagramId, KEEP_VERSIONS)
-    .all<{ version: number }>();
+    .all<{ version: number; source_key: string | null }>();
   if (results.length === 0) return;
   const owner = { user_id: userId, id: diagramId };
-  await env.BUCKET.delete(results.flatMap((row) => [sourceKey(owner, row.version), renderKey(diagramId, row.version)]));
+  await env.BUCKET.delete(results.flatMap((row) => [row.source_key ?? sourceKey(owner, row.version), renderKey(diagramId, row.version)]));
   await env.DB.prepare(`DELETE FROM diagram_versions WHERE diagram_id = ? AND version IN (${results.map(() => "?").join(", ")})`)
     .bind(diagramId, ...results.map((row) => row.version))
     .run();

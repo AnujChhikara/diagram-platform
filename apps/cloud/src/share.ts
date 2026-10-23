@@ -1,5 +1,5 @@
-import { compile } from "@dg/core/portable";
-import { MAX_DIAGRAMS_PER_SPACE, createDiagram, readCurrent, sharedDiagram, spaceFiles } from "./diagrams.ts";
+import { compile, normalisePath } from "@dg/core/portable";
+import { createDiagrams, readCurrent, sharedDiagram, spaceFiles } from "./diagrams.ts";
 import { personalSpace, roleIn } from "./spaces.ts";
 import type { Env, User } from "./env.ts";
 import { HttpError } from "./http.ts";
@@ -45,16 +45,17 @@ function freeName(name: string, taken: Set<string>): string {
   }
 }
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-export function renameUses(source: string, renames: Map<string, string>): string {
-  let text = source;
-  for (const [from, to] of renames) {
-    text = text.replace(new RegExp(`^(\\s*use\\s+)(\\./)?${escapeRegExp(from)}(\\s*)$`, "gm"), `$1$2${to}$3`);
-  }
-  return text;
+export function renameUses(source: string, renames: Map<string, string>, from = ""): string {
+  return source.replace(/^(\s*use\s+)(\S+)([ \t]*)$/gm, (line, prefix: string, path: string, suffix: string) => {
+    const target = renames.get(normalisePath(path, from));
+    if (!target) return line;
+    const base = from.split("/").slice(0, -1);
+    const parts = target.split("/");
+    while (base.length && parts[0] === base[0]) { base.shift(); parts.shift(); }
+    let relative = "../".repeat(base.length) + parts.join("/");
+    if (path.startsWith("./") && !relative.startsWith(".")) relative = "./" + relative;
+    return prefix + relative + suffix;
+  });
 }
 
 export function planCopy(sources: Record<string, string>, entry: string, existing: Record<string, string>): { files: [string, string][]; entry: string } {
@@ -62,17 +63,28 @@ export function planCopy(sources: Record<string, string>, entry: string, existin
   const renames = new Map<string, string>();
   const reused = new Set<string>();
   for (const [name, text] of Object.entries(sources)) {
-    if (name !== entry && existing[name] === text) {
-      reused.add(name);
-      continue;
-    }
+    if (name !== entry && existing[name] === text) { reused.add(name); continue; }
     const target = freeName(name, taken);
     taken.add(target);
     if (target !== name) renames.set(name, target);
   }
+  // A byte-identical model is reusable only while every dependency keeps its name.
+  // Propagate changed dependencies through all intermediate models before writing.
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const name of reused) {
+      if (renameUses(sources[name]!, renames, name) === sources[name]) continue;
+      const target = freeName(name, taken);
+      taken.add(target);
+      reused.delete(name);
+      renames.set(name, target);
+      changed = true;
+    }
+  }
   const files = Object.entries(sources)
     .filter(([name]) => !reused.has(name))
-    .map(([name, text]): [string, string] => [renames.get(name) ?? name, renameUses(text, renames)]);
+    .map(([name, text]): [string, string] => [renames.get(name) ?? name, renameUses(text, renames, name)]);
   return { files, entry: renames.get(entry) ?? entry };
 }
 
@@ -81,9 +93,7 @@ export async function copyShared(env: Env, token: string, user: User): Promise<{
   const compiled = compile(await spaceFiles(env, row.space), row.name);
   const space = personalSpace(user);
   const plan = planCopy(compiled.sources, row.name, await spaceFiles(env, space));
-  const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM diagrams WHERE space = ?").bind(space).first<{ total: number }>();
-  if ((count?.total ?? 0) + plan.files.length > MAX_DIAGRAMS_PER_SPACE) throw new HttpError(409, `a workspace can hold up to ${MAX_DIAGRAMS_PER_SPACE} diagrams`);
-  for (const [name, text] of plan.files) await createDiagram(env, user, space, name, text);
+  await createDiagrams(env, user, space, plan.files);
   return { name: plan.entry };
 }
 

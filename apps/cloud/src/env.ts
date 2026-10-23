@@ -5,6 +5,8 @@ export type Job =
 
 export type Env = {
   API_RATE_LIMITER: RateLimit;
+  WRITE_RATE_LIMITER: RateLimit;
+  AUTH_RATE_LIMITER: RateLimit;
   EXPORT_RATE_LIMITER: RateLimit;
   DB: D1Database;
   BUCKET: R2Bucket;

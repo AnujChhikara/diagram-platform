@@ -6,6 +6,7 @@ import { compile, docsScale, layout, sourcePayload, toSvg, type Files } from "@d
 import { embedInPng } from "@dg/export/source";
 import interRegular from "../../../packages/fonts/files/Inter-Regular.ttf";
 import interSemibold from "../../../packages/fonts/files/Inter-SemiBold.ttf";
+import { assertRasterBudget, docsBudgetScale, svgDimensions } from "./raster-budget.ts";
 import { HttpError } from "./http.ts";
 
 const JPEG_QUALITY = 90;
@@ -24,6 +25,8 @@ export type RasterRequest = { files: Files; entry: string; theme?: "auto" | "lig
 export type Raster = { bytes: Uint8Array; contentType: string };
 
 async function rasterise(svg: string, scale: number) {
+  const {width,height} = svgDimensions(svg);
+  assertRasterBudget(width,height,scale);
   await ready();
   const renderer = new Resvg(svg, {
     fitTo: { mode: "zoom", value: scale },
@@ -37,8 +40,9 @@ export async function renderRaster(request: RasterRequest): Promise<Raster | { o
   const compiled = compile(request.files, request.entry);
   if (!compiled.ok) return { ok: false, kind: compiled.doc.kind, diagnostics: compiled.diagnostics };
   const scene = await layout(compiled);
-  const scale = request.docs ? docsScale(scene.width, scene.height) : (request.scale ?? 2);
+  const scale = request.docs ? docsBudgetScale(scene.width, scene.height, docsScale(scene.width, scene.height)) : (request.scale ?? 2);
   const theme = request.theme === "dark" ? "dark" : "light";
+  assertRasterBudget(scene.width, scene.height, scale);
   const image = await rasterise(toSvg(scene, theme), scale);
   if (request.format === "jpeg") {
     const encoded = jpeg.encode({ data: image.pixels, width: image.width, height: image.height }, JPEG_QUALITY);
@@ -56,7 +60,8 @@ export async function svgFor(files: Files, entry: string): Promise<string | unde
 }
 
 export async function thumbnailFor(svgLight: string): Promise<Uint8Array> {
-  return (await rasterise(svgLight, 1)).asPng();
+  const { width, height } = svgDimensions(svgLight);
+  return (await rasterise(svgLight, Math.min(1, 640 / width, 480 / height))).asPng();
 }
 
 export async function lightSvgFor(files: Files, entry: string): Promise<string | undefined> {

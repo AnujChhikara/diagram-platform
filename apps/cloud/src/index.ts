@@ -39,13 +39,15 @@ import {
 } from "./teams.ts";
 import { renderRaster } from "./engine.ts";
 import type { Env, Job } from "./env.ts";
-import { HttpError, isLocal, json, readJson } from "./http.ts";
+import { HttpError, isLocal, json, readBody, readJson } from "./http.ts";
 import { renderStored, runJob } from "./jobs.ts";
 import { copyShared, sharePage, sharedInfo } from "./share.ts";
 import { canonicalRedirect, pageRoute, shellResponse, signInRedirect } from "./spa.ts";
 import { handleMcp } from "./mcp.ts";
 import { bearerUser, createToken, listTokens, readTokenName, revokeToken } from "./tokens.ts";
-import { limitPublicRequest } from "./rate-limit.ts";
+import { workspaceStamp } from "./render-cache.ts";
+import { accountSummary } from "./accounts.ts";
+import { enforceAccountRate, limitIncomingRequest, limitPublicRequest } from "./rate-limit.ts";
 
 type Route = (request: Request, env: Env, params: string[]) => Promise<Response>;
 
@@ -68,6 +70,12 @@ function sameOrigin(request: Request, env: Env): void {
   const allowed = new Set([app.origin, new URL(request.url).origin]);
   if (isLocal(app)) allowed.add(localTwin(app));
   if (!origin || !allowed.has(origin)) throw new HttpError(403, "request blocked: it did not come from this site");
+}
+
+async function accountUser(request: Request, env: Env) {
+  const user = await requireUser(request,env);
+  await enforceAccountRate(request,env,user.id);
+  return user;
 }
 
 async function publicApi(handler: (body: unknown) => unknown, request: Request): Promise<Response> {
@@ -101,7 +109,8 @@ async function examples(request: Request, env: Env): Promise<Response> {
 async function sharedSvg(env: Env, token: string): Promise<Response> {
   const row = await sharedDiagram(env, token);
   const cached = await env.BUCKET.get(renderKey(row.id, row.version));
-  const svg = cached ? await cached.text() : await renderStored(env, row);
+  const fresh = cached && cached.customMetadata?.stamp === await workspaceStamp(env,row.space);
+  const svg = fresh ? await cached.text() : await renderStored(env, row);
   if (svg === undefined) throw new HttpError(422, "this diagram has errors, so there is nothing to show");
   return new Response(svg, { headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": SHARE_CACHE, "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; font-src data:" } });
 }
@@ -115,6 +124,7 @@ async function sharedPng(env: Env, token: string): Promise<Response> {
 
 const routes: [string, RegExp, Route][] = [
   ["GET", /^\/api\/health$/, async (_request, env) => json({ ok: true, cloud: true, google: googleConfigured(env) })],
+  ["GET", /^\/api\/account$/, async (request, env) => json(await accountSummary(env, await accountUser(request, env)))],
   ["GET", /^\/api\/me$/, async (request, env) => json({ cloud: true, user: (await currentUser(request, env)) ?? null, google: googleConfigured(env) })],
   ["POST", /^\/api\/render$/, async (request) => publicApi((body) => render(readRenderRequest(body)), request)],
   ["POST", /^\/api\/format$/, async (request) => publicApi(formatSource, request)],
@@ -138,7 +148,7 @@ const routes: [string, RegExp, Route][] = [
     "GET",
     /^\/api\/diagrams$/,
     async (request, env) => {
-      const user = await requireUser(request, env);
+      const user = await accountUser(request, env);
       const params = new URL(request.url).searchParams;
       return json(await listDiagrams(env, user, readSpace(params.get("space"), user), params.get("sources") === "1"));
     },
@@ -148,7 +158,7 @@ const routes: [string, RegExp, Route][] = [
     /^\/api\/diagrams$/,
     async (request, env) => {
       sameOrigin(request, env);
-      const user = await requireUser(request, env);
+      const user = await accountUser(request, env);
       const body = record(await readJson(request));
       return json(await createDiagram(env, user, readSpace(body.space, user), readName(body.name), readSource(body.source)), 201);
     },
@@ -157,7 +167,7 @@ const routes: [string, RegExp, Route][] = [
     "GET",
     new RegExp(`^/api/diagrams/${DIAGRAM}$`),
     async (request, env, [id]) => {
-      const row = await access(env, await requireUser(request, env), id!, "read");
+      const row = await access(env, await accountUser(request, env), id!, "read");
       return json({ ...summary(row), role: row.role, source: await readCurrent(env, row) });
     },
   ],
@@ -166,9 +176,9 @@ const routes: [string, RegExp, Route][] = [
     new RegExp(`^/api/diagrams/${DIAGRAM}$`),
     async (request, env, [id]) => {
       sameOrigin(request, env);
-      const user = await requireUser(request, env);
+      const user = await accountUser(request, env);
       const body = record(await readJson(request));
-      return json(await saveDiagram(env, user, id!, readSource(body.source), body.version, body.checkpoint === true));
+      return json(await saveDiagram(env, user, id!, readSource(body.source), body.version, body.checkpoint === true, body.revision));
     },
   ],
   [
@@ -176,7 +186,7 @@ const routes: [string, RegExp, Route][] = [
     new RegExp(`^/api/diagrams/${DIAGRAM}$`),
     async (request, env, [id]) => {
       sameOrigin(request, env);
-      const user = await requireUser(request, env);
+      const user = await accountUser(request, env);
       return json(await renameDiagram(env, user, id!, readName(record(await readJson(request)).name)));
     },
   ],
@@ -185,7 +195,7 @@ const routes: [string, RegExp, Route][] = [
     new RegExp(`^/api/diagrams/${DIAGRAM}$`),
     async (request, env, [id]) => {
       sameOrigin(request, env);
-      await deleteDiagram(env, await requireUser(request, env), id!);
+      await deleteDiagram(env, await accountUser(request, env), id!);
       return new Response(null, { status: 204 });
     },
   ],
@@ -193,33 +203,41 @@ const routes: [string, RegExp, Route][] = [
     "GET",
     new RegExp(`^/api/diagrams/${DIAGRAM}/thumb$`),
     async (request, env, [id]) => {
-      const object = await thumbnail(env, await requireUser(request, env), id!);
+      const user = await accountUser(request,env);
+      let object;
+      try { object = await thumbnail(env,user,id!); }
+      catch (error) {
+        if (!(error instanceof HttpError) || error.status !== 404) throw error;
+        const row = await access(env,user,id!,"read");
+        await renderStored(env,row,true);
+        object = await thumbnail(env,user,id!);
+      }
       return new Response(object.body, { headers: { "content-type": "image/png", "cache-control": THUMB_CACHE } });
     },
   ],
-  ["GET", new RegExp(`^/api/diagrams/${DIAGRAM}/versions$`), async (request, env, [id]) => json({ versions: await listVersions(env, await requireUser(request, env), id!) })],
+  ["GET", new RegExp(`^/api/diagrams/${DIAGRAM}/versions$`), async (request, env, [id]) => json({ versions: await listVersions(env, await accountUser(request, env), id!) })],
   [
     "GET",
     new RegExp(`^/api/diagrams/${DIAGRAM}/versions/(\\d+)$`),
-    async (request, env, [id, version]) => json({ source: await readVersion(env, await requireUser(request, env), id!, Number(version)) }),
+    async (request, env, [id, version]) => json({ source: await readVersion(env, await accountUser(request, env), id!, Number(version)) }),
   ],
   [
     "POST",
     new RegExp(`^/api/diagrams/${DIAGRAM}/share$`),
     async (request, env, [id]) => {
       sameOrigin(request, env);
-      const user = await requireUser(request, env);
+      const user = await accountUser(request, env);
       const token = await setShare(env, user, id!, record(await readJson(request)).on === true);
       return json({ token, url: token ? `${env.APP_URL}/s/${token}` : null });
     },
   ],
-  ["GET", /^\/api\/teams$/, async (request, env) => json({ teams: await listTeams(env, await requireUser(request, env)) })],
+  ["GET", /^\/api\/teams$/, async (request, env) => json({ teams: await listTeams(env, await accountUser(request, env)) })],
   [
     "POST",
     /^\/api\/teams$/,
     async (request, env) => {
       sameOrigin(request, env);
-      const user = await requireUser(request, env);
+      const user = await accountUser(request, env);
       return json(await createTeam(env, user, readTeamName(record(await readJson(request)).name)), 201);
     },
   ],
@@ -228,7 +246,7 @@ const routes: [string, RegExp, Route][] = [
     new RegExp(`^/api/teams/${DIAGRAM}$`),
     async (request, env, [id]) => {
       sameOrigin(request, env);
-      await renameTeam(env, await requireUser(request, env), id!, readTeamName(record(await readJson(request)).name));
+      await renameTeam(env, await accountUser(request, env), id!, readTeamName(record(await readJson(request)).name));
       return new Response(null, { status: 204 });
     },
   ],
@@ -237,17 +255,17 @@ const routes: [string, RegExp, Route][] = [
     new RegExp(`^/api/teams/${DIAGRAM}$`),
     async (request, env, [id]) => {
       sameOrigin(request, env);
-      await deleteTeam(env, await requireUser(request, env), id!);
+      await deleteTeam(env, await accountUser(request, env), id!);
       return new Response(null, { status: 204 });
     },
   ],
-  ["GET", new RegExp(`^/api/teams/${DIAGRAM}/members$`), async (request, env, [id]) => json({ members: await listMembers(env, await requireUser(request, env), id!) })],
+  ["GET", new RegExp(`^/api/teams/${DIAGRAM}/members$`), async (request, env, [id]) => json({ members: await listMembers(env, await accountUser(request, env), id!) })],
   [
     "PATCH",
     new RegExp(`^/api/teams/${DIAGRAM}/members/([\\w-]{1,64})$`),
     async (request, env, [id, userId]) => {
       sameOrigin(request, env);
-      await setMemberRole(env, await requireUser(request, env), id!, userId!, readMemberRole(record(await readJson(request)).role));
+      await setMemberRole(env, await accountUser(request, env), id!, userId!, readMemberRole(record(await readJson(request)).role));
       return new Response(null, { status: 204 });
     },
   ],
@@ -256,18 +274,18 @@ const routes: [string, RegExp, Route][] = [
     new RegExp(`^/api/teams/${DIAGRAM}/members/([\\w-]{1,64})$`),
     async (request, env, [id, userId]) => {
       sameOrigin(request, env);
-      await removeMember(env, await requireUser(request, env), id!, userId!);
+      await removeMember(env, await accountUser(request, env), id!, userId!);
       return new Response(null, { status: 204 });
     },
   ],
-  ["GET", new RegExp(`^/api/teams/${DIAGRAM}/invites$`), async (request, env, [id]) => json({ invites: await listInvites(env, await requireUser(request, env), id!) })],
+  ["GET", new RegExp(`^/api/teams/${DIAGRAM}/invites$`), async (request, env, [id]) => json({ invites: await listInvites(env, await accountUser(request, env), id!) })],
   [
     "POST",
     new RegExp(`^/api/teams/${DIAGRAM}/invites$`),
     async (request, env, [id]) => {
       sameOrigin(request, env);
-      const invite = await createInvite(env, await requireUser(request, env), id!, readInviteRole(record(await readJson(request)).role));
-      return json({ ...invite, url: `${env.APP_URL}/teams.html?invite=${invite.token}` }, 201);
+      const invite = await createInvite(env, await accountUser(request, env), id!, readInviteRole(record(await readJson(request)).role));
+      return json({ ...invite, url: `${env.APP_URL}/teams?invite=${invite.token}` }, 201);
     },
   ],
   [
@@ -275,7 +293,7 @@ const routes: [string, RegExp, Route][] = [
     new RegExp(`^/api/teams/${DIAGRAM}/invites/${DIAGRAM}$`),
     async (request, env, [id, inviteId]) => {
       sameOrigin(request, env);
-      await revokeInvite(env, await requireUser(request, env), id!, inviteId!);
+      await revokeInvite(env, await accountUser(request, env), id!, inviteId!);
       return new Response(null, { status: 204 });
     },
   ],
@@ -285,16 +303,16 @@ const routes: [string, RegExp, Route][] = [
     /^\/api\/invites\/([\w-]{20,64})\/accept$/,
     async (request, env, [token]) => {
       sameOrigin(request, env);
-      return json(await acceptInvite(env, token!, await requireUser(request, env)));
+      return json(await acceptInvite(env, token!, await accountUser(request, env)));
     },
   ],
-  ["GET", /^\/api\/tokens$/, async (request, env) => json({ tokens: await listTokens(env, await requireUser(request, env)) })],
+  ["GET", /^\/api\/tokens$/, async (request, env) => json({ tokens: await listTokens(env, await accountUser(request, env)) })],
   [
     "POST",
     /^\/api\/tokens$/,
     async (request, env) => {
       sameOrigin(request, env);
-      const user = await requireUser(request, env);
+      const user = await accountUser(request, env);
       return json(await createToken(env, user, readTokenName(record(await readJson(request)).name)), 201);
     },
   ],
@@ -303,7 +321,7 @@ const routes: [string, RegExp, Route][] = [
     new RegExp(`^/api/tokens/${DIAGRAM}$`),
     async (request, env, [id]) => {
       sameOrigin(request, env);
-      await revokeToken(env, await requireUser(request, env), id!);
+      await revokeToken(env, await accountUser(request, env), id!);
       return new Response(null, { status: 204 });
     },
   ],
@@ -316,7 +334,7 @@ const routes: [string, RegExp, Route][] = [
     /^\/api\/shared\/([\w-]{16,40})\/copy$/,
     async (request, env, [token]) => {
       sameOrigin(request, env);
-      return json(await copyShared(env, token!, await requireUser(request, env)), 201);
+      return json(await copyShared(env, token!, await accountUser(request, env)), 201);
     },
   ],
 ];
@@ -326,7 +344,9 @@ async function mcp(request: Request, env: Env): Promise<Response> {
   if (!user) {
     return json({ error: "send an access token: Authorization: Bearer dg_… (create one on the Agents page)" }, 401, { "www-authenticate": 'Bearer realm="dg"' });
   }
-  return handleMcp(request, env, user);
+  await enforceAccountRate(request,env,user.id);
+  const bounded = request.method === "POST" ? new Request(request, {body: await readBody(request)}) : request;
+  return handleMcp(bounded, env, user);
 }
 
 async function route(request: Request, env: Env): Promise<Response> {
@@ -359,21 +379,33 @@ async function route(request: Request, env: Env): Promise<Response> {
   return env.ASSETS.fetch(request);
 }
 
+function secured(response: Response, request: Request, env: Env): Response {
+  const headers = new Headers(response.headers);
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("x-frame-options", "DENY");
+  headers.set("referrer-policy", "no-referrer");
+  headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
+  const policy = headers.get("content-security-policy");
+  headers.set("content-security-policy", `${policy ? `${policy}; ` : ""}frame-ancestors 'none'; object-src 'none'; base-uri 'self'`);
+  if (env.APP_URL.startsWith("https://") && new URL(request.url).protocol === "https:") headers.set("strict-transport-security", "max-age=31536000");
+  return new Response(request.method === "HEAD" ? null : response.body, {status:response.status,statusText:response.statusText,headers});
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
     try {
-      const limited = await limitPublicRequest(request, env);
-      if (limited) return request.method === "HEAD" ? new Response(null, limited) : limited;
+      const limited = (await limitIncomingRequest(request, env)) ?? (await limitPublicRequest(request, env));
+      if (limited) return secured(limited,request,env);
       const response = await route(request, env);
-      return request.method === "HEAD" ? new Response(null, response) : response;
+      return secured(response,request,env);
     } catch (error) {
       if (error instanceof HttpError) {
-        const response = json({ error: error.message }, error.status);
-        return request.method === "HEAD" ? new Response(null, response) : response;
+        const response = json({ error: error.message }, error.status, error.retryAfter ? { "retry-after": String(error.retryAfter) } : {});
+        return secured(response,request,env);
       }
       console.error(JSON.stringify({ event: "request.failed", path: new URL(request.url).pathname, error: String(error) }));
       const response = json({ error: "something went wrong" }, 500);
-      return request.method === "HEAD" ? new Response(null, response) : response;
+      return secured(response,request,env);
     }
   },
   async queue(batch, env): Promise<void> {
@@ -383,7 +415,8 @@ export default {
         message.ack();
       } catch (error) {
         console.error(JSON.stringify({ event: "job.failed", job: message.body, error: String(error) }));
-        message.retry();
+        if (error instanceof HttpError && [400,413,422].includes(error.status)) message.ack();
+        else message.retry();
       }
     }
   },

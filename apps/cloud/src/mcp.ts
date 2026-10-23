@@ -15,6 +15,7 @@ import {
   readSource,
   readVersion,
   saveDiagram,
+  sourceRevision,
   setShare,
   readCurrent,
   spaceFiles,
@@ -50,13 +51,13 @@ async function guarded(run: () => Promise<CallToolResult>): Promise<CallToolResu
   try {
     return await run();
   } catch (error) {
-    if (error instanceof HttpError) return failure(error.message);
+    if (error instanceof HttpError) return failure(error.message, { status: error.status, ...(error.retryAfter ? { retryAfter: error.retryAfter } : {}) });
     throw error;
   }
 }
 
 function editorUrl(env: Env, name: string, space?: string): string {
-  return `${env.APP_URL}/editor.html?file=${encodeURIComponent(name)}${space ? `&space=${encodeURIComponent(space)}` : ""}`;
+  return `${env.APP_URL}/editor?file=${encodeURIComponent(name)}${space ? `&space=${encodeURIComponent(space)}` : ""}`;
 }
 
 const PERSONAL = "personal";
@@ -228,7 +229,7 @@ export function createCloudServer(env: Env, user: User): McpServer {
         const { compiled, notes } = await check(env, space, file, body);
         if (!compiled.ok) return failure(`${file} has errors, so it was not saved`, diagnosticsOf(compiled));
         const row = await findByName(env, space, file);
-        const saved = row ? await saveDiagram(env, user, row.id, body, row.version, true) : await createDiagram(env, user, space, file, body);
+        const saved = row ? await saveDiagram(env, user, row.id, body, row.version, true, sourceRevision(row)) : await createDiagram(env, user, space, file, body);
         return text({ saved: file, created: !row, version: saved.version, editor: editorUrl(env, file, space), warnings: diagnosticsOf(compiled), layoutNotes: notes });
       }),
   );

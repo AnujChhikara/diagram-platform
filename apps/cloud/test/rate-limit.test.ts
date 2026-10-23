@@ -56,3 +56,9 @@ describe("public compute rate limits", () => {
     expect(await limitPublicRequest(request("/api/render", "POST", "192.0.2.2"), env)).toBeUndefined();
   });
 });
+
+describe("HEAD downloads and account bursts", () => {
+  it("also limits HEAD image requests before expensive rendering", async () => {
+    expect((await limitPublicRequest(request("/s/abcdefghijklmnop.png", "HEAD"), limits(true,false)))?.status).toBe(429);
+  });
+});

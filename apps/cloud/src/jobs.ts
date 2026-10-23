@@ -1,23 +1,32 @@
 import { pruneVersions, renderKey, spaceFiles, thumbKey, type DiagramRow } from "./diagrams.ts";
 import { lightSvgFor, svgFor, thumbnailFor } from "./engine.ts";
+import { workspaceStamp } from "./render-cache.ts";
 import type { Env, Job } from "./env.ts";
 
 const PURGE_PAGE = 500;
 
-export async function renderStored(env: Env, row: DiagramRow): Promise<string | undefined> {
+export async function renderStored(env: Env, row: DiagramRow, withThumbnail = false): Promise<string | undefined> {
+  const stamp = await workspaceStamp(env,row.space);
   const files = await spaceFiles(env, row.space);
   const svg = await svgFor(files, row.name);
   if (svg === undefined) return undefined;
-  await env.BUCKET.put(renderKey(row.id, row.version), svg, { httpMetadata: { contentType: "image/svg+xml" } });
-  const light = await lightSvgFor(files, row.name);
-  if (light !== undefined) await env.BUCKET.put(thumbKey(row.id), await thumbnailFor(light), { httpMetadata: { contentType: "image/png" } });
+  let thumbnail: Uint8Array | undefined;
+  if (withThumbnail) {
+    const light = await lightSvgFor(files,row.name);
+    if (light !== undefined) thumbnail = await thumbnailFor(light);
+  }
+  // A late render must not publish an old dependency snapshot as a current cache.
+  if (stamp === await workspaceStamp(env,row.space)) {
+    await env.BUCKET.put(renderKey(row.id, row.version), svg, { httpMetadata: { contentType: "image/svg+xml" }, customMetadata: {stamp} });
+    if (thumbnail) await env.BUCKET.put(thumbKey(row.id), thumbnail, { httpMetadata: { contentType: "image/png" }, customMetadata: {stamp} });
+  }
   return svg;
 }
 
 async function renderJob(env: Env, diagramId: string, version: number): Promise<void> {
   const row = await env.DB.prepare("SELECT * FROM diagrams WHERE id = ?").bind(diagramId).first<DiagramRow>();
   if (!row || row.version !== version) return;
-  await renderStored(env, row);
+  await renderStored(env, row, true);
 }
 
 async function purge(env: Env, prefix: string): Promise<void> {

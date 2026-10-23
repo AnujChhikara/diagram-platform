@@ -50,7 +50,7 @@ describe("deployed asset routing policy", () => {
         const response = await mf.dispatchFetch(`https://diagrams.test${path}`);
         expect(response.status, `${path}: ${await response.text()}`).toBe(418);
       }
-      for (const name of ["editor", "diagrams", "teams"]) {
+      for (const name of ["editor", "diagrams", "teams", "account"]) {
         for (const path of [`/${name}`, `/${name}/`, `/${name}//`, `/${name}.html`, `/${name}.html/`, `/%${name.charCodeAt(0).toString(16)}${name.slice(1)}`, `/${name}%2f`]) {
           const response = await mf.dispatchFetch(`https://diagrams.test${path}`);
           expect(response.status, `${path}: ${await response.text()}`).toBe(418);

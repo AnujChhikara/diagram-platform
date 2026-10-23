@@ -33,9 +33,14 @@ export async function createToken(env: Env, user: User, name: string): Promise<T
   if ((count?.total ?? 0) >= MAX_TOKENS_PER_USER) throw new HttpError(409, `you can have up to ${MAX_TOKENS_PER_USER} tokens; revoke one first`);
   const token = `${TOKEN_PREFIX}${randomToken(32)}`;
   const row: TokenRow = { id: crypto.randomUUID(), name, prefix: token.slice(0, SHOWN_PREFIX_LENGTH), created_at: Date.now(), last_used_at: null };
-  await env.DB.prepare("INSERT INTO api_tokens (id, user_id, name, token_hash, prefix, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(row.id, user.id, row.name, await sha256(token), row.prefix, row.created_at)
-    .run();
+  try {
+    await env.DB.prepare("INSERT INTO api_tokens (id, user_id, name, token_hash, prefix, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(row.id, user.id, row.name, await sha256(token), row.prefix, row.created_at)
+      .run();
+  } catch (error) {
+    if (String(error).includes("security:token-limit")) throw new HttpError(409, `you can have up to ${MAX_TOKENS_PER_USER} tokens; revoke one first`);
+    throw error;
+  }
   return { ...summary(row), token };
 }
 

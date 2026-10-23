@@ -28,6 +28,7 @@ function createEnv(shared: SharedRow | null = null): { env: Env; assets: string[
     prepare: (sql: string) => ({
       bind: (...values: unknown[]) => ({
         first: async () => {
+          if (sql.includes("FROM account_plans")) return {id:"free",name:"Free",daily_new_diagrams:20,daily_saved_edits:1000,new_diagrams:3,saved_edits:7,diagrams:4,source_bytes:100};
           if (sql.includes("FROM sessions")) return values[0] === sessionHash ? USER : null;
           if (sql.includes("share_token")) return shared;
           return null;
@@ -54,6 +55,8 @@ function createEnv(shared: SharedRow | null = null): { env: Env; assets: string[
     BUCKET: { get: async () => undefined },
     JOBS: {},
     API_RATE_LIMITER: { limit: async () => ({ success: true }) },
+    WRITE_RATE_LIMITER: { limit: async () => ({ success: true }) },
+    AUTH_RATE_LIMITER: { limit: async () => ({ success: true }) },
     EXPORT_RATE_LIMITER: { limit: async () => ({ success: true }) },
   } as unknown as Env;
   return { env, assets };
@@ -337,3 +340,29 @@ describe("page entries", () => {
 
 // Shared-page (Open Graph) behaviour is covered in share-page.test.ts, which installs
 // the Worker HTMLRewriter shim so the streaming transform can run under Node.
+
+
+describe("account entry and response hardening",()=>{
+ it("gates account pages and API without exposing usage",async()=>{
+  const {env}=createEnv();
+  for(const path of ['/account','/account.html','/%61ccount/']) expect((await call(get(path),env)).status).toBe(302);
+  expect((await call(get('/api/account'),env)).status).toBe(401);
+  const response=await call(get('/api/account',signedIn()),env);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({user:{id:USER.id},usage:{newDiagrams:{used:3,limit:20,remaining:17},savedEdits:{used:7,limit:1000,remaining:993}}});
+ });
+ it("applies framing,referrer and content-type protections to errors too",async()=>{
+  const {env}=createEnv();
+  const response=await call(get('/api/unknown'),env);
+  expect(response.status).toBe(404);
+  expect(response.headers.get('x-frame-options')).toBe('DENY');
+  expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+  expect(response.headers.get('referrer-policy')).toBe('no-referrer');
+  expect(response.headers.get('strict-transport-security')).toBe('max-age=31536000');
+ });
+ it("blocks HEAD raster requests before touching rendering or storage",async()=>{
+  const {env}=createEnv();env.EXPORT_RATE_LIMITER={limit:async()=>({success:false})};
+  const response=await call(get('/s/abcdefghijklmnop.png',{method:'HEAD'}),env);
+  expect(response.status).toBe(429);expect(response.headers.get('retry-after')).toBe('60');expect(await response.text()).toBe('');
+ });
+});
