@@ -19,3 +19,8 @@ it.each([
 ])('rejects invalid Git ancestry %s',(body,hint)=>expect(parse('git\n'+body).diagnostics.some(d=>d.message.includes(hint))).toBe(true));
 it('bounds commit count before layout',()=>expect(parse('git\nbranch main\n'+Array.from({length:201},(_,i)=>'commit c'+i+' branch=main').join('\n')).diagnostics.some(d=>d.message.includes('200'))).toBe(true));
 it('rejects invalid ancestry through JSON authoring too',()=>expect(()=>sourceFromModel({kind:'git',nodes:[{id:'c',type:'commit',attrs:{branch:'missing'}}]})).toThrow(/branch/));
+it('routes merges around unrelated commits instead of through their dots',async()=>{
+ const {readability}=await import('../src/readability.ts');
+ const scene=await layout(compile({'x.dg':source},'x.dg'));
+ expect(readability(scene).edgesThroughNodes).toBe(0);
+});

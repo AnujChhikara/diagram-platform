@@ -124,6 +124,7 @@ class Parser {
     if (!this.headerSeen) {
       this.report(ErrorCode.MissingHeader, missingHeaderMessage(), { line: 1, column: 1, length: 0 });
     }
+    if(this.doc.chart?.type === "scatter")for(const series of this.doc.chart.series)if(series.values?.length===0){series.points=[];delete series.values;}
     this.closeAll();
     this.resolveReferences();
     if (this.spec().syntax === "schedule") this.checkSchedule();

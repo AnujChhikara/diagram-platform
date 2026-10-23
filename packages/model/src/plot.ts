@@ -18,6 +18,7 @@ export function chartIssues(chart:Chart):string[]{
  if((chart.categories?.length??0)>100)errors.push('at most 100 categories');
  const seen=new Set<string>();
  for(const s of chart.series){
+  if(s.label?.includes("\n"))errors.push("series labels must stay on one source line");
   if(seen.has(s.id))errors.push(`duplicate series "${s.id}"`);seen.add(s.id);
   if(chart.type==='scatter'){
    if(!s.points||s.values)errors.push('scatter series need numeric [x,y] pairs, not category values');

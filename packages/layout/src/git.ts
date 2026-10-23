@@ -20,7 +20,9 @@ export function layoutGit(doc:Document):Scene{
  });
  for(const row of gitAncestry(doc))for(const parent of row.parents){
   const a=points.get(parent),b=points.get(row.id);if(!a||!b)continue;
-  items.push({kind:'line',role:'edge',style:'sync',points:[a,{x:(a.x+b.x)/2,y:a.y},{x:(a.x+b.x)/2,y:b.y},b]});
+  const blocked = [...points.values()].some(p=>p.y===a.y&&p.x>a.x&&p.x<b.x);
+  const route = a.y===b.y&&!blocked ? [a,b] : b.x-a.x===170 ? [a,{x:a.x+85,y:a.y},{x:a.x+85,y:b.y},b] : [a,{x:a.x+85,y:a.y},{x:a.x+85,y:a.y-25},{x:b.x-85,y:a.y-25},{x:b.x-85,y:b.y},b];
+  items.push({kind:'line',role:'edge',style:'sync',points:route});
  }
  commits.forEach((n,i)=>{
   const p=points.get(n.id)!;const tone=branches.findIndex(b=>b.id===n.attrs.branch)%6;

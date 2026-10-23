@@ -41,6 +41,7 @@ const ELK_DIRECTION: Record<Direction, string> = { right: "RIGHT", down: "DOWN" 
 export type GraphContext = { nodes?: readonly Node[]; edges?: readonly Edge[] };
 
 type Placed = { node: Node; lines: string[] };
+const groupHeader = (entry:Placed):number => Math.max(GROUP_LABEL_HEIGHT,entry.lines.length*LINE+8);
 
 const PSEUDO_SIZE = 22;
 const CHOICE_SIZE = 36;
@@ -96,7 +97,7 @@ function handles(children: readonly ElkNode[], placed: Map<string, Placed>, pins
         x: child.x ?? 0,
         y: child.y ?? 0,
         width: child.width ?? 0,
-        height: group ? GROUP_LABEL_HEIGHT : (child.height ?? 0),
+        height: group ? groupHeader(placed.get(child.id)!) : (child.height ?? 0),
         group,
         pinned: child.id in pins,
         ...(group ? { descendants, frameHeight: child.height ?? 0 } : {}),
@@ -169,7 +170,11 @@ function elkChildren(parent: string | undefined, nodes: readonly Node[], placed:
       if (node.type === "group" || (hasChildren && isContainer(spec.kind, node.type))) {
         return {
           id: node.id,
-          layoutOptions: { "elk.padding": `[top=${GROUP_LABEL_HEIGHT + 6},left=${GROUP_PAD},bottom=${GROUP_PAD},right=${GROUP_PAD}]` },
+          layoutOptions: {
+            "elk.padding": `[top=${groupHeader(placed.get(node.id)!) + 6},left=${GROUP_PAD},bottom=${GROUP_PAD},right=${GROUP_PAD}]`,
+            "elk.nodeSize.constraints":"MINIMUM_SIZE",
+            "elk.nodeSize.minimum":`(${Math.ceil(widestLine(placed.get(node.id)!.lines,FONT,"semibold")+GROUP_PAD*2)},${groupHeader(placed.get(node.id)!)+GROUP_PAD*2})`,
+          },
           children: elkChildren(node.id, nodes, placed, spec),
         };
       }

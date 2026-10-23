@@ -7,6 +7,7 @@ const NEW_GRAPH=new Set(['usecase','deployment','network','dfd','tree','wbs','gi
 /** Semantic checks shared by DSL and JSON authoring, before formatting/layout. */
 export function familyIssues(doc:Document, external:ReadonlySet<string>=new Set(), unresolved=false):FamilyIssue[]{
  if(doc.kind==='chart')return [
+  ...(doc.view||doc.layout||doc.steps?.length||Object.keys(doc.meta??{}).length?[{message:'chart uses its dedicated payload; view, layout, steps and meta are not supported'}]:[]),
   ...(doc.nodes.length||doc.edges.length||doc.uses.length?[{message:'chart data belongs in the chart payload; nodes, edges and use are not supported'}]:[]),
   ...(doc.chart?chartIssues(doc.chart).map(message=>({message})):[])
  ];
@@ -14,11 +15,17 @@ export function familyIssues(doc:Document, external:ReadonlySet<string>=new Set(
  if(!NEW_GRAPH.has(doc.kind))return [];
  const issues:FamilyIssue[]=[];
  const add=(message:string,id?:string)=>issues.push(id?{message,id}:{message});
+ if(doc.steps?.length||Object.keys(doc.meta??{}).length)add('steps/meta are not supported in this diagram kind');
+ if(KINDS[doc.kind].layout!=='layered'&&(doc.view||doc.layout))add(`${doc.kind} has automatic layout; view filters/direction and pins/ranks are not supported`);
+ if(doc.uses.length&&doc.kind!=='deployment')add(`${doc.kind} does not support use imports; declare its typed elements locally`);
  if(doc.kind!=='git'&&doc.nodes.length>200)add('at most 200 nodes per diagram');
  if((doc.kind==='tree'||doc.kind==='wbs')&&doc.nodes.length&&doc.nodes.filter(n=>!n.parent).length!==1)add('a hierarchy must have exactly one root');
  const byId=new Map<string,Node>();
  for(const n of doc.nodes){if(byId.has(n.id))add(`duplicate id "${n.id}"`,n.id);byId.set(n.id,n);}
  for(const n of doc.nodes){
+  if(n.label?.includes('\n')||Object.values(n.attrs).some(v=>v.includes('\n')))add('labels and attributes must stay on one source line',n.id);
+  if(n.fields||n.implicit)add('this kind needs explicit declarations without record fields',n.id);
+  if(!/^[A-Za-z_]\w*$/.test(n.id))add(`invalid identifier "${n.id}"`,n.id);
   if(!(KINDS[doc.kind].nodeTypes as readonly string[]).includes(n.type))add(`node type ${n.type} is not allowed in ${doc.kind}`,n.id);
   if(n.parent && byId.has(n.parent) && !(KINDS[doc.kind].containers as readonly string[]).includes(byId.get(n.parent)!.type))add('parent must be a container',n.id);
   const seen=new Set([n.id]);let parent=n.parent;let depth=0;
@@ -30,7 +37,13 @@ export function familyIssues(doc:Document, external:ReadonlySet<string>=new Set(
   }
  }
  for(const e of doc.edges){
+  if(KINDS[doc.kind].relations==='none')add(`${doc.kind} does not support explicit edges`);
+  if(e.ends||e.value!==undefined)add('custom endpoint cardinalities and weighted edges are not supported in this profile');
   const a=byId.get(e.from),b=byId.get(e.to);
+  for(const id of [e.from,e.to]){
+   if(doc.kind==='deployment'&&!byId.has(id))add(`connection endpoint "${id}" must be a local deployed node; imported definitions belong in ref=`,id);
+   else if(!byId.has(id)&&!external.has(id)&&!unresolved)add(`unknown node "${id}"`,id);
+  }
   if(doc.kind==='dfd'){
    if(!e.label?.trim())add('a data flow needs a label',e.from);
    if(a&&b&&(a.type==='trust'||b.type==='trust'||(a.type!=='process'&&b.type!=='process')))add('a data flow must connect through a process, not a trust boundary',e.from);
