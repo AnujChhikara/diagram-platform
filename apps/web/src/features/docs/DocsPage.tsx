@@ -145,7 +145,7 @@ export function DocsPage() {
           <p className="docs-nav-title">Getting started</p>
           <ol>
             <li>
-              <a href="#start">Run it locally</a>
+              <a href="#start">Get started</a>
             </li>
             <li>
               <a href="#files">Files and headers</a>
@@ -225,7 +225,7 @@ export function DocsPage() {
           <header className="docs-hero">
             <h1>Documentation</h1>
             <p className="lead">
-              Everything about dg on one page: how to run it, every kind of diagram, the language and how to get diagrams out. One statement per line, shared conventions across diagram kinds, and errors that name the fix. Every example is drawn live; open any of them in the editor.
+              Everything about dg on one page: how to get started, every kind of diagram, the language and how to get diagrams out. One statement per line, shared conventions across diagram kinds, and errors that name the fix. Every example is drawn live; open any of them in the editor.
             </p>
           </header>
 
@@ -234,14 +234,9 @@ export function DocsPage() {
           </p>
 
           <section id="start">
-            <h2>Run it locally</h2>
-            <p>From the repository root, install once and start the API and the website together:</p>
-            <pre className="code-block shell">
-              <code>pnpm install
-pnpm dev</code>
-            </pre>
+            <h2>Get started</h2>
             <p>
-              The website is on <a href="http://127.0.0.1:5173">127.0.0.1:5173</a> and the render API on port 5180. Everything runs on your machine: nothing is uploaded anywhere. Your files are kept in this browser's local storage.
+              Nothing to install. Open <a href="https://diagrams.madebetter.dev">diagrams.madebetter.dev</a>, sign in with Google, and write diagrams in the browser editor. Everything you save goes to your account in the cloud, so you keep it across machines and your agents can reach it through <a href="/agents">the MCP server</a>.
             </p>
           </section>
 

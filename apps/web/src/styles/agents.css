@@ -199,7 +199,7 @@
 
 .ways {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   margin-block-start: 20px;
 }
@@ -243,44 +243,9 @@
   }
 }
 
-.mode-switch {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-block: 16px 4px;
-}
-
-.mode-switch[hidden],
 .token-panel[hidden],
 [data-for][hidden] {
   display: none;
-}
-
-.mode-switch button {
-  display: grid;
-  gap: 2px;
-  padding: 12px 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-  transition:
-    border-color 150ms ease,
-    background-color 150ms ease;
-}
-
-.mode-switch button span {
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-.mode-switch button[aria-checked="true"] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .token-panel {
@@ -378,9 +343,6 @@
 }
 
 @media (max-width: 720px) {
-  .mode-switch {
-    grid-template-columns: 1fr;
-  }
   .token-form {
     flex-direction: column;
   }

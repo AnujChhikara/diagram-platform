@@ -9,7 +9,7 @@ import { toast } from "../../shared/ui.ts";
 import { keys } from "../../app/keys.ts";
 import { useSessionState } from "../../app/session.ts";
 import { usePageMeta } from "../../app/meta.ts";
-import { LOCAL_CLIENTS, MODE_LEAD, TOKEN_PLACEHOLDER, remoteClients, type Client, type Mode } from "./clients.ts";
+import { AGENTS_LEAD, TOKEN_PLACEHOLDER, remoteClients, type Client } from "./clients.ts";
 
 function TokenPanel({ userId, onToken }: { userId: string; onToken: (token: string) => void }) {
   const [freshToken, setFreshToken] = useState<string | undefined>(undefined);
@@ -121,26 +121,17 @@ function AgentsContent() {
   const session = useSessionState();
   const navigate = useNavigate();
   const route = useLocation();
-  const [mode, setMode] = useState<Mode>("local");
   const [selected, setSelected] = useState("claude-code");
   const [freshToken, setFreshToken] = useState<string | undefined>(undefined);
 
-  const cloud = session.status === "signed-in" || session.status === "signed-out";
   const signedIn = session.status === "signed-in";
-
-  useEffect(() => {
-    if (cloud) setMode("remote");
-  }, [cloud]);
 
   useEffect(() => {
     const hash = route.hash.slice(1);
     if (hash) setSelected(hash);
   }, [route.hash]);
 
-  const clients: Client[] = useMemo(() => {
-    if (mode === "local") return LOCAL_CLIENTS;
-    return remoteClients(`${location.origin}/mcp`, freshToken ?? TOKEN_PLACEHOLDER);
-  }, [mode, freshToken]);
+  const clients: Client[] = useMemo(() => remoteClients(`${location.origin}/mcp`, freshToken ?? TOKEN_PLACEHOLDER), [freshToken]);
 
   const current = clients.find((client) => client.id === selected) ?? clients[0]!;
 
@@ -155,7 +146,7 @@ function AgentsContent() {
           <p className="eyebrow">MCP server · works with any agent</p>
           <h1>Give your AI agent a diagram tool</h1>
           <p className="lead">
-            dg ships an MCP server. Add it to your agent once and it can pick the right kind of diagram, write it, check it and look at the picture: in the diagrams saved to your account from anywhere, or in files on this machine.
+            dg ships an MCP server. Add it to your agent once and it can pick the right kind of diagram, write it, check it and look at the picture — on the diagrams saved in your account, from anywhere. There is nothing to run on your machine: everything lives in the dg product.
           </p>
         </div>
       </section>
@@ -163,31 +154,17 @@ function AgentsContent() {
       <section className="agents-band" aria-labelledby="setup-title">
         <div className="container narrow">
           <h2 id="setup-title">Set it up</h2>
-          {cloud ? (
-            <div className="mode-switch" role="radiogroup" aria-label="Where the agent works">
-              <button type="button" role="radio" aria-checked={mode === "remote"} data-mode="remote" onClick={() => setMode("remote")}>
-                <strong>Your account</strong>
-                <span>Diagrams saved in dg, from any machine</span>
-              </button>
-              <button type="button" role="radio" aria-checked={mode === "local"} data-mode="local" onClick={() => setMode("local")}>
-                <strong>This machine</strong>
-                <span>.dg files in your projects, no account</span>
-              </button>
+          <p className="band-lead mode-lead">{AGENTS_LEAD}</p>
+          {signedIn ? (
+            <TokenPanel userId={session.status === "signed-in" ? session.user.id : ""} onToken={onCreateToken} />
+          ) : (
+            <div className="token-panel">
+              <p>Sign in to create an access token for your agents.</p>
+              <a className="btn btn-primary" href={`/auth/google?return=${encodeURIComponent("/agents")}`}>
+                Sign in
+              </a>
             </div>
-          ) : null}
-          <p className="band-lead mode-lead">{MODE_LEAD[mode]}</p>
-          {cloud && mode === "remote" ? (
-            signedIn ? (
-              <TokenPanel userId={session.status === "signed-in" ? session.user.id : ""} onToken={onCreateToken} />
-            ) : (
-              <div className="token-panel">
-                <p>Sign in to create an access token for your agents.</p>
-                <a className="btn btn-primary" href={`/auth/google?return=${encodeURIComponent("/agents")}`}>
-                  Sign in
-                </a>
-              </div>
-            )
-          ) : null}
+          )}
           <div className="client-card">
             <div className="client-tabs" role="tablist" aria-label="Agent">
               {clients.map((client) => (
@@ -270,7 +247,7 @@ function AgentsContent() {
       <section className="agents-band" aria-labelledby="tools-title">
         <div className="container narrow">
           <h2 id="tools-title">What the agent gets</h2>
-          <div className="table-wrap" hidden={mode !== "remote"}>
+          <div className="table-wrap">
             <p className="band-lead">Every tool works on the signed-in account. Saving checks the diagram first, and each save is a version you can undo from the editor's History.</p>
             <table className="tool-table">
               <thead>
@@ -331,101 +308,17 @@ function AgentsContent() {
               </tbody>
             </table>
           </div>
-          <div className="table-wrap" hidden={mode !== "local"}>
-            <p className="band-lead">Every tool takes the diagram as text, as a JSON model, or as a path to a <code>.dg</code> file.</p>
-            <table className="tool-table">
-              <thead>
-                <tr>
-                  <th>Tool</th>
-                  <th>What it does</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>
-                    <code>list_kinds</code>
-                  </td>
-                  <td>Every kind of diagram with what it is for and an example, to pick the right one</td>
-                </tr>
-                <tr>
-                  <td>
-                    <code>language_reference</code>
-                  </td>
-                  <td>The syntax for one kind (a few hundred tokens) or for all of them</td>
-                </tr>
-                <tr>
-                  <td>
-                    <code>list_icons</code>
-                  </td>
-                  <td>Cloud and technology icons, searched by words such as <code>aws queue</code></td>
-                </tr>
-                <tr>
-                  <td>
-                    <code>list_examples</code>, <code>get_example</code>
-                  </td>
-                  <td>Working examples of every kind</td>
-                </tr>
-                <tr>
-                  <td>
-                    <code>validate</code>
-                  </td>
-                  <td>Errors and warnings with line, column and an exact fix</td>
-                </tr>
-                <tr>
-                  <td>
-                    <code>format</code>
-                  </td>
-                  <td>The canonical text</td>
-                </tr>
-                <tr>
-                  <td>
-                    <code>render</code>
-                  </td>
-                  <td>A PNG the agent can look at, layout notes, and every node’s position</td>
-                </tr>
-                <tr>
-                  <td>
-                    <code>edit</code>
-                  </td>
-                  <td>Small structured changes: add, remove, rename, connect, pin and more</td>
-                </tr>
-                <tr>
-                  <td>
-                    <code>import_diagram</code>
-                  </td>
-                  <td>Mermaid, PlantUML, draw.io or D2 to dg</td>
-                </tr>
-                <tr>
-                  <td>
-                    <code>export</code>
-                  </td>
-                  <td>SVG, PNG, JPEG, PDF, a Google Docs PNG, Mermaid or JSON</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
         </div>
       </section>
 
       <section className="agents-band" aria-labelledby="nomcp-title">
         <div className="container narrow">
-          <h2 id="nomcp-title">No MCP? Two other ways</h2>
+          <h2 id="nomcp-title">No MCP? One other way</h2>
           <div className="ways">
-            <div className="way">
-              <h3>The command line</h3>
-              <p>
-                Any agent with a shell can use <code>dg</code> directly: read the reference, validate, render and export.
-              </p>
-              <pre className="code-block">
-                <code>pnpm dg reference sequence
-pnpm dg validate --json diagram.dg
-pnpm dg render diagram.dg -o diagram.png</code>
-              </pre>
-            </div>
             <div className="way">
               <h3>Just the reference</h3>
               <p>
-                For a chat model with no tools, paste <a href="/llms.txt">llms.txt</a> (every kind, arrow and error; use the agent tools for a shorter reference) and ask for a <code>.dg</code> file.
+                For a chat model with no tools, paste <a href="/llms.txt">llms.txt</a> (every kind, arrow and error; use the agent tools for a shorter reference) and ask for a <code>.dg</code> file. Then paste the file into the editor at dg to keep it.
               </p>
               <a className="btn" href="/llms.txt">
                 Open llms.txt
