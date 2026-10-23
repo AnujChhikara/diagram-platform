@@ -21,6 +21,67 @@ pin api 120 80             top-left corner of a node or group, in layout units (
 Unpinned nodes are still laid out automatically. The render tool lists every node's position; use the pin and unpin edits to move things.
 Pins are absolute: they do not change with direction, so remove or redo pins after switching direction. A group grows to hold its pinned children, and nodes that are not in the group are moved clear of it.
 
+## Use-case diagram: usecase
+Actors and system capabilities, with include/extend links.
+Node types: person (a person or role), usecase (a system capability), boundary (a system or container boundary (C4)).
+person declares an actor; usecase declares an oval capability. boundary groups capabilities inside a system.
+Use a --> b "include" or "extend" between use cases; these are validated relationships. Actor links use ->.
+Example:
+    usecase "Checkout"
+    person buyer "Buyer"
+    boundary shop "Shop" {
+      usecase pay "Pay for order"
+      usecase auth "Authenticate"
+    }
+    buyer -> pay
+    pay --> auth "include"
+
+## Deployment diagram: deployment
+Service instances deployed onto hosts inside environments.
+Node types: environment (a deployment environment), host (a deployment host), instance (a deployed service instance), store (a database or store), external (something outside the system), group (a container drawn around other nodes).
+Every instance belongs directly to a host. Environments and hosts nest with braces.
+An optional use ./system.dg plus instance web ref=api references a model definition without reusing its ID. tech= displays a technology caption.
+This is a deployment profile, not full UML deployment interchange.
+Example:
+    deployment "Production"
+    environment prod "Production" {
+      host edge "Cloudflare" {
+        instance web "Web worker" tech=TypeScript
+      }
+    }
+    store db "D1"
+    web -> db "SQL"
+
+## Network topology: network
+Devices, subnets and explicit device interfaces with address/protocol labels.
+Node types: subnet (a network segment), device (a network device), port (an interface belonging to a device), external (something outside the system), group (a container drawn around other nodes).
+subnet and device accept braces. A port must be a child of a device; connect a port ID like any node.
+address= and protocol= are visible captions. Interfaces are explicit child nodes, not arbitrary border-port coordinates. Address labels are descriptive; this does not validate a network configuration.
+Example:
+    network "Private network"
+    subnet private "Private" address=10.0.0.0/24 {
+      device router "Router" {
+        port lan "LAN" address=10.0.0.1 protocol=TCP
+      }
+      device app "Application" address=10.0.0.2
+    }
+    lan -> app "HTTPS"
+
+## Data-flow diagram: dfd
+Data moving between processes, stores and external entities across trust boundaries.
+Node types: process (a data-processing operation), store (a database or store), external (something outside the system), trust (a trust boundary).
+process declares a rounded process, store a datastore, external an outside entity. trust groups elements inside a trust boundary.
+Label every data flow. Direct external-to-store and store-to-store flows are rejected: data must pass through a process. This is a diagram, not an automatic security assessment.
+Example:
+    dfd "Sign in"
+    external user "Browser"
+    trust server "Server trust boundary" {
+      process login "Validate login"
+      store sessions "Sessions"
+    }
+    user -> login "Credentials"
+    login -> sessions "Session token"
+
 ## System model: model
 Describe a system once; other diagrams `use` it and reuse its names.
 Node types: person (a person or role), service (a running service), worker (a background worker), store (a database or store), queue (a queue or topic), external (something outside the system), group (a container drawn around other nodes).

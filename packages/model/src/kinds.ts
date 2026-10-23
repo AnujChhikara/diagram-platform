@@ -1,3 +1,4 @@
+import { GRAPH_PROFILES } from "./graph-profiles.ts";
 import type { DiagramKind, Direction, NodeType } from "./schema.ts";
 
 export type Syntax = "graph" | "sequence" | "records" | "outline" | "schedule" | "events" | "chart" | "flows" | "sets";
@@ -18,6 +19,7 @@ export type KindSpec = {
   implicitType: NodeType;
   containers: readonly NodeType[];
   nodeStyle?: "c4";
+  implicitNodes?: boolean;
   notes: readonly string[];
   example: string;
 };
@@ -25,6 +27,15 @@ export type KindSpec = {
 export type NodeTypeInfo = { shape: string; summary: string };
 
 export const NODE_INFO: Record<NodeType, NodeTypeInfo> = {
+  usecase: { shape: "ellipse", summary: "a system capability" },
+  environment: { shape: "group", summary: "a deployment environment" },
+  host: { shape: "group", summary: "a deployment host" },
+  instance: { shape: "box", summary: "a deployed service instance" },
+  subnet: { shape: "group", summary: "a network segment" },
+  device: { shape: "box", summary: "a network device" },
+  port: { shape: "terminal", summary: "an interface belonging to a device" },
+  process: { shape: "state", summary: "a data-processing operation" },
+  trust: { shape: "group", summary: "a trust boundary" },
   person: { shape: "person", summary: "a person or role" },
   service: { shape: "box", summary: "a running service" },
   worker: { shape: "box", summary: "a background worker" },
@@ -66,6 +77,7 @@ const SYSTEM_TYPES = ["person", "service", "worker", "store", "queue", "external
 const FLOW_TYPES = ["start", "end", "step", "decision", "state", "group"] as const;
 
 export const KINDS: Record<DiagramKind, KindSpec> = {
+  ...GRAPH_PROFILES,
   model: {
     kind: "model",
     name: "System model",

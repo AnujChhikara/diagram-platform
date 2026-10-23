@@ -1,4 +1,5 @@
 import {
+  familyIssues,
   DIAGRAM_KINDS,
   DIRECTIONS,
   FRAGMENT_TYPES,
@@ -124,6 +125,7 @@ class Parser {
     if (this.spec().syntax === "schedule") this.checkSchedule();
     if (this.spec().syntax === "flows") this.checkFlows();
     if (this.spec().syntax === "sets") this.checkSets();
+    for (const issue of familyIssues(this.doc,this.external,this.unresolvedUses)) this.report(ErrorCode.BadValue,issue.message,this.declared.get(issue.id ?? "") ?? {line:1,column:1,length:1});
     return { doc: this.doc, diagnostics: this.diagnostics };
   }
 
@@ -871,7 +873,7 @@ class Parser {
       const { id, span, role } = reference;
       if (this.declared.has(id) || this.external.has(id) || implicit.has(id)) continue;
       const suggestion = closest(id, [...this.declared.keys(), ...this.external]);
-      if (role === "connection" && !usesModel) {
+      if (role === "connection" && !usesModel && this.spec().implicitNodes !== false) {
         implicit.add(id);
         const node: Node = { id, type: IMPLICIT_NODE_TYPE[this.doc.kind], implicit: true, attrs: {} };
         if (reference.container !== undefined) node.parent = reference.container;

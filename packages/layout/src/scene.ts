@@ -4,6 +4,7 @@ import type { EdgeEnd, EdgeStyle } from "@dg/model";
 export type Point = { x: number; y: number };
 
 export type ShapeKind =
+  | "ellipse"
   | "box"
   | "dashed"
   | "cylinder"
@@ -244,6 +245,7 @@ export function textBlock(
 }
 
 export function finishScene(items: readonly SceneItem[], title: string | undefined): Scene {
+  if(items.length===0) return finishScene([textBlock("node-label",0,0,["No items yet"],"start",14)],title);
   if (title === undefined) return fitScene(items, SCENE_MARGIN);
   const bounds = sceneBounds(items);
   const heading: TextItem = {

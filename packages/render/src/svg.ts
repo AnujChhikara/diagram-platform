@@ -143,6 +143,8 @@ function renderShape(item: ShapeItem): string {
       return `<circle class="${toneClass(item.tone, "-solid")}" cx="${num(cx)}" cy="${num(cy)}" r="${num(width / 2)}"/>`;
     case "member":
       return `<rect class="${toneClass(item.tone, "")}" ${box} rx="6" stroke-width="1.2"/><path class="${toneClass(item.tone, "-solid")}" d="M${num(x)} ${num(y + (item.header ?? 4))}V${num(y + 6)}Q${num(x)} ${num(y)} ${num(x + 6)} ${num(y)}H${num(x + width - 6)}Q${num(x + width)} ${num(y)} ${num(x + width)} ${num(y + 6)}V${num(y + (item.header ?? 4))}Z"/>`;
+    case "ellipse":
+      return `<ellipse class="node" cx="${num(cx)}" cy="${num(cy)}" rx="${num(width / 2)}" ry="${num(height / 2)}" stroke-width="1.5"/>`;
     case "box":
       return `<rect class="node" ${box} rx="6" stroke-width="1.5"/>`;
     case "dashed":

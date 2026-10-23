@@ -24,7 +24,7 @@ export async function layout(compiled: Compiled): Promise<Scene> {
   if (engine === "quadrant") return layoutQuadrant(doc);
   if (engine === "sankey") return layoutSankey(doc);
   if (engine === "venn") return layoutVenn(doc);
-  return layoutGraph(doc, { nodes: used.nodes, edges: used.edges });
+  return layoutGraph(doc, doc.kind === "deployment" ? {} : { nodes: used.nodes, edges: used.edges });
 }
 
 export type SvgOutput = { metadata?: string; background?: boolean; embedFonts?: boolean };

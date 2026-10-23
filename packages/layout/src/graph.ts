@@ -186,7 +186,9 @@ function sizeOf(entry: Placed, spec: KindSpec): { width: number; height: number 
 }
 
 function nodeLines(node: Node): string[] {
-  const text = node.label ?? node.id;
+  const captionTypes = new Set(["environment","host","instance","subnet","device","port"]);
+  const extras = captionTypes.has(node.type) ? [node.attrs.ref ? `instance of ${node.attrs.ref}` : undefined,node.attrs.tech,node.attrs.address,node.attrs.protocol].filter(Boolean) : [];
+  const text = [node.label ?? node.id,...extras].join("\n");
   const max = node.type === "decision" ? DECISION_MAX_TEXT : NODE_MAX_TEXT;
   return wrapText(text, FONT, max, node.type === "group" ? "semibold" : "regular");
 }
@@ -246,6 +248,7 @@ function nodeSize({ node, lines }: Placed): { width: number; height: number } {
   }
   let width = Math.max(NODE_MIN_WIDTH, textWidth + NODE_PAD_X * 2);
   let height = Math.max(NODE_MIN_HEIGHT, textHeight + NODE_PAD_Y * 2);
+  if (shape === "ellipse") { width *= 1.25; height *= 1.25; }
   if (shape === "person") height += PERSON_GLYPH;
   if (shape === "cylinder") height += CYLINDER_RIM;
   if (shape === "queue") width += QUEUE_RIM;

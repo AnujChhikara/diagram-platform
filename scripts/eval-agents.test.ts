@@ -13,8 +13,8 @@ const PERFECT_IDS = ["architecture-view-of-model", "flow-fix-broken", "sankey-bu
 describe("eval prompts", () => {
   const prompts = loadPrompts();
 
-  it("has 32 unique prompts covering every kind at least twice", () => {
-    expect(prompts).toHaveLength(32);
+  it("has unique prompts covering every kind at least twice", () => {
+    expect(prompts.length).toBeGreaterThanOrEqual(DIAGRAM_KINDS.length * 2);
     expect(new Set(prompts.map((prompt) => prompt.id)).size).toBe(prompts.length);
     for (const kind of DIAGRAM_KINDS) expect(prompts.filter((prompt) => prompt.expectedKind === kind).length).toBeGreaterThanOrEqual(2);
   });

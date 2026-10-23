@@ -1723,6 +1723,130 @@
           }
         ]
       }
+    },
+    {
+      "id": "usecase-checkout",
+      "prompt": "Show a checkout system with a Buyer actor, Pay and Authenticate use cases. Payment includes authentication. Keep capabilities inside a Shop boundary.",
+      "expectedKind": "usecase",
+      "checks": {
+        "requiredLabels": [
+          "Buyer",
+          "Pay",
+          "Authenticate"
+        ],
+        "minNodes": 3,
+        "minEdges": 1,
+        "mustUse": []
+      }
+    },
+    {
+      "id": "usecase-support",
+      "prompt": "Show a Customer and Support agent interacting with a Helpdesk system: Open ticket, Reply and Escalate. Escalation extends replying.",
+      "expectedKind": "usecase",
+      "checks": {
+        "requiredLabels": [
+          "Customer",
+          "Reply",
+          "Escalate"
+        ],
+        "minNodes": 3,
+        "minEdges": 1,
+        "mustUse": []
+      }
+    },
+    {
+      "id": "deployment-worker",
+      "prompt": "Show a Production environment with a Cloudflare host running a Web worker instance, connected to a D1 store.",
+      "expectedKind": "deployment",
+      "checks": {
+        "requiredLabels": [
+          "Production",
+          "Cloudflare",
+          "Web",
+          "D1"
+        ],
+        "minNodes": 4,
+        "minEdges": 1,
+        "mustUse": []
+      }
+    },
+    {
+      "id": "deployment-replicas",
+      "prompt": "Show two hosts named Host A and Host B, each running an API instance. Both connect to one Postgres store. Distinguish each instance with a stable ID.",
+      "expectedKind": "deployment",
+      "checks": {
+        "requiredLabels": [
+          "Host A",
+          "Host B",
+          "Postgres"
+        ],
+        "minNodes": 3,
+        "minEdges": 1,
+        "mustUse": []
+      }
+    },
+    {
+      "id": "network-subnet",
+      "prompt": "Draw a Private subnet, a Router device with a LAN interface address 10.0.0.1, and an App device. Connect LAN to App over HTTPS.",
+      "expectedKind": "network",
+      "checks": {
+        "requiredLabels": [
+          "Private",
+          "Router",
+          "LAN",
+          "App"
+        ],
+        "minNodes": 4,
+        "minEdges": 1,
+        "mustUse": []
+      }
+    },
+    {
+      "id": "network-edge",
+      "prompt": "Draw Internet outside a DMZ subnet. A Gateway device has WAN and LAN interfaces. Connect Internet to WAN and LAN to an internal Server device.",
+      "expectedKind": "network",
+      "checks": {
+        "requiredLabels": [
+          "Internet",
+          "Gateway",
+          "WAN",
+          "LAN",
+          "Server"
+        ],
+        "minNodes": 5,
+        "minEdges": 1,
+        "mustUse": []
+      }
+    },
+    {
+      "id": "dfd-login",
+      "prompt": "Draw a Browser external entity submitting Credentials to a Validate login process inside a Server trust boundary. The process writes a Session token to a Sessions store.",
+      "expectedKind": "dfd",
+      "checks": {
+        "requiredLabels": [
+          "Browser",
+          "Validate login",
+          "Sessions"
+        ],
+        "minNodes": 3,
+        "minEdges": 1,
+        "mustUse": []
+      }
+    },
+    {
+      "id": "dfd-export",
+      "prompt": "Show an Admin external entity requesting an Export process. The process reads from an Orders store and returns a Report to Admin. Label every data flow.",
+      "expectedKind": "dfd",
+      "checks": {
+        "requiredLabels": [
+          "Admin",
+          "Export",
+          "Orders"
+        ],
+        "minNodes": 3,
+        "minEdges": 1,
+        "mustUse": []
+      }
     }
   ]
 }
