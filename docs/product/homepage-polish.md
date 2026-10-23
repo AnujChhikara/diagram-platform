@@ -7,3 +7,5 @@ Following the Emil design engineering and animate skills, motion serves pointer 
 Browser checks confirmed matching desktop/mobile geometry and keyboard focus with `transform: none` and a 0s transition. Type checks, web build, 866 tests and the Worker deployment dry run passed. Touch hardware and reduced-motion OS settings were not changed during verification; their behavior is enforced by the CSS conditions.
 
 ![Matching homepage actions](references/homepage-actions.png)
+
+Deployed 2026-10-23 as Worker version `e41c5e38-6165-42d0-a00d-5cc3501980f9`. Production browser measurements confirmed both homepage actions at 184 × 46px; the screenshot above is from the deployed homepage.
