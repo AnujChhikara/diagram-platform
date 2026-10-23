@@ -27,7 +27,7 @@ Preserve existing examples/home renderer; no external rendering service, new dep
 - [x] 4. Charts: test all six marks, schema/roundtrip/null/negative/pie/scatter/limits; implement typed payload, parser/printer, axes/scales and native scene output; commit.
 - [x] 5. Journey/Kanban: test containment, scores/metadata/limits and wrapped cards; implement card/grid family renderer; commit.
 - [x] 6. Integration: tests for capability metadata and exports; update editor highlighting/selectors, reference, examples/gallery, migration roadmap/status; commit.
-- [ ] 7. Full tests/typecheck/build/dry run; independent review and fix meaningful findings; browser screenshots of examples and old homepage; commit verification and push. Deploy the verified release using existing authorized production workflow, then check live health/auth/reference.
+- [x] 7. Full tests/typecheck/build/dry run; independent review and fix meaningful findings; browser screenshots of examples and old homepage; commit verification and push. Deploy the verified release using existing authorized production workflow, then check live health/auth/reference.
 
 ## Execution ledger
 
@@ -36,3 +36,5 @@ Baseline main 0c723d5, working tree clean. Existing research and direct approval
 Review fixes: empty scatter round-trip, multiline container captions, and imported DFD/deployment endpoints now have regression coverage. Ruling: new profiles other than deployment reject `use` explicitly; deployment imports define only ref= targets and cannot be hidden connection endpoints. This avoids silently rendering invalid or missing relationships.
 
 Browser review also caught merge routing through an unrelated commit; a readability regression now covers it. Unsupported JSON fields and configuration fail explicitly instead of being dropped during formatting.
+
+Release verification (2026-10-23): 858 tests passed, 23 intentional Mermaid compatibility skips; TypeScript, web build, Worker deployment dry run and whitespace checks passed. Independent review findings and the browser merge-routing finding were fixed with regressions. Local browser checks verified chart/Git opening and saved state, and preserved the homepage live example. Live Cloudflare smoke checks rendered all ten new kinds as SVG and all six plot types as PNG, confirmed explicit unsupported Mermaid 400 responses, public health/reference access, account 401 and editor authentication redirects. Version edd7964e-e6a2-4382-a7a7-c94d8418e40c is deployed on diagrams.madebetter.dev. No database migration was required. External AI generation accuracy was not benchmarked.

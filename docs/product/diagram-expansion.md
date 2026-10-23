@@ -19,7 +19,7 @@ New graph profiles require explicit IDs for connection endpoints. All other new 
 
 ## Agent workflow
 
-Call `list_kinds` to discover intent aliases, features, limits, render formats and Mermaid compatibility. Then request `language_reference` for a single kind, validate, render and save. Both native text and typed JSON pass the same family checks. Unsupported view/pin configuration on automatic layouts, record fields, weighted/cardinality edges, and multiline source labels fail explicitly instead of losing data. JSON chart data uses `chart: {type, categories?, xLabel?, yLabel?, unit?, series:[{id,label?,values?,points?}]}` alongside the ordinary document envelope. Examples expose every new kind and all six plot choices.
+Call `list_kinds` to discover intent aliases, features, limits, render formats and Mermaid compatibility. Then request `language_reference` for a single kind, validate, render and save. Both native text and typed JSON pass the same family checks. Unsupported view/pin configuration on automatic layouts, record fields, weighted/cardinality edges, and multiline node/series labels fail explicitly instead of losing data. JSON chart data uses `chart: {type, categories?, xLabel?, yLabel?, unit?, series:[{id,label?,values?,points?}]}` alongside the ordinary document envelope. Examples expose every new kind and all six plot choices.
 
 The local MCP `edit` operation `set_series` replaces/adds a chart series by ID and preserves other series and existing comments. Existing node operations work for graph/hierarchy/Git/board kinds. Git renames update branch and explicit parent/merge references; invalid dangling edits are rejected. Cloud MCP retains its existing revision-aware read/write workflow.
 
