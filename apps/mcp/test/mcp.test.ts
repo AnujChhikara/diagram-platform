@@ -44,6 +44,7 @@ describe("dg MCP server", () => {
       "list_examples",
       "list_icons",
       "list_kinds",
+      "quality",
       "render",
       "validate",
     ]);
@@ -164,6 +165,22 @@ describe("dg MCP server", () => {
   it("gets examples by name and rejects paths outside the examples", async () => {
     expect((await call("get_example", { name: "assign-ticket.dg" })).content[0]!.text).toContain("flow");
     expect((await call("get_example", { name: "../package.json" })).isError).toBe(true);
+  });
+
+  it("returns a structured quality report", async () => {
+    const result = json(await call("quality", { source: "flow\na -> b" })) as { ok: boolean; score: number; summary: { errors: number }; target: { name: string } };
+    expect(result.ok).toBe(true);
+    expect(typeof result.score).toBe("number");
+    expect(result.summary.errors).toBe(0);
+    expect(result.target.name).toBe("docs");
+  });
+
+  it("reports quality problems for low-contrast colours", async () => {
+    const result = await call("quality", {
+      source: 'flow\na -> b\n\ncolors {\n  background "#ffffff"\n  text "#eeeeee"\n}\n',
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain("contrast");
   });
 });
 

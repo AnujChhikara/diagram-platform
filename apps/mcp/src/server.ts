@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { EditError, InputError, ModelError, buildReference, readWorkspace, type DiagramInput, compile, docsScale, editSource, canTurn, kindReference, layout, layoutNotes, listIcons, listKinds, paletteOf, sourcePayload, toJpeg, toMermaid, toPdf, toPng, toSvg, type Compiled } from "@dg/core";
+import { EditError, InputError, ModelError, buildReference, readWorkspace, type DiagramInput, compile, docsScale, editSource, canTurn, kindReference, layout, layoutNotes, listIcons, listKinds, paletteOf, qualityReport, sourcePayload, toJpeg, toMermaid, toPdf, toPng, toSvg, type Compiled } from "@dg/core";
 import { ChartSeries, DIAGRAM_KINDS, KINDS } from "@dg/model";
 import type { Scene } from "@dg/layout";
 import { MermaidError, SUPPORTED_MERMAID, importMermaid } from "@dg/mermaid";
@@ -245,6 +245,29 @@ export function createServer(): McpServer {
             { type: "text", text: `${compiled.doc.kind} diagram, ${scene.width} × ${scene.height} at ${scale}×${notesText(scene, canTurn(compiled))}${positions(scene)}` },
           ],
         };
+      }),
+  );
+
+  server.registerTool(
+    "quality",
+    {
+      title: "Quality report",
+      description: "Check a rendered diagram for collisions, clipped labels, crossings, whitespace, density, font size at a target width, contrast, aspect ratio and page fitting. Returns a structured report with severity, location and suggestions.",
+      inputSchema: {
+        ...sourceShape,
+        target: z.enum(["docs", "slides", "a4", "letter", "confluence", "notion", "github"]).default("docs"),
+        theme: z.enum(["light", "dark", "both"]).default("both"),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ target, theme, ...input }) =>
+      guarded(async () => {
+        const { compiled } = compileInput(input);
+        if (!compiled.ok) return failure("the diagram has errors; validate and fix them first", compiled.diagnostics);
+        const scene = await layout(compiled);
+        const report = qualityReport(scene, compiled.doc.colors, { target, theme });
+        if (!report.ok) return failure("quality report contains errors", report);
+        return text(report);
       }),
   );
 
