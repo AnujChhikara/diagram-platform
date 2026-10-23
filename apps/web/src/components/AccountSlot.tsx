@@ -31,9 +31,9 @@ function initials(name: string, email: string): string {
 }
 
 /**
- * The account slot. It always occupies the same space, whatever the session
- * is doing, so the theme toggle and the navigation never move when the
- * sign-in check is still running, fails, or comes back signed out.
+ * The account slot. It is sized by its content — the wide "Sign in" button
+ * when signed out, the compact avatar when signed in — so the theme toggle
+ * sits at the same short distance from it in every session state.
  */
 export function AccountSlot() {
   const session = useSessionState();

@@ -882,6 +882,7 @@ table th {
   .header-end { grid-column: 2; grid-row: 1; justify-self: end; gap: 8px; }
   .nav-toggle, .header-end .theme-toggle { display: inline-grid; width: 44px; height: 44px; }
   .header-end .account-slot { height: 44px; }
+  .header-end .account-placeholder { width: 44px; height: 44px; }
   .header-end .account-signin { height: 44px; }
   .header-end .account-trigger { width: 44px; height: 44px; }
   .nav-toggle, .site-nav a { touch-action: manipulation; }
