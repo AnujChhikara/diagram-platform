@@ -166,3 +166,28 @@ Account allowances, current schema and resource/security controls are documented
 ### Release 2026-10-23
 
 Production migrations 0004/0005 applied; Worker version `03ea6bb4-0a9c-4e53-bf22-466aa49575cb` deployed. Live checks verified the React home, `/api/health` (Google configured), unauthenticated `/api/account` 401, editor/account redirects, Google authorization redirect, disabled development login 404, HTTPS and response security headers. Local signed-in account/dashboard and editor render were checked in the browser. A fresh interactive Google login and saved edit on this release were not exercised; prior production Google login/save had been confirmed by Anuj.
+
+
+## V1 viewer, captures and candidate previews — local verification
+
+The new publishing surfaces default **on for localhost, off for production**. `V1_PUBLISHING_ENABLED="true"` explicitly enables them; `"false"` disables them locally too. `/api/me` exposes a boolean `v1` so the UI can hide unavailable actions. No production rollout is implied by the implementation below. Apply additive migrations 0007/0008 before enabling these surfaces.
+
+| Route | Access and behavior |
+|---|---|
+| `GET /view/:id` | Signed-in private viewer shell |
+| `GET /api/diagrams/:id/viewer` | Current read ACL; optional `snapshot` |
+| `GET /api/diagrams/:id/viewer.svg` or `.png` | Current read ACL before ETag/304; source-free, `private, no-store` |
+| `POST /api/diagrams/:id/snapshots` | Current write ACL + same origin; `{theme:"light"|"dark", public?:boolean}` |
+| `DELETE /api/diagrams/:id/snapshots/:snapshot` | Current write ACL + same origin; removes capture pointer/object |
+| `GET /embed/:shareToken` | Public read-only iframe; successful public responses permit HTTPS framing |
+| `POST /api/v1/diagrams/:id/preview-edit` | Current read ACL + same origin; non-saving candidate preview |
+
+`?snapshot=<id>` selects an explicit frozen capture on viewer/share images and shared metadata/copy. A capture freezes the exact source-free SVG and reachable dependency bundle. Public captures require explicit `public:true` plus an enabled share link; they remain tied to that share token's hash. Revocation/rotation and current private ACL are checked on every new origin read. Public sharing still discloses source through page/copy workflows; source-free image bytes do not make a public share private.
+
+Previews require `expectedRevision` and exactly one of `source` or `operations`; optional `preset` defaults to `google-docs`, `theme` to light. Successful responses contain `saved:false`, semantic diff, diagnostics, quality, export sizing, render identity and SVG. Remote MCP `preview_changes` exposes the same contract with PNG/SVG output, and `quality_report` inspects saved content. These tools make no source/R2/usage changes. Existing remote MCP previews remain available independently of the publishing flag.
+
+Captures are capped transactionally at 50/file and 64 MiB/workspace; one serialized bundle is at most 8 MiB. Dependency traversal is at most 64 files / 4 MiB UTF-8 source. Preview evaluation additionally caps 100 operations, 500 nodes and 5,000 scene items. Raster fallback follows the existing 4 MP / 8,192px limit. Private PNG reads use the export limiter too.
+
+Source mutation retry receipts now commit with pointer/usage updates and bind the key to the request hash (migration 0008). Identical concurrent retries have one result/charge; conflicting payloads under one live key fail. Keep the same payload/preconditions for a retry. Receipts expire after 24 hours and expired rows are removed on later keyed writes.
+
+See [implementation evidence and remaining release gates](../../v1/06_IMPLEMENTATION_STATUS.md) and [contracts/rollout](../../v1/07_RENDER_AND_PREVIEW_CONTRACTS.md). A destination publication registry, authenticated private embeds, host-managed refresh and real third-party host checks remain pending.

@@ -52,7 +52,8 @@ For small targeted changes, `edit_diagram` accepts structured operations (`add_n
 | `write_diagram` | Replace a diagram's full source; requires `revision` for updates. |
 | `edit_diagram` | Apply structured operations; validates, audits, and respects `expectedRevision`. |
 | `get_capabilities` | Per-kind supported operations and global limits. |
-| `preview_changes` | Render a candidate source + semantic diff + quality report without saving. |
+| `preview_changes` | Preview exactly one of `source`/`operations` using `diagramId` and `expectedRevision`; includes diff, quality, diagnostics and PNG/SVG without saving. |
+| `quality_report` | Check a saved diagram at a named destination size without saving. |
 | `validate_diagram`, `render_diagram` | Check a source or draw a PNG. |
 | `share_diagram`, `diagram_history`, `read_version`, `delete_diagram` | Sharing, history and deletion. |
 
@@ -94,4 +95,23 @@ Both runs got every requested fact right except the two midline points in run 1.
 
 After long swimlanes and timelines learned to wrap onto several rows, the same answers re-graded at 99 (run 1) and 100 (run 2). The remaining notes are all diagrams that could have used `direction down`.
 
-New kinds expose intent aliases, supported features, limits and Mermaid export compatibility through `list_kinds`. Use `language_reference` with a specific kind to keep context short. Native charts accept a typed `chart` JSON payload and can update individual series with `set_series` in the local MCP `edit` tool. Cloud MCP edits use the existing read/revision/write workflow.
+New kinds expose intent aliases, supported features, limits and Mermaid export compatibility through `list_kinds`. Use `language_reference` with a specific kind to keep context short. Native charts accept a typed `chart` JSON payload and can update individual series with `set_series` in the local MCP `edit` tool. Cloud MCP supports revision-safe structured edits, non-saving previews and full-source writes.
+
+### Revision-safe preview example
+
+After `read_diagram`, call `preview_changes` with:
+
+```json
+{
+  "diagramId": "<id from read_diagram>",
+  "expectedRevision": "<revision from read_diagram>",
+  "operations": [{ "op": "set_label", "id": "api", "label": "Public API" }],
+  "preset": "github-readme-dark",
+  "theme": "dark",
+  "format": "png"
+}
+```
+
+Preview does not save or publish. After reviewing the report/image, apply the same operations through `edit_diagram` with the original `expectedRevision`. If another writer wins first, read and reconcile the 409 response. Use the same idempotency key and payload when retrying a write; different input under the same unexpired key is rejected. Concurrent identical requests commit their receipt and quota usage atomically. The legacy workspace/name/source preview selector is accepted for compatibility; new clients should use the explicit revision contract.
+
+Preview bounds are 100 operations, 64 reachable files / 4 MiB combined source, 500 nodes, 5,000 scene items and 8 MiB SVG. A quality report identifies measurable concerns; it does not guarantee readability in an external document host. See [V1 contracts](../v1/07_RENDER_AND_PREVIEW_CONTRACTS.md).

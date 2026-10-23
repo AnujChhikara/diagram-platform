@@ -18,6 +18,8 @@ The main user workflows are:
 - **Collaborate:** work in a team workspace with owner, editor and viewer permissions.
 - **Automate:** ask an external agent to generate, validate, render, edit and save diagrams through MCP or the CLI.
 
+**V1 implementation status (2026-10-23):** conditional remote edits, preview/quality tools and destination presets are implemented. The new private viewer, explicit frozen captures and public iframe surface are implemented and verified locally; publishing routes are production-off until release gates pass. See [implementation ledger](v1/06_IMPLEMENTATION_STATUS.md) for evidence and remaining work. This document describes repository behavior, not a claim that every change is deployed.
+
 There is **no built-in AI model or prompt-to-diagram generation service**. An external agent can generate dg source, but dg itself provides the language, validation, rendering and storage tools. The free allowance counts newly saved files and saved edits, rather than AI generations or preview renders.
 
 ## 2. Running modes and access
@@ -347,7 +349,9 @@ Each share has a page URL plus image endpoints:
 /s/<token>.png
 ```
 
-The link refers to the current diagram rather than a frozen historical version. Source and model-dependency changes affect subsequent rendering; cached renders are checked against workspace source revisions. Sharing a diagram also exposes its source. Shared SVG output includes recoverable source for the entry file and loaded dependencies, so dependencies used by a shared view should be treated as disclosed too.
+A normal share follows the latest source and dependencies. Its SVG includes recoverable source for the entry and loaded dependencies. Public sharing therefore discloses diagram source; dependencies used by a shared view must also be treated as disclosed.
+
+With V1 publishing enabled, an owner/editor can explicitly capture a frozen render. `?snapshot=<id>` pins the rendered SVG, theme and reachable dependency bundle, independently of later autosaves and dependency changes. A capture is private unless explicitly created with `public: true` while sharing is enabled. Public frozen reads still require the same active share token; revocation or token rotation blocks them. Frozen SVG/PNG image bytes omit embedded source, but the public page exposes the entry source and signed-in copying includes captured dependencies. A frozen public link must not be used as a source-hiding mechanism.
 
 Turning sharing off makes subsequent origin requests for the page/images fail. Previously downloaded images and already cached public responses cannot be recalled; image responses currently permit a short, 60-second public cache.
 
@@ -356,6 +360,14 @@ Turning sharing off makes subsequent origin requests for the page/images fail. P
 A visitor can sign in and copy a shared diagram into their personal workspace. The copy operation includes transitively used source files, resolves name collisions and rewrites relative imports. Identical existing dependencies can be reused. It applies normal creation/storage allowances and is transactional rather than creating only part of a dependency graph.
 
 The copied files are independent of the original: later edits or revocation of the original share do not update or remove the copy. Signed-in workspace members can open the original through the editor according to their role; the public share itself does not grant edit access.
+
+### Interactive viewer and iframe surface
+
+`/view/:diagramId` is a signed-in, read-only viewing route. Current workspace read permission is checked for metadata and images, including conditional requests and frozen captures. A library **View** action opens it when publishing is enabled. Owners/editors can create a private frozen link from this page; team viewers can inspect but cannot capture or delete snapshots.
+
+The same viewer powers public share pages and `/embed/:token`. Controls provide fit, zoom, pointer panning, two-pointer pinch, theme selection, fullscreen and a PNG fallback. Keyboard `+`, `−`, `0`, arrow keys and `F` act only while the diagram viewport has focus. Frozen captures lock their theme. The viewer has bounded dimensions, loading/recovery states, 44px controls and reduced-motion support. Generated SVG is loaded into an image Blob; its markup never joins the application DOM. Object URLs and pending requests are cleaned up when the view changes.
+
+Private images omit embedded source and use `Cache-Control: private, no-store`. Private and normal share pages deny framing. Only a successfully resolved public `/embed/:token` page permits HTTPS framing; localhost HTTP framing is additionally allowed during local development. The embed exposes viewing controls and attribution, with no editing, account or copy controls. **Copy embed** produces a responsive iframe snippet on enabled public share pages. This is a public iframe, not a private Confluence/Notion integration or a publication registry.
 
 ## 12. Export and source recovery
 
@@ -441,12 +453,19 @@ Remote tools are:
 | `list_workspaces` | List the personal workspace and teams with roles |
 | `list_diagrams`, `read_diagram` | Search saved files and read their current source |
 | `validate_diagram`, `render_diagram` | Check or preview source using account dependencies, without saving |
-| `write_diagram` | Validate, then create or replace a saved file; changed saves create checkpoints |
+| `write_diagram` | Validate and create/replace; updates require the revision returned by the previous read |
+| `edit_diagram`, `get_capabilities` | Revision-safe structured edits and per-kind operation discovery |
+| `preview_changes` | Preview replacement source or structured operations with semantic diff, diagnostics, quality and image; no save |
+| `quality_report` | Inspect a saved diagram at a destination size without saving |
 | `share_diagram` | Enable or disable a file's public share link |
 | `diagram_history`, `read_version` | Inspect saved versions and their source |
 | `delete_diagram` | Remove a file, its history and share link |
 
-The remote tool set differs from local MCP: it does not expose the local structured `edit`, filesystem export or importer tools. Remote edits use a read/generate/validate/write workflow. The storage layer uses revision-controlled writes, but the current `write_diagram` tool does **not** accept the revision from an earlier agent read; it replaces the file based on the latest snapshot obtained during that tool call. It therefore does not provide an end-to-end conditional write spanning an agent's separate read and write calls.
+Remote edits support both full-source replacement and structured operations. Read the diagram first, retain its opaque revision, then pass `revision` to `write_diagram` or `expectedRevision` to `edit_diagram`/`preview_changes`. A stale precondition returns a 409 conflict rather than replacing newer content. `preview_changes` takes exactly one of `source` or `operations`, plus `diagramId`, `expectedRevision`, optional `preset`, `theme` and output `format`. It returns a PNG image or source-free SVG, semantic diff, diagnostics, quality report and export-sizing preview with `saved: false`. The legacy workspace/name/source selector remains compatible, but cannot prove freshness across a prior independent read unless a revision is supplied.
+
+Structured operations cover node/edge changes, labels, attributes, record fields, chart series and pins according to each kind's capabilities. Semantic diffs also recognize sequence steps, chart payloads, field types and parallel edge identities. The local MCP still provides filesystem export/import features that are not remote account tools.
+
+Retry keys are bound to a request hash. Receipts commit in the same D1 transaction as changed source pointers and quota usage, so overlapping retries return one committed result and consume allowance once. Reusing a live key for different input returns 409. Receipts expire after 24 hours; expired entries are cleaned during subsequent keyed writes. Retry with the same payload and preconditions, not a new operation under the old key.
 
 ### Token management and recommended agent workflow
 
@@ -547,6 +566,9 @@ Writes place candidate source objects in R2 and commit their pointers/usage tran
 | `account_plan_assignments` | Optional user-to-plan assignment; otherwise the free plan applies |
 | `account_daily_usage` | User/UTC-day pair and creation/edit counters |
 | `diagram_write_guards` | Temporary transaction assertions used by multi-file conflict checks |
+| `audit_log` | Redacted operation metadata for diagram changes and actor attribution |
+| `idempotency_keys` | User/key retry receipt, request hash and 24-hour expiry |
+| `render_snapshots` | Immutable capture identity, source revision/dependency digest, renderer version/theme, optional hashed public-share audience and private R2 bundle pointer |
 
 Personal workspaces use `u:<user-id>` and team workspaces use `t:<team-id>`. There is no separate workspace table: the workspace key and membership rules establish access. `diagrams.user_id` is not, by itself, the authorization rule for a team diagram. Filenames are unique within a workspace, not globally.
 
@@ -572,6 +594,9 @@ This table is a functional schema overview. The migration files contain the exac
 | Team memberships / team members / active invitations | 20 per account / 100 per team / 20 per team |
 | Active sessions | Up to 20 per account; expired/older entries are removed when issuing sessions |
 | Retained file history | Target of latest 50 versions, pruned asynchronously |
+| Explicit frozen captures | 50 per diagram; 64 MiB serialized capture storage per workspace; 8 MiB per capture |
+| Viewer/preview dependency bundle | At most 64 reachable files and 4 MiB combined UTF-8 source |
+| Candidate quality preview | At most 100 operations, 500 nodes, 5,000 scene items and 8 MiB SVG |
 
 Rate controls are layered: a request can encounter the incoming IP guard and a separate account/export/auth guard. Cloudflare rate-limit bindings are location-based approximate controls, not a globally exact spending ledger. The D1-backed daily save allowances provide the persistent accounting layer. HTTP transport rate counts also do not necessarily equal the number of semantic operations inside an MCP transport request.
 
@@ -587,7 +612,7 @@ Public sharing is a separate access choice from workspace membership. An unliste
 
 ## 19. Local development and verification surfaces
 
-The repository uses Node 24+ and pnpm. `pnpm dev` runs the local web/rendering workflow; the Node API normally uses port 5180 and Vite starts from port 5173, choosing another available port when applicable. `pnpm dev:cloud` exercises the cloud application locally, normally on port 8787. The local cloud environment needs its D1 migrations and configured bindings; exact setup is documented in the Cloud README.
+The repository uses Node 24+ and pnpm. `pnpm dev` runs the local web/rendering workflow; the Node API normally uses port 5180 and Vite starts from port 5173, requiring that port to be free unless explicitly overridden. `pnpm dev:cloud` exercises the cloud application locally, normally on port 8787. The local cloud environment needs its D1 migrations and configured bindings; exact setup is documented in the Cloud README.
 
 The codebase includes unit/integration-style tests for language, layout, import/export, editing, cloud storage/permissions/allowances, SPA/session behavior and other product paths. Type checks, web builds and Worker deployment dry runs provide additional release checks. The agent evaluation suite tests diagram facts, edit fidelity and rendered readability. A passing local test suite does not by itself establish that a real production Google login or external client connection has been manually exercised.
 
@@ -595,6 +620,8 @@ The codebase includes unit/integration-style tests for language, layout, import/
 
 The implemented product covers text-based authoring, automatic rendering, local/cloud persistence, sharing, team roles and agent tooling. The following remain outside the current feature set:
 
+- **Managed publication lifecycle:** destination registry/dashboard, per-publication credentials, update history and private host authentication remain planned. Frozen capture primitives do not supply these features.
+- **Layout optimization and host validation:** quality reports/presets exist, but an optimizer and complete regression corpus/real Docs, Confluence and Notion validation remain launch work.
 - **Paid plans and billing:** checkout, purchased credits, subscription lifecycle and customer billing settings.
 - **Built-in AI generation:** model selection, hosted prompt inference and model-token billing.
 - **Cloud PDF:** available locally through Node, not through the Worker.
@@ -620,6 +647,7 @@ Known rendering limitations also remain, including some rerouted edge overlaps, 
 | Export/import | [Exports](docs/exports.md), [imports](docs/importing.md), [cloud image engine](apps/cloud/src/engine.ts) |
 | Agents and CLI | [Agent guide](docs/agents.md), [local MCP](apps/mcp/src/server.ts), [remote MCP](apps/cloud/src/mcp.ts), [CLI guide](docs/cli.md) |
 | Cloud APIs, schema and limits | [Cloud README](apps/cloud/README.md), [Worker routes](apps/cloud/src/index.ts), [migrations](apps/cloud/migrations), [rate controls](apps/cloud/src/rate-limit.ts), [raster budget](apps/cloud/src/raster-budget.ts) |
+| V1 rendering/viewer/preview contracts | [Contracts and rollout](v1/07_RENDER_AND_PREVIEW_CONTRACTS.md), [render identity](packages/core/src/render-identity.ts), [frozen captures](apps/cloud/src/render-snapshots.ts), [candidate preview](apps/cloud/src/preview.ts), [viewer](apps/web/src/features/share/ShareViewer.tsx) |
 | Product gaps and ideas | [TODO](docs/TODO.md), [diagram expansion](docs/product/diagram-expansion.md) |
 
 When implementation and older guide text differ, check the relevant source and migrations before changing this reference. In particular, preserve the distinctions between saved files and renders, local and cloud PDF, public shares and private workspaces, and implemented free allowances and future paid credits.

@@ -259,7 +259,9 @@ Edit source in Git, ask an agent for a safe revision or update it with your team
 | “Confluence interactive macro” | NO | after D2 production verification |
 | “Notion native auto-sync” | NO | separate implementation/verification required |
 | “All diagrams editable visually” | NO | limited dragging/pinning today; broader editor P1 |
-| “Remote agents can precisely patch source” | PARTIAL / NO | remote reads/writes, but no current remote structured edit / expectedRevision precondition |
+| “Remote agents can precisely patch source” | IMPLEMENTED IN REPO | revision-safe structured edits, preview/diff/quality; verify deployed version before marketing |
+| “Interactive viewer and frozen captures” | LOCALLY VERIFIED / FLAGGED | public iframe and private viewing implemented; production publishing remains off pending release gates |
+| “Managed publication dashboard / private embeds” | NO | capture primitives are not a registry or host connector |
 | “Source-bearing exports” | YES with caveats | metadata must survive host transformation |
 | “Realtime multiplayer” | NO | COL-04/P2 verified |
 | “Cloud PDF” | NO | Node local PDF exists; Worker returns 501 |

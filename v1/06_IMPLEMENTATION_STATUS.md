@@ -1,0 +1,83 @@
+# V1 implementation ledger
+
+This is an implementation record, not a claim that the proposed roadmap has shipped.
+
+## Resumed baseline — 2026-10-23
+
+- Starting commit: `3ef7264`.
+- Already committed by OpenCode: conditional writes/audit helpers (B1), remote structured edits (B2), shared quality evaluator and CLI/local MCP reporting (A2 foundation), destination presets in the CLI (A3 foundation).
+- Uncommitted handoff: partial render identity/digest code (A1) and public/private interactive viewer (A4).
+- Baseline: typecheck passes; tests report 956 passed, 23 skipped, 1 failure in aggregate workspace storage accounting. Partial A1 eagerly reads unrelated source objects during saves.
+- Product reference: root `product.md` exists in the baseline; its agent and rendering sections need updating as V1 work lands.
+
+## Rulings
+
+- Continue in the existing checkout to preserve the explicitly requested OpenCode handoff. Do not discard its unfinished viewer work or rewrite the application.
+- Implement local P0 foundations first. P1/P2 marketplace integrations, new provider scopes, paid inference and billing remain proposed; no third-party publication or provider enrollment is authorized by implementing this code.
+- Private viewer SVG must contain no embedded source and use non-storing responses. Render as an image rather than inserting SVG markup into the parent document.
+- Frozen render snapshots are explicit captures, not a full dependency copy on every autosave. Capture only reachable source files, retain the rendered SVG and re-check diagram ACL/share revocation on reads. This avoids charging/storage amplification from ordinary typing and preserves captured dependency content.
+
+## Current work
+
+- A1: finish render identity, immutable captures, dependency-aware cache behavior and ETags.
+- A4: finish viewer lifecycle, keyboard/pointer controls and private/public isolation.
+- B3: add a non-saving preview with semantic diff and quality report.
+- After these: assess remaining P0 publication and release gates against evidence; do not mark proposed integrations complete.
+
+## Completed implementation slice
+
+| Area | Result | Evidence / qualification |
+|---|---|---|
+| A1 identity/cache | Complete identity hash; reachable dependency digest; renderer-version cache stamps; explicit immutable SVG/source bundles | Core identity tests, dependency update and coalesced-history capture tests. Captures are explicit, not every history revision. |
+| A4 viewer | Shared private/public read-only viewer; image-context SVG; fit/zoom/pan/pinch, scoped keyboard, theme, fullscreen/fallback and recovery | React tests and local Chromium smoke at 390px / embedded desktop. Not a full WCAG audit or every mobile browser. |
+| B3 candidates | Conditional source/structured preview, semantic diff, diagnostics, quality and sizing report, PNG/SVG; MCP `quality_report` | Tests verify no source/R2/usage writes, invalid/stale rejection and kind-specific semantic changes. No layout optimizer implemented. |
+| B1 retry correction | Request-bound receipts commit with pointer/usage changes | Concurrent identical creates/updates have one result/charge; concurrent different inputs under one key fail. Expired receipt reuse tested. |
+| Privacy/retention primitives | Private source-free/no-store images; ACL before 304; public-only framing; explicit public captures tied to current share token | HTTP/SQL tests cover cross-account denial, revocation/rotation, count cap, capture dedup/object ownership. General publication registry is still pending. |
+| Documentation | Updated root product reference, agent/cloud guides, current-reference pointer and render/preview contract | Proposed roadmap remains proposed; publication/host integration claims remain qualified. |
+
+The fresh reviewer reported two P2 issues: error/recovery descendants inside an image
+role, and PNG fallback theme loss. Both were verified in source and fixed. Browser
+inspection additionally exposed inherited grid centering that collapsed the image
+viewport; the style was removed and browser smoke now requires a decoded image in
+a nonzero intersecting viewport. Screenshots are repository files, with synthetic
+test data only; no Artifact or Remote Control was used.
+
+## Verification — 2026-10-23
+
+- `pnpm test`: **75 files passed; 988 tests passed, 23 skipped** (1,011 total).
+- `pnpm typecheck`: passed for shared packages, React app and Worker.
+- `pnpm build:reference` and `pnpm --filter @dg/web build`: passed. The existing
+  large editor-chunk warning remains; this is not a performance-gate certification.
+- `pnpm --filter @dg/cloud deploy:check`: passed production Worker dry run
+  (about 9.4 MiB upload / 2.4 MiB gzip); no deployment.
+- `node scripts/smoke-v1-viewer.cjs` with the installed local Playwright/Chromium:
+  passed developer sign-in, source-free private SVG, dark PNG fallback, zoom/key fit,
+  dependency ETag invalidation, immutable capture, 390px overflow/visible image,
+  anonymous read-only iframe, share revocation, private auth denial and no browser
+  exceptions. Fresh context and isolated local D1/R2; no real Google login/host API.
+- Fresh review: no P0/P1 finding in the reviewed scope; two P2 findings corrected.
+- `git diff --check`: passed.
+
+Browser references: [mobile viewer](../docs/product/references/v1-viewer-mobile.png),
+[desktop public iframe](../docs/product/references/v1-embed-desktop.png).
+
+## Remaining V1 launch gates / next work
+
+- C1/C2: a destination publication registry/dashboard, latest/pinned publication
+  records, credential/origin policies, access modes, deletion/expiry lifecycle and
+  generalized orphan reconciliation. Capture primitives do not complete these tickets.
+- A2/A3: deterministic optimization choices, a representative 100-diagram corpus,
+  performance baselines and real destination insertion/readability tests. Quality
+  evaluator/preset foundations exist; they are not proof of these acceptance gates.
+- C3/A4: full privacy/accessibility review, actual touch/mobile-browser coverage and
+  browser-matrix behavior. Current tests provide focused evidence, not certification.
+- Production: apply migrations 0007/0008, deploy, then explicitly enable publishing
+  only after the applicable gates. **No production deploy or migration was made in
+  this slice.** Existing production publishing availability is unchanged.
+- P1/P2 integrations: Google Docs add-on, Confluence macro, Notion-specific managed
+  behavior, BYOK/hosted AI, VS Code extension, broader visual edits, billing and
+  real-time collaboration remain planned. No external host was enrolled/tested here.
+
+The local Worker uses separate test persistence under `/tmp/dg-v1-test-state` and
+is available on `http://127.0.0.1:8787`. Local developer login uses dummy credentials;
+production Google/OAuth secrets were not inspected.
