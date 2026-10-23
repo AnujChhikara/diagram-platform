@@ -211,7 +211,9 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
       }
     }
     clearAllColors = false;
-    replaceActive(applyColors(source, changes));
+    const next = applyColors(source, changes);
+    if (next === source) return;
+    replaceActive(next);
     notify("Colours updated");
   }
 

@@ -223,7 +223,7 @@ class Parser {
     }
     const leadsColors = cursor.peek();
     if (!this.inLayout && leadsColors?.kind === "ident" && leadsColors.text === "colors") {
-      this.openColors(leadsColors, cursor);
+      this.openColors(cursor);
       return;
     }
     const spec = this.spec();
@@ -337,7 +337,7 @@ class Parser {
   }
 
   /** Opens the block form: `colors { ... }` on its own line, closed by a bare `}`. */
-  private openColors(_keyword: Token & { kind: "ident" }, cursor: LineCursor): void {
+  private openColors(cursor: LineCursor): void {
     this.take(cursor); // the leading "colors" keyword is still on the cursor
     const open = cursor.peek();
     if (open === undefined) {

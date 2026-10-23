@@ -668,6 +668,45 @@ column done "Done" {
 }
 ```
 
+## Release train
+
+Flow chart · [`examples/release-train.dg`](../examples/release-train.dg)
+
+![Release train](gallery/release-train.svg)
+
+```dg
+flow "Release train"
+direction right
+colors {
+  background "#ffffff"
+  text "#14213d"
+  muted "#5c6b84"
+  line "#33415c"
+  nodeFill "#e8f1ff"
+  nodeStroke "#2f6fed"
+  noteFill "#fff3d6"
+  noteStroke "#d99a00"
+  terminalFill "#e2f7ee"
+  terminalStroke "#1f9d6b"
+  tone1 "#2f6fed"
+  tone2 "#e0533d"
+  tone3 "#7a4fd0"
+}
+
+start plan "Plan the release"
+step build "Build and test"
+decision ready "Green enough to ship?"
+step signoff "Sign off"
+end ship "Ship it"
+step hold "Hold the train"
+
+plan -> build
+build -> ready
+ready -> signoff "yes"
+ready -> hold "no"
+signoff -> ship
+```
+
 ## Release
 
 Work breakdown structure · [`examples/release-wbs.dg`](../examples/release-wbs.dg)

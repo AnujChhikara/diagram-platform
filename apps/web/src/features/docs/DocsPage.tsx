@@ -672,6 +672,9 @@ export function DocsPage() {
               <li>
                 <strong>Both themes</strong>: the block sits on top of the light or the dark palette, so the same file reads well either way — SVG follows the reader, exports pick the theme for you.
               </li>
+              <li>
+                <strong>Mermaid</strong>: exporting to Mermaid drops the colours — Mermaid brings its own theme.
+              </li>
             </ul>
           </section>
 
