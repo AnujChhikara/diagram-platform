@@ -26,15 +26,16 @@ beforeEach(() => {
   vi.mocked(cloud.sharedDiagram).mockResolvedValue(info);
   vi.mocked(cloud.copyShared).mockResolvedValue({ name: "one-copy.dg" });
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 describe("shared diagrams", () => {
   it("lets a failed automatic copy retry from the button", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<svg viewBox='0 0 10 10'></svg>", { headers: { "content-type": "image/svg+xml" } })));
     vi.mocked(cloud.copyShared).mockRejectedValueOnce(new Error("Try again"));
     mount("/s/first?copy=1&keep=yes");
     const button = await screen.findByRole("button", { name: "Make a copy" });
     await waitFor(() => expect(toast).toHaveBeenCalledWith("Try again", "error"));
     expect(button.hasAttribute("disabled")).toBe(false);
-    expect(screen.getByLabelText("Route").textContent).toBe("/s/first?keep=yes");
+    await waitFor(() => expect(screen.getByLabelText("Route").textContent).toBe("/s/first?keep=yes"));
     fireEvent.click(button);
     await waitFor(() => expect(screen.getByLabelText("Route").textContent).toBe("/editor?space=&file=one-copy.dg"));
   });

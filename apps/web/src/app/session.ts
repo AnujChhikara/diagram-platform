@@ -9,8 +9,8 @@ export type SessionState =
   | { status: "pending" }
   | { status: "error"; message: string }
   | { status: "local" }
-  | { status: "signed-out"; google: boolean }
-  | { status: "signed-in"; user: Account; google: boolean };
+  | { status: "signed-out"; google: boolean; v1?: boolean }
+  | { status: "signed-in"; user: Account; google: boolean; v1?: boolean };
 
 const AUTH_CHANGE_KEY = "dg:auth-change";
 const SESSION_FRESH_MS = 5 * 60_000;
@@ -51,8 +51,8 @@ export function useSessionState(): SessionState {
     const session: Session = query.data;
     if (session.kind === "local") return { status: "local" };
     if (session.kind === "error") return { status: "error", message: session.message };
-    if (session.user) return { status: "signed-in", user: session.user, google: session.google };
-    return { status: "signed-out", google: session.google };
+    if (session.user) return { status: "signed-in", user: session.user, google: session.google, ...(session.v1 === undefined ? {} : { v1: session.v1 }) };
+    return { status: "signed-out", google: session.google, ...(session.v1 === undefined ? {} : { v1: session.v1 }) };
   }, [query.status, query.data, query.error]);
 }
 
@@ -67,7 +67,7 @@ export function useSignOut() {
       await signOut();
       await queryClient.cancelQueries({ queryKey: keys.session });
       if (userId) queryClient.removeQueries({ queryKey: keys.private.forUser(userId) });
-      queryClient.setQueryData(keys.session, (): Session => ({ kind: "cloud", user: null, google: session.status === "signed-in" && session.google }));
+      queryClient.setQueryData(keys.session, (): Session => ({ kind: "cloud", user: null, google: session.status === "signed-in" && session.google, ...("v1" in session && session.v1 !== undefined ? { v1: session.v1 } : {}) }));
       notifyAuthChange();
     },
   });

@@ -1,3 +1,4 @@
+import { useSessionState } from "../../app/session.ts";
 import { PageSkeleton } from "../../components/Loading.tsx";
 import { usePageMeta } from "../../app/meta.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -75,6 +76,7 @@ export function DiagramsPage() {
 }
 
 function Diagrams({ userId }: { userId: string }) {
+  const viewerSession = useSessionState();
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState("");
@@ -347,6 +349,7 @@ function Diagrams({ userId }: { userId: string }) {
               </div>
             </AppLink>
             <div className="card-actions">
+              {"v1" in viewerSession && viewerSession.v1 ? <AppLink className="btn btn-ghost" href={`/view/${diagram.id}`}>View</AppLink> : null}
               {canEdit ? (
                 <>
                   <button className="icon-btn card-action" type="button" title={`Share ${diagram.name}`} onClick={() => share.mutate(diagram.id)}>

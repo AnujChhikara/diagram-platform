@@ -112,14 +112,14 @@ export async function deleteRemote(id: string): Promise<void> {
   await call(`/api/diagrams/${id}`, { method: "DELETE" });
 }
 
-export type SharedDiagram = { name: string; title: string | null; kind: string; updatedAt: number; source: string; owned: boolean; space?: string; image: string; png: string };
+export type SharedDiagram = { name: string; title: string | null; kind: string; updatedAt: number; source: string; snapshot?: string; theme?: "auto" | "light" | "dark"; owned: boolean; space?: string; currentName?: string; image: string; png: string };
 
-export async function sharedDiagram(token: string, signal?: AbortSignal): Promise<SharedDiagram> {
-  return call(`/api/shared/${encodeURIComponent(token)}`, { signal });
+export async function sharedDiagram(token: string, signal?: AbortSignal, snapshot?: string): Promise<SharedDiagram> {
+  return call(`/api/shared/${encodeURIComponent(token)}${snapshot ? `?snapshot=${encodeURIComponent(snapshot)}` : ""}`, { signal });
 }
 
-export async function copyShared(token: string): Promise<{ name: string }> {
-  return call(`/api/shared/${encodeURIComponent(token)}/copy`, { method: "POST" });
+export async function copyShared(token: string, snapshot?: string): Promise<{ name: string }> {
+  return call(`/api/shared/${encodeURIComponent(token)}/copy${snapshot ? `?snapshot=${encodeURIComponent(snapshot)}` : ""}`, { method: "POST" });
 }
 
 export type ApiToken = { id: string; name: string; prefix: string; createdAt: number; lastUsedAt: number | null };
@@ -291,4 +291,9 @@ export class CloudSync {
       this.timer = setTimeout(() => void this.flush(), RETRY_DELAY_MS);
     }
   }
+}
+
+export type FrozenCapture = { id: string; diagramId: string; revision: string; viewer: string; svg: string; public: boolean; shareViewer?: string };
+export async function captureRemote(id: string, theme: "light" | "dark", publish = false): Promise<FrozenCapture> {
+  return call(`/api/diagrams/${id}/snapshots`, { method: "POST", body: JSON.stringify({ theme, public: publish }) });
 }

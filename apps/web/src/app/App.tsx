@@ -14,6 +14,8 @@ const DiagramsPage = lazy(() => import("../features/diagrams/DiagramsPage.tsx").
 const AccountPage = lazy(() => import("../features/account/AccountPage.tsx").then((m) => ({ default: m.AccountPage })));
 const TeamsPage = lazy(() => import("../features/teams/TeamsPage.tsx").then((m) => ({ default: m.TeamsPage })));
 const SharePage = lazy(() => import("../features/share/SharePage.tsx").then((m) => ({ default: m.SharePage })));
+const EmbedPage = lazy(() => import("../features/share/EmbedPage.tsx").then((m) => ({ default: m.EmbedPage })));
+const PrivateViewPage = lazy(() => import("../features/share/PrivateViewPage.tsx").then((m) => ({ default: m.PrivateViewPage })));
 const EditorPage = lazy(() => import("../features/editor/EditorPage.tsx").then((m) => ({ default: m.EditorPage })));
 const NotFoundPage = lazy(() => import("../features/misc/NotFoundPage.tsx").then((m) => ({ default: m.NotFoundPage })));
 
@@ -51,13 +53,14 @@ function ScrollToHash() {
 export function App() {
   useSessionReconciler();
   const location = useLocation();
-  const showFooter = location.pathname.replace(/\/+$/, "") !== paths.editor;
+  const embedded = /^\/embed\/[\w-]+$/.test(location.pathname);
+  const showFooter = !embedded && location.pathname.replace(/\/+$/, "") !== paths.editor;
   return (
     <>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <Header />
+      {embedded ? null : <Header />}
       <ScrollToHash />
       <PageBoundary key={location.pathname}>
       <Suspense fallback={<RouteSkeleton />}>
@@ -68,7 +71,9 @@ export function App() {
           <Route path={paths.diagrams} element={<DiagramsPage />} />
           <Route path={paths.account} element={<AccountPage />} />
           <Route path={paths.teams} element={<TeamsPage />} />
+          <Route path="/embed/:token" element={<EmbedPage />} />
           <Route path="/s/:token" element={<SharePage />} />
+          <Route path="/view/:id" element={<PrivateViewPage />} />
           <Route path={paths.editor} element={<EditorPage />} />
           <Route path="/index.html" element={<LegacyRedirect to={paths.home} />} />
           <Route path="/editor.html" element={<LegacyRedirect to={paths.editor} />} />
