@@ -1,5 +1,5 @@
 import { compile, normalisePath } from "@dg/core/portable";
-import { createDiagrams, readCurrent, sharedDiagram, spaceFiles } from "./diagrams.ts";
+import { createDiagrams, diagramHeader, readCurrent, sharedDiagram, spaceFiles } from "./diagrams.ts";
 import { personalSpace, roleIn } from "./spaces.ts";
 import type { Env, User } from "./env.ts";
 import { HttpError } from "./http.ts";
@@ -16,12 +16,22 @@ export type SharedInfo = {
   owned: boolean;
   /** Only members receive the workspace needed to open their original. */
   space?: string;
+  /** Current filename for members opening the latest editor from a frozen share. */
+  currentName?: string;
   image: string;
   png: string;
+  snapshot?: string;
+  theme?: "auto" | "light" | "dark";
 };
 
-export async function sharedInfo(env: Env, token: string, viewer: User | undefined): Promise<SharedInfo> {
+export async function sharedInfo(env: Env, token: string, viewer: User | undefined, snapshot?: string | null): Promise<SharedInfo> {
   const row = await sharedDiagram(env, token);
+  if (snapshot) {
+    const { publicSnapshot } = await import("./render-snapshots.ts");
+    const frozen = await publicSnapshot(env, token, snapshot);
+    const owned = viewer !== undefined && (await roleIn(env, viewer, row.space)) !== undefined;
+    return { name: frozen.entry, ...diagramHeader(frozen.files[frozen.entry] ?? ""), updatedAt: frozen.createdAt, source: frozen.files[frozen.entry] ?? "", owned, ...(owned ? { space: row.space.startsWith("t:") ? row.space : "", currentName: row.name } : {}), snapshot, theme: frozen.theme, image: `/s/${token}.svg?snapshot=${snapshot}`, png: `/s/${token}.png?snapshot=${snapshot}` };
+  }
   const owned = viewer !== undefined && (await roleIn(env, viewer, row.space)) !== undefined;
   return {
     name: row.name,
@@ -88,11 +98,14 @@ export function planCopy(sources: Record<string, string>, entry: string, existin
   return { files, entry: renames.get(entry) ?? entry };
 }
 
-export async function copyShared(env: Env, token: string, user: User): Promise<{ name: string }> {
+export async function copyShared(env: Env, token: string, user: User, snapshot?: string | null): Promise<{ name: string }> {
   const row = await sharedDiagram(env, token);
-  const compiled = compile(await spaceFiles(env, row.space), row.name);
+  const frozen = snapshot ? await (await import("./render-snapshots.ts")).publicSnapshot(env, token, snapshot) : undefined;
+  const entry = frozen?.entry ?? row.name;
+  const compiled = compile(frozen?.files ?? await spaceFiles(env, row.space), entry);
+  if (!compiled.ok) throw new HttpError(422, "This shared diagram has errors and cannot be copied.");
   const space = personalSpace(user);
-  const plan = planCopy(compiled.sources, row.name, await spaceFiles(env, space));
+  const plan = planCopy(compiled.sources, entry, await spaceFiles(env, space));
   await createDiagrams(env, user, space, plan.files);
   return { name: plan.entry };
 }
@@ -119,9 +132,12 @@ export async function sharePage(request: Request, env: Env, token: string): Prom
       .on("title", { element: (element) => void element.setInnerContent("Link not found · dg") })
       .transform(new Response(page.body, { status: 404, headers }));
   }
-  const heading = row.title ?? row.name;
+  const snapshot = new URL(request.url).searchParams.get("snapshot");
+  const frozen = snapshot ? await (await import("./render-snapshots.ts")).publicSnapshot(env, token, snapshot) : undefined;
+  const capturedHeader = frozen ? diagramHeader(frozen.files[frozen.entry] ?? "") : undefined;
+  const heading = capturedHeader?.title ?? (frozen ? frozen.entry : row.title ?? row.name);
   const description = `${heading}: a ${row.kind} diagram made with dg, diagrams you write as text.`.slice(0, DESCRIPTION_LIMIT);
-  const image = `${env.APP_URL}/s/${token}.png`;
+  const image = `${env.APP_URL}/s/${token}.png${snapshot ? `?snapshot=${snapshot}` : ""}`;
   const tags = [
     `<meta property="og:type" content="website">`,
     `<meta property="og:title" content="${attribute(heading)}">`,

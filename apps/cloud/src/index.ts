@@ -1,8 +1,13 @@
+import { requireV1Publishing, v1Publishing } from "./features.ts";
+import { previewChanges } from "./preview.ts";
+import { captureSnapshot, deleteSnapshot, latestRender, privateSnapshot, publicSnapshot, renderTheme } from "./render-snapshots.ts";
+import { sha256 } from "./crypto.ts";
 import { BadRequest, formatSource, importAny, importFromMermaid, mermaidFor, readPngRequest, readRenderRequest, render } from "@dg/api";
 import { beginGoogle, currentUser, devLogin, finishGoogle, googleConfigured, logout, requireUser } from "./auth.ts";
 import {
   access,
   createDiagram,
+  diagramHeader,
   deleteDiagram,
   listDiagrams,
   listVersions,
@@ -38,7 +43,7 @@ import {
   revokeInvite,
   setMemberRole,
 } from "./teams.ts";
-import { renderRaster } from "./engine.ts";
+import { renderRaster, themeSvgFor, viewerPng } from "./engine.ts";
 import type { Env, Job } from "./env.ts";
 import { HttpError, isLocal, json, readBody, readJson } from "./http.ts";
 import { renderStored, runJob } from "./jobs.ts";
@@ -107,26 +112,41 @@ async function examples(request: Request, env: Env): Promise<Response> {
   return json({ files: await response.json() });
 }
 
-async function sharedSvg(env: Env, token: string): Promise<Response> {
-  const row = await sharedDiagram(env, token);
-  const cached = await env.BUCKET.get(renderKey(row.id, row.version));
-  const fresh = cached && cached.customMetadata?.stamp === await workspaceStamp(env,row.space);
-  const svg = fresh ? await cached.text() : await renderStored(env, row);
-  if (svg === undefined) throw new HttpError(422, "this diagram has errors, so there is nothing to show");
-  return new Response(svg, { headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": SHARE_CACHE, "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; font-src data:" } });
+function imageResponse(request: Request, body: BodyInit, type: string, etag: string, publicImage: boolean): Response {
+  const tag = `"${etag}"`;
+  const headers = { "content-type": type, etag: tag, "cache-control": publicImage ? SHARE_CACHE : "private, no-store", "x-content-type-options": "nosniff", ...(type.startsWith("image/svg") ? { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; font-src data:" } : {}) };
+  const matches = request.headers.get("if-none-match")?.split(",").map((item) => item.trim().replace(/^W\//, "")).includes(tag);
+  return new Response(matches ? null : body, { status: matches ? 304 : 200, headers });
 }
 
-async function sharedPng(env: Env, token: string): Promise<Response> {
+async function sharedSvg(env: Env, token: string, request: Request): Promise<Response> {
+  const row = await sharedDiagram(env, token); // authorization precedes conditional responses
+  const params = new URL(request.url).searchParams;
+  const pinned = params.get("snapshot");
+  const result = pinned ? await publicSnapshot(env, token, pinned) : await latestRender(env, row, renderTheme(params.get("theme")), true);
+  return imageResponse(request, result.svg, "image/svg+xml; charset=utf-8", result.id, true);
+}
+
+async function sharedPng(env: Env, token: string, request: Request): Promise<Response> {
   const row = await sharedDiagram(env, token);
-  const result = await renderRaster({ files: await spaceFiles(env, row.space), entry: row.name, theme: "light", scale: 2 });
-  if (!("bytes" in result)) throw new HttpError(422, "this diagram has errors, so there is nothing to show");
-  return new Response(result.bytes, { headers: { "content-type": result.contentType, "cache-control": SHARE_CACHE } });
+  const params = new URL(request.url).searchParams;
+  const pinned = params.get("snapshot");
+  if (pinned) {
+    const snapshot = await publicSnapshot(env, token, pinned);
+    return imageResponse(request, await viewerPng(snapshot.svg) as BodyInit, "image/png", await sha256(`${snapshot.id}:png`), true);
+  }
+  const theme = renderTheme(params.get("theme"));
+  const source = params.get("source") !== "0";
+  const rendered = await latestRender(env, row, theme, source);
+  const image = await renderRaster({ files: rendered.files, entry: row.name, theme, source, scale: 2 });
+  if (!("bytes" in image)) throw new HttpError(422, "This diagram has errors, so there is nothing to show.");
+  return imageResponse(request, image.bytes as BodyInit, image.contentType, await sha256(`${rendered.id}:png:${source}`), true);
 }
 
 const routes: [string, RegExp, Route][] = [
   ["GET", /^\/api\/health$/, async (_request, env) => json({ ok: true, cloud: true, google: googleConfigured(env) })],
   ["GET", /^\/api\/account$/, async (request, env) => json(await accountSummary(env, await accountUser(request, env)))],
-  ["GET", /^\/api\/me$/, async (request, env) => json({ cloud: true, user: (await currentUser(request, env)) ?? null, google: googleConfigured(env) })],
+  ["GET", /^\/api\/me$/, async (request, env) => json({ cloud: true, user: (await currentUser(request, env)) ?? null, google: googleConfigured(env), v1: v1Publishing(env) })],
   ["POST", /^\/api\/render$/, async (request) => publicApi((body) => render(readRenderRequest(body)), request)],
   ["POST", /^\/api\/format$/, async (request) => publicApi(formatSource, request)],
   ["POST", /^\/api\/mermaid$/, async (request) => publicApi(mermaidFor, request)],
@@ -173,6 +193,45 @@ const routes: [string, RegExp, Route][] = [
       return json({ ...summary(row), role: row.role, source: await readCurrent(env, row) });
     },
   ],
+  ["POST", new RegExp(`^/api/v1/diagrams/${DIAGRAM}/preview-edit$`), async (request, env, [id]) => {
+    requireV1Publishing(env);
+    sameOrigin(request, env);
+    return json(await previewChanges(env, await accountUser(request, env), id!, await readJson(request)));
+  }],
+  ["POST", new RegExp(`^/api/diagrams/${DIAGRAM}/snapshots$`), async (request, env, [id]) => {
+    requireV1Publishing(env);
+    sameOrigin(request, env);
+    const user = await accountUser(request, env);
+    const body = record(await readJson(request));
+    if (body.theme !== "light" && body.theme !== "dark") throw new HttpError(400, "Choose light or dark for a frozen capture.");
+    if (body.public !== undefined && typeof body.public !== "boolean") throw new HttpError(400, "public must be a boolean.");
+    return json(await captureSnapshot(env, user, id!, body.theme, body.public === true), 201);
+  }],
+  ["DELETE", new RegExp(`^/api/diagrams/${DIAGRAM}/snapshots/([\\w-]{43})$`), async (request, env, [id, snapshot]) => {
+    requireV1Publishing(env);
+    sameOrigin(request, env);
+    await deleteSnapshot(env, await accountUser(request, env), id!, snapshot!);
+    return new Response(null, { status: 204 });
+  }],
+  ["GET", new RegExp(`^/api/diagrams/${DIAGRAM}/viewer$`), async (request, env, [id]) => {
+    requireV1Publishing(env);
+    const user = await accountUser(request, env);
+    const row = await access(env, user, id!, "read");
+    const snapshot = new URL(request.url).searchParams.get("snapshot");
+    const frozen = snapshot ? await privateSnapshot(env, user, id!, snapshot) : undefined;
+    const suffix = snapshot ? `?snapshot=${encodeURIComponent(snapshot)}` : "";
+    return json({ ...summary(row), role: row.role, ...(frozen ? { snapshot, theme: frozen.theme, name: frozen.entry, ...diagramHeader(frozen.files[frozen.entry] ?? ""), updatedAt: frozen.createdAt } : {}), svgUrl: `/api/diagrams/${id}/viewer.svg${suffix}`, pngUrl: `/api/diagrams/${id}/viewer.png${suffix}` });
+  }],
+  ["GET", new RegExp(`^/api/diagrams/${DIAGRAM}/viewer\\.(svg|png)$`), async (request, env, [id, format]) => {
+    requireV1Publishing(env);
+    const user = await accountUser(request, env);
+    const row = await access(env, user, id!, "read");
+    const params = new URL(request.url).searchParams;
+    const snapshot = params.get("snapshot");
+    const rendered = snapshot ? await privateSnapshot(env, user, id!, snapshot) : await latestRender(env, row, renderTheme(params.get("theme")), false);
+    if (format === "png") return imageResponse(request, await viewerPng(rendered.svg) as BodyInit, "image/png", await sha256(`${rendered.id}:png`), false);
+    return imageResponse(request, rendered.svg, "image/svg+xml; charset=utf-8", rendered.id, false);
+  }],
   [
     "PUT",
     new RegExp(`^/api/diagrams/${DIAGRAM}$`),
@@ -330,16 +389,17 @@ const routes: [string, RegExp, Route][] = [
       return new Response(null, { status: 204 });
     },
   ],
-  ["GET", /^\/s\/([\w-]{16,40})\.png$/, async (_request, env, [token]) => sharedPng(env, token!)],
-  ["GET", /^\/s\/([\w-]{16,40})\.svg$/, async (_request, env, [token]) => sharedSvg(env, token!)],
+  ["GET", /^\/s\/([\w-]{16,40})\.png$/, async (request, env, [token]) => sharedPng(env, token!, request)],
+  ["GET", /^\/s\/([\w-]{16,40})\.svg$/, async (request, env, [token]) => sharedSvg(env, token!, request)],
+  ["GET", /^\/embed\/([\w-]{16,40})$/, async (request, env, [token]) => { requireV1Publishing(env); return sharePage(request, env, token!); }],
   ["GET", /^\/s\/([\w-]{16,40})$/, async (request, env, [token]) => sharePage(request, env, token!)],
-  ["GET", /^\/api\/shared\/([\w-]{16,40})$/, async (request, env, [token]) => json(await sharedInfo(env, token!, await currentUser(request, env)))],
+  ["GET", /^\/api\/shared\/([\w-]{16,40})$/, async (request, env, [token]) => json(await sharedInfo(env, token!, await currentUser(request, env), new URL(request.url).searchParams.get("snapshot")))],
   [
     "POST",
     /^\/api\/shared\/([\w-]{16,40})\/copy$/,
     async (request, env, [token]) => {
       sameOrigin(request, env);
-      return json(await copyShared(env, token!, await accountUser(request, env)), 201);
+      return json(await copyShared(env, token!, await accountUser(request, env), new URL(request.url).searchParams.get("snapshot")), 201);
     },
   ],
 ];
@@ -387,11 +447,13 @@ async function route(request: Request, env: Env): Promise<Response> {
 function secured(response: Response, request: Request, env: Env): Response {
   const headers = new Headers(response.headers);
   headers.set("x-content-type-options", "nosniff");
-  headers.set("x-frame-options", "DENY");
+  const publicEmbed = response.status === 200 && /^\/embed\/[\w-]{16,40}$/.test(new URL(request.url).pathname);
+  if (publicEmbed) headers.delete("x-frame-options");
+  else headers.set("x-frame-options", "DENY");
   headers.set("referrer-policy", "no-referrer");
   headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
   const policy = headers.get("content-security-policy");
-  headers.set("content-security-policy", `${policy ? `${policy}; ` : ""}frame-ancestors 'none'; object-src 'none'; base-uri 'self'`);
+  headers.set("content-security-policy", `${policy ? `${policy}; ` : ""}frame-ancestors ${publicEmbed ? (isLocal(new URL(env.APP_URL)) ? "https: http://localhost:* http://127.0.0.1:*" : "https:") : "'none'"}; object-src 'none'; base-uri 'self'`);
   if (env.APP_URL.startsWith("https://") && new URL(request.url).protocol === "https:") headers.set("strict-transport-security", "max-age=31536000");
   return new Response(request.method === "HEAD" ? null : response.body, {status:response.status,statusText:response.statusText,headers});
 }

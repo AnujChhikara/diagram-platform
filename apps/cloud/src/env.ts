@@ -13,6 +13,7 @@ export type Env = {
   JOBS: Queue<Job>;
   ASSETS: Fetcher;
   APP_URL: string;
+  V1_PUBLISHING_ENABLED?: string;
   SESSION_SECRET: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;

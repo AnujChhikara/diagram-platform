@@ -1,8 +1,10 @@
+import { previewChanges, previewSchema } from "./preview.ts";
+import { operationSchema } from "./edit-contract.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { ChartSeries, DIAGRAM_KINDS, KINDS, RECORD_NODE_TYPES } from "@dg/model";
+import { DIAGRAM_KINDS, KINDS, RECORD_NODE_TYPES } from "@dg/model";
 import { EditError, buildReference, canTurn, compile, editSource, kindReference, layout, layoutNotes, listIcons, listKinds, type Compiled, type EditOperation } from "@dg/core/portable";
 import {
   MAX_SOURCE_BYTES,
@@ -17,14 +19,13 @@ import {
   readSource,
   readVersion,
   saveDiagram,
-  semanticDiff,
   sourceRevision,
   setShare,
   readCurrent,
   spaceFiles,
   type DiagramRow,
 } from "./diagrams.ts";
-import { renderRaster } from "./engine.ts";
+import { renderRaster, viewerPng } from "./engine.ts";
 import type { Env, User } from "./env.ts";
 import { HttpError } from "./http.ts";
 import { personalSpace, requireRole } from "./spaces.ts";
@@ -102,33 +103,6 @@ function diagnosticsOf(compiled: Compiled) {
   return compiled.diagnostics.map((item) => ({ ...item, fix: item.fix?.text }));
 }
 
-const operationSchema = z.discriminatedUnion("op", [
-  z.object({ op: z.literal("set_series"), series: ChartSeries }).describe("Replace or add chart data by stable series ID; other series/comments are preserved"),
-  z.object({
-    op: z.literal("add_node"),
-    id: z.string(),
-    type: z.string().describe("Node type allowed in this kind, e.g. service, step, table, class, topic, task"),
-    label: z.string().optional(),
-    parent: z.string().optional().describe("Group, section or parent topic id"),
-    attrs: z.record(z.string(), z.string()).optional().describe("e.g. {duration: \"3d\", after: \"a,b\"} for gantt tasks"),
-  }),
-  z.object({ op: z.literal("remove"), id: z.string() }),
-  z.object({ op: z.literal("rename"), id: z.string(), to: z.string() }),
-  z.object({ op: z.literal("set_label"), id: z.string(), label: z.string() }),
-  z.object({ op: z.literal("set_attr"), id: z.string(), key: z.string(), value: z.string().optional().describe("Omit to remove the attribute") }),
-  z.object({
-    op: z.literal("connect"),
-    from: z.string(),
-    to: z.string(),
-    arrow: z.string().optional().describe("->, ->>, -->, -x; er: ||--o{ etc.; class: --|>, ..|>, *--, o--, -->"),
-    label: z.string().optional(),
-  }),
-  z.object({ op: z.literal("disconnect"), from: z.string(), to: z.string() }),
-  z.object({ op: z.literal("add_field"), id: z.string(), field: z.string().describe('Table column like "email text uk" or class member like "+pay(): Receipt"') }),
-  z.object({ op: z.literal("remove_field"), id: z.string(), name: z.string() }),
-  z.object({ op: z.literal("pin"), id: z.string(), x: z.number(), y: z.number() }).describe("Fix a node's top-left corner (or a group's) at x, y in layout units; graph kinds only. render_diagram returns each node's current position"),
-  z.object({ op: z.literal("unpin"), id: z.string().optional().describe("Omit to remove every pin") }),
-]);
 
 function kindEditCapabilities(kind: (typeof DIAGRAM_KINDS)[number]) {
   const spec = KINDS[kind];
@@ -154,7 +128,8 @@ function kindEditCapabilities(kind: (typeof DIAGRAM_KINDS)[number]) {
 function editCapabilities() {
   return {
     operations: ["add_node", "remove", "rename", "set_label", "set_attr", "connect", "disconnect", "add_field", "remove_field", "set_series", "pin", "unpin"],
-    globalRestrictions: { maxOperationsPerEdit: 100 },
+    globalRestrictions: { maxOperationsPerEdit: 100, maxPreviewFiles: 64, maxPreviewNodes: 500 },
+    preview: { tool: "preview_changes", revisionRequired: true, saves: false, formats: ["png", "svg"] },
     kinds: Object.fromEntries(DIAGRAM_KINDS.map((kind) => [kind, kindEditCapabilities(kind)])),
   };
 }
@@ -282,51 +257,6 @@ export function createCloudServer(env: Env, user: User): McpServer {
   );
 
   server.registerTool(
-    "preview_changes",
-    {
-      title: "Preview changes to a diagram",
-      description:
-        "Render a candidate source and show the semantic diff and quality report against the saved diagram, without writing anything or spending save allowance. Use this before write_diagram.",
-      inputSchema: { workspace: workspaceSchema, name: nameSchema, source: sourceSchema, theme: z.enum(["light", "dark"]).default("light") },
-      annotations: { readOnlyHint: true },
-    },
-    async ({ name, source, workspace, theme }) =>
-      guarded(async () => {
-        const space = await resolveSpace(env, user, workspace);
-        await requireRole(env, user, space, "read");
-        const file = readName(name);
-        const body = readSource(source);
-        const files = await spaceFiles(env, space);
-        const current = files[file];
-        const { compiled, notes } = await check(env, space, file, body);
-        if (!compiled.ok) return failure(`${file} has errors, so it was not previewed`, diagnosticsOf(compiled));
-        const afterFiles = { ...files, [file]: body };
-        const raster = await renderRaster({ files: afterFiles, entry: file, theme, scale: PREVIEW_SCALE, source: false });
-        if (!("bytes" in raster)) return failure(`${file} has errors, so it was not previewed`, diagnosticsOf(compiled));
-        const diff = current === undefined ? undefined : await semanticDiff(env, space, file, current, body);
-        return {
-          content: [
-            { type: "image", data: Buffer.from(raster.bytes).toString("base64"), mimeType: "image/png" },
-            {
-              type: "text",
-              text: JSON.stringify(
-                {
-                  saved: current !== undefined,
-                  diff,
-                  qualityReport: notes,
-                  kind: compiled.doc.kind,
-                  title: compiled.doc.title,
-                },
-                null,
-                2,
-              ),
-            },
-          ],
-        };
-      }),
-  );
-
-  server.registerTool(
     "write_diagram",
     {
       title: "Save a diagram",
@@ -363,6 +293,52 @@ export function createCloudServer(env: Env, user: User): McpServer {
         const saved = await createDiagram(env, user, space, file, body, idempotencyKey);
         return text({ saved: file, created: true, version: saved.version, revision: saved.revision, editor: editorUrl(env, file, space), warnings: diagnosticsOf(compiled), layoutNotes: notes });
       }),
+  );
+
+  server.registerTool(
+    "preview_changes",
+    {
+      title: "Preview diagram changes without saving",
+      description: "Preview source or structured operations against expectedRevision. Returns a semantic diff, quality report and source-free image. No save allowance or publication is consumed. Stale revisions return 409.",
+      inputSchema: { ...previewSchema.shape, expectedRevision: z.string().max(200).optional(), diagramId: z.string().max(80).optional(), workspace: workspaceSchema, name: nameSchema.optional(), format: z.enum(["png", "svg"]).default("png") },
+      annotations: { readOnlyHint: true, idempotentHint: true },
+    },
+    async ({ diagramId, name, workspace, format, ...body }) => guarded(async () => {
+      let target = diagramId;
+      const legacy = !target;
+      if (!target) {
+        if (!name) throw new HttpError(400, "Pass diagramId and expectedRevision, or the legacy name/source selector.");
+        const space = await resolveSpace(env, user, workspace);
+        await requireRole(env, user, space, "read");
+        const row = await existing(env, space, name);
+        target = row.id;
+        if (body.expectedRevision === undefined && body.operations === undefined) body.expectedRevision = sourceRevision(row);
+      } else if (name !== undefined || workspace !== undefined) throw new HttpError(400, "Choose diagramId or workspace/name, not both.");
+      if (!body.expectedRevision) throw new HttpError(400, "Read the diagram and pass expectedRevision before previewing structured changes.");
+      const result = await previewChanges(env, user, target, body);
+      if (!result.ok) return failure("The candidate has errors; nothing was saved.", result);
+      const { svg, ...report } = result;
+      const compatibilityNotice = legacy ? "Legacy name/source preview uses the current snapshot. Prefer diagramId and expectedRevision for read-to-preview concurrency checks." : undefined;
+      if (format === "svg") return text({ ...result, compatibilityNotice });
+      const image = await viewerPng(svg);
+      return { content: [{ type: "text", text: JSON.stringify({ ...report, compatibilityNotice }) }, { type: "image", mimeType: "image/png", data: Buffer.from(image).toString("base64") }] };
+    }),
+  );
+
+  server.registerTool(
+    "quality_report",
+    {
+      title: "Inspect diagram quality at a destination size",
+      description: "A non-saving quality report for a readable saved diagram, including destination sizing warnings. Does not publish or spend saved-edit allowance.",
+      inputSchema: { diagramId: z.string().max(80), preset: z.string().max(80).default("google-docs"), theme: z.enum(["light", "dark"]).default("light") },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ diagramId, preset, theme }) => guarded(async () => {
+      const row = await access(env, user, diagramId, "read");
+      const result = await previewChanges(env, user, diagramId, { expectedRevision: sourceRevision(row), source: await readCurrent(env, row), preset, theme });
+      if (!result.ok) return failure("The diagram has errors.", result);
+      return text({ baseRevision: result.baseRevision, renderIdentity: result.renderIdentity, qualityReport: result.qualityReport, exportPreview: result.exportPreview, diagnostics: result.diagnostics });
+    }),
   );
 
   server.registerTool(

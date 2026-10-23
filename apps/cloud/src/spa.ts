@@ -15,7 +15,7 @@ export const DEFAULT_RETURN = "/editor";
 export const PUBLIC_ROUTES = ["/", "/docs", "/agents"];
 
 /** Pages that need a signed-in account. */
-export const PROTECTED_ROUTES = ["/editor", "/diagrams", "/teams", "/account"];
+export const PROTECTED_ROUTES = ["/editor", "/diagrams", "/teams", "/account", "/view"];
 
 /** Old page names of the public pages: they move to the clean route. */
 const PUBLIC_ALIASES: Record<string, string> = {
@@ -59,7 +59,9 @@ export function decodePath(pathname: string): string {
 
 export function pageRoute(pathname: string): PageRoute {
   const path = normalize(decodePath(pathname));
-  if (PROTECTED_ROUTES.includes(path)) return { kind: "shell", path, protected: true };
+  if (PROTECTED_ROUTES.includes(path) || PROTECTED_ROUTES.some((route) => route !== "/" && path.startsWith(`${route}/`))) {
+    return { kind: "shell", path, protected: true };
+  }
   if (PUBLIC_ROUTES.includes(path)) return { kind: "shell", path, protected: false };
   const protectedAlias = PROTECTED_ALIASES[path];
   if (protectedAlias) return { kind: "redirect", path: protectedAlias, protected: true };

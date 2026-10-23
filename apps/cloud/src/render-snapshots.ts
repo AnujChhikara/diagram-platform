@@ -1,0 +1,97 @@
+import { requireV1Publishing } from "./features.ts";
+import { dependencyFiles } from "./source-bundle.ts";
+export { dependencyFiles } from "./source-bundle.ts";
+import { compile, dependencyDigest, renderIdentityHash, RENDERER_VERSION } from '@dg/core/portable';
+import { access, sharedDiagram, sourceRevision, type DiagramRow } from './diagrams.ts';
+import type { Env, User } from './env.ts';
+import { HttpError } from './http.ts';
+import { sha256 } from './crypto.ts';
+import { themeSvgFor } from './engine.ts';
+import { workspaceStamp } from './render-cache.ts';
+
+export type RenderTheme = 'light' | 'dark' | 'auto';
+type SnapshotRow = { id: string; diagram_id: string; revision: string; theme: RenderTheme; share_hash: string | null; storage_key: string; created_at: number };
+export type Snapshot = { id: string; entry: string; files: Record<string,string>; svg: string; theme: RenderTheme; createdAt: number };
+
+
+export function renderTheme(value: string | null): RenderTheme {
+ if (value === null || value === 'auto') return 'auto';
+ if (value === 'light' || value === 'dark') return value;
+ throw new HttpError(400, 'theme must be auto, light or dark');
+}
+
+export async function latestRender(env: Env, row: DiagramRow, theme: RenderTheme, source: boolean) {
+ const stamp = await workspaceStamp(env, row.space);
+ const files = await dependencyFiles(env, row);
+ const compiled = compile(files, row.name);
+ if (compiled.doc.nodes.length > 1000) throw new HttpError(413, "The viewer supports at most 1,000 nodes. Split this diagram into smaller views.");
+ const digest = await dependencyDigest(files, row.name);
+ if (!digest) throw new HttpError(422, 'This diagram has errors, so there is nothing to show.');
+ const identity = await renderIdentityHash({ diagramId: row.id, revision: sourceRevision(row), dependencyDigest: digest, rendererVersion: RENDERER_VERSION, presetId: 'raw', theme, format: 'svg', options: { source, fonts: true, background: true } });
+ const key = `renders/${row.id}/latest-${theme}-${source ? 'source' : 'image'}.svg`;
+ const cached = await env.BUCKET.get(key);
+ const svg = cached?.customMetadata?.identity === identity ? await cached.text() : await themeSvgFor(files, row.name, theme, source);
+ if (!svg) throw new HttpError(422, 'This diagram has errors, so there is nothing to show.');
+ if (stamp !== await workspaceStamp(env, row.space)) throw new HttpError(409, 'The workspace changed while rendering; retry with the latest revision.');
+ if (cached?.customMetadata?.identity !== identity) await env.BUCKET.put(key, svg, { httpMetadata: { contentType: 'image/svg+xml' }, customMetadata: { identity } });
+ return { svg, id: identity, files, dependencyDigest: digest };
+}
+
+export async function captureSnapshot(env: Env, user: User, diagramId: string, theme: Exclude<RenderTheme, "auto">, publish = false) {
+ const row = await access(env, user, diagramId, 'write');
+ if (publish && !row.share_token) throw new HttpError(409, 'Enable sharing before creating a public frozen capture.');
+ // Captured image bytes never include source metadata. The private bundle is not an image endpoint.
+ const rendered = await latestRender(env, row, theme, false);
+ const shareHash = publish ? await sha256(row.share_token!) : null;
+ const id = await renderIdentityHash({ diagramId, revision: sourceRevision(row), dependencyDigest: rendered.dependencyDigest, rendererVersion: RENDERER_VERSION, presetId: 'raw', theme, format: 'svg', options: { source: false, fonts: true, background: true, shareHash } });
+ const previous = await env.DB.prepare('SELECT id FROM render_snapshots WHERE id = ?').bind(id).first();
+ const key = `renders/${diagramId}/snapshots/${id}-${crypto.randomUUID()}.json`;
+ if (!previous) {
+   const body = JSON.stringify({ entry: row.name, files: rendered.files, svg: rendered.svg, theme });
+   const size = new TextEncoder().encode(body).length;
+   if (size > 8 * 1024 * 1024) throw new HttpError(413, 'This frozen capture exceeds the 8 MiB snapshot budget.');
+   await env.BUCKET.put(key, body, { httpMetadata: { contentType: 'application/json' } });
+   try {
+     // Share revocation/access are rechecked before the durable record is created.
+     const current = await access(env, user, diagramId, 'write');
+     if (sourceRevision(current) !== sourceRevision(row) || current.share_token !== row.share_token) throw new HttpError(409, 'The diagram changed while capturing; retry.');
+     await env.DB.prepare('INSERT OR IGNORE INTO render_snapshots (id,diagram_id,space,revision,dependency_digest,renderer_version,theme,share_hash,storage_key,size,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+       .bind(id, diagramId, row.space, sourceRevision(row), rendered.dependencyDigest, RENDERER_VERSION, theme, shareHash, key, size, Date.now()).run();
+     const owner = await env.DB.prepare("SELECT storage_key FROM render_snapshots WHERE id = ?").bind(id).first<{ storage_key: string }>();
+     if (owner?.storage_key !== key) await env.BUCKET.delete(key);
+   } catch (error) {
+     // Never remove another attempt's winning object.
+     const owner = await env.DB.prepare('SELECT storage_key FROM render_snapshots WHERE id = ?').bind(id).first<{ storage_key: string }>();
+     if (owner?.storage_key !== key) await env.BUCKET.delete(key).catch(() => {});
+     if (String(error).includes('snapshot_limit')) throw new HttpError(409, 'This diagram already has 50 frozen captures. Remove an unused capture first.');
+     if (String(error).includes('snapshot_storage_limit')) throw new HttpError(413, 'This workspace has reached its 64 MiB frozen-capture storage limit.');
+     throw error;
+   }
+ }
+ return { id, diagramId, revision: sourceRevision(row), policy: 'pinned' as const, theme, viewer: `/view/${diagramId}?snapshot=${id}`, svg: publish ? `/s/${row.share_token}.svg?snapshot=${id}` : `/api/diagrams/${diagramId}/viewer.svg?snapshot=${id}`, public: publish, ...(publish ? { shareViewer: `/s/${row.share_token}?snapshot=${id}` } : {}) };
+}
+
+export async function readSnapshot(env: Env, row: DiagramRow, id: string, shareToken?: string): Promise<Snapshot> {
+ if (!/^[\w-]{43}$/.test(id)) throw new HttpError(404, 'Frozen capture not found.');
+ const record = await env.DB.prepare('SELECT * FROM render_snapshots WHERE id = ? AND diagram_id = ?').bind(id, row.id).first<SnapshotRow>();
+ if (!record || shareToken !== undefined && record.share_hash !== await sha256(shareToken)) throw new HttpError(404, 'Frozen capture not found.');
+ const object = await env.BUCKET.get(record.storage_key);
+ if (!object) throw new HttpError(410, 'This frozen capture is no longer available.');
+ const data = await object.json<{ entry: string; files: Record<string,string>; svg: string; theme: RenderTheme }>();
+ return { id, ...data, createdAt: record.created_at };
+}
+
+export async function privateSnapshot(env: Env, user: User, diagramId: string, id: string) {
+ return readSnapshot(env, await access(env, user, diagramId, 'read'), id);
+}
+export async function publicSnapshot(env: Env, token: string, id: string) {
+ requireV1Publishing(env);
+ return readSnapshot(env, await sharedDiagram(env, token), id, token);
+}
+export async function deleteSnapshot(env: Env, user: User, diagramId: string, id: string) {
+ const row = await access(env, user, diagramId, 'write');
+ await readSnapshot(env, row, id);
+ const record = await env.DB.prepare('SELECT storage_key FROM render_snapshots WHERE diagram_id = ? AND id = ?').bind(diagramId, id).first<{storage_key: string}>();
+ await env.DB.prepare('DELETE FROM render_snapshots WHERE diagram_id = ? AND id = ?').bind(diagramId, id).run();
+ if (record) await env.BUCKET.delete(record.storage_key);
+}

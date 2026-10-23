@@ -69,3 +69,15 @@ export async function lightSvgFor(files: Files, entry: string): Promise<string |
   if (!compiled.ok) return undefined;
   return toSvg(await layout(compiled), "light", { palette: paletteOf(compiled.doc.colors) });
 }
+
+export async function themeSvgFor(files: Files, entry: string, theme: "light" | "dark" | "auto", includeSource = false): Promise<string | undefined> {
+  const compiled = compile(files, entry);
+  if (!compiled.ok) return undefined;
+  return toSvg(await layout(compiled), theme, { background: true, embedFonts: true, ...(includeSource ? { metadata: sourcePayload(compiled) } : {}), palette: paletteOf(compiled.doc.colors) });
+}
+
+/** Source-free, bounded PNG derived from the exact captured SVG rather than a new layout. */
+export async function viewerPng(svg: string): Promise<Uint8Array> {
+  const { width, height } = svgDimensions(svg);
+  return (await rasterise(svg, docsBudgetScale(width, height, 2))).asPng();
+}

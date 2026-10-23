@@ -1,3 +1,4 @@
+import { accountSummary } from "../src/accounts.ts";
 import { createRequire } from "node:module";
 import { readFileSync, readdirSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
@@ -5,10 +6,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createCloudServer } from "../src/mcp.ts";
-import { createDiagram, access, type DiagramSummary } from "../src/diagrams.ts";
+import { readCurrent, createDiagram, access, type DiagramSummary } from "../src/diagrams.ts";
 import type { Env, User } from "../src/env.ts";
 
-vi.mock("../src/engine.ts", () => ({ renderRaster: vi.fn() }));
+vi.mock("../src/engine.ts", () => ({ renderRaster: vi.fn(), viewerPng: vi.fn(async () => new Uint8Array([1,2,3])) }));
 
 const require = createRequire(realpathSync(resolve(__dirname, "../node_modules/wrangler/package.json")));
 const { Miniflare } = require("miniflare");
@@ -292,5 +293,23 @@ describe("remote MCP get_capabilities", () => {
     expect(kinds.sequence!.supportsPins).toBe(false);
 
     expect(kinds.chart!.supportedOperations).toContain("set_series");
+  });
+});
+
+
+describe("remote candidate previews", () => {
+  it("exposes a source-free preview with a semantic diff and leaves saved source/usage unchanged", async () => {
+    const row = await createDiagram(env, user, "u:alice", "preview.dg", 'flow\nstep a "Before"');
+    const client = await setupMcp();
+    const result = await call(client, "preview_changes", { diagramId: row.id, expectedRevision: row.revision, operations: [{ op: "set_label", id: "a", label: "After" }], format: "svg" });
+    expect(result.isError).not.toBe(true);
+    const preview = json(result);
+    expect(preview.saved).toBe(false);
+    expect(preview.svg).not.toContain("dg-source");
+    expect(preview.diff).toMatchObject({ nodes: { changed: [{ id: "a", type: "step" }] } });
+    expect((await accountSummary(env, user)).usage.savedEdits.used).toBe(0);
+    expect(await readCurrent(env, await access(env, user, row.id, "read"))).toContain("Before");
+    const quality = json(await call(client, "quality_report", { diagramId: row.id, preset: "github-readme-dark" }));
+    expect(quality.qualityReport).toMatchObject({ target: { name: "github" } });
   });
 });
