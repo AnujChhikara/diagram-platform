@@ -57,7 +57,7 @@ For a model with no tools, give it [`apps/web/public/llms.txt`](../apps/web/publ
 
 ## Measuring how well agents do
 
-[`evals/`](../evals/README.md) holds 32 prompts written like real requests, covering all sixteen kinds, edits of existing diagrams and three broken files to fix, plus a grader:
+[`evals/`](../evals/README.md) holds 52 prompts written like real requests, covering all 26 kinds, edits of existing diagrams and three broken files to fix, plus a grader:
 
 ```bash
 node scripts/eval-agents.ts <answers-folder>
@@ -75,3 +75,5 @@ Each answer is scored on four parts: **correctness** (40: the right kind, labels
 Both runs got every requested fact right except the two midline points in run 1. The stricter grader's value was in finding problems in dg itself. Overlapping labels, a pin dropping a node onto another, parallel edges drawn on top of each other, Sankey labels and flows hidden behind bars, group frames stretched around other nodes, gantt files reporting only their first error, and multi-word icon searches finding nothing were all fixed. Layout notes now tell agents and people when a picture won't read well on a page, and the reference was clarified wherever the agents hesitated.
 
 After long swimlanes and timelines learned to wrap onto several rows, the same answers re-graded at 99 (run 1) and 100 (run 2). The remaining notes are all diagrams that could have used `direction down`.
+
+New kinds expose intent aliases, supported features, limits and Mermaid export compatibility through `list_kinds`. Use `language_reference` with a specific kind to keep context short. Native charts accept a typed `chart` JSON payload and can update individual series with `set_series` in the local MCP `edit` tool. Cloud MCP edits use the existing read/revision/write workflow.

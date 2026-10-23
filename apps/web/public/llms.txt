@@ -26,6 +26,7 @@ Actors and system capabilities, with include/extend links.
 Node types: person (a person or role), usecase (a system capability), boundary (a system or container boundary (C4)).
 person declares an actor; usecase declares an oval capability. boundary groups capabilities inside a system.
 Use a --> b "include" or "extend" between use cases; these are validated relationships. Actor links use ->.
+Mermaid export: approximate; PDF requires the Node runtime.
 Example:
     usecase "Checkout"
     person buyer "Buyer"
@@ -40,8 +41,9 @@ Example:
 Service instances deployed onto hosts inside environments.
 Node types: environment (a deployment environment), host (a deployment host), instance (a deployed service instance), store (a database or store), external (something outside the system), group (a container drawn around other nodes).
 Every instance belongs directly to a host. Environments and hosts nest with braces.
-An optional use ./system.dg plus instance web ref=api references a model definition without reusing its ID. tech= displays a technology caption.
+An optional use ./system.dg plus instance web ref=api references a model definition without reusing its ID. Connections target deployed local IDs; imported definitions are only used by ref=. tech= displays a technology caption.
 This is a deployment profile, not full UML deployment interchange.
+Mermaid export: approximate; PDF requires the Node runtime.
 Example:
     deployment "Production"
     environment prod "Production" {
@@ -57,6 +59,7 @@ Devices, subnets and explicit device interfaces with address/protocol labels.
 Node types: subnet (a network segment), device (a network device), port (an interface belonging to a device), external (something outside the system), group (a container drawn around other nodes).
 subnet and device accept braces. A port must be a child of a device; connect a port ID like any node.
 address= and protocol= are visible captions. Interfaces are explicit child nodes, not arbitrary border-port coordinates. Address labels are descriptive; this does not validate a network configuration.
+Mermaid export: approximate; PDF requires the Node runtime.
 Example:
     network "Private network"
     subnet private "Private" address=10.0.0.0/24 {
@@ -72,6 +75,7 @@ Data moving between processes, stores and external entities across trust boundar
 Node types: process (a data-processing operation), store (a database or store), external (something outside the system), trust (a trust boundary).
 process declares a rounded process, store a datastore, external an outside entity. trust groups elements inside a trust boundary.
 Label every data flow. Direct external-to-store and store-to-store flows are rejected: data must pass through a process. This is a diagram, not an automatic security assessment.
+Mermaid export: approximate; PDF requires the Node runtime.
 Example:
     dfd "Sign in"
     external user "Browser"
@@ -85,8 +89,9 @@ Example:
 ## Kanban board: kanban
 Work cards grouped into columns, with owners and priorities.
 Node types: column (a Kanban column), card (a work card).
-column todo "To do" { card task "Task" owner=Anuj priority=high } uses ordinary multiline braces.
+Declare column todo "To do", then nest card task "Task" owner=Anuj priority=high inside braces. Each statement goes on its own line.
 Every card belongs directly to a column. priority is low, normal or high; owner is optional. Columns follow declaration order. At most 100 cards and 20 columns.
+Mermaid export: unsupported; PDF requires the Node runtime.
 Example:
     kanban "Release"
     column todo "To do" {
@@ -99,8 +104,9 @@ Example:
 ## User journey: journey
 Ordered stages and actions, with actors and experience scores.
 Node types: stage (a source or destination of a Sankey flow), action (a journey action with actor and score).
-stage signup "Sign up" { action form "Complete form" actor=Customer score=2 } uses multiline braces.
+Declare stage signup "Sign up", then nest action form "Complete form" actor=Customer score=2 inside braces. Each statement goes on its own line.
 Every action belongs directly to a stage and has actor= plus an integer score=1..5 (higher is better). Stages/actions follow declaration order. At most 100 actions and 20 stages.
+Mermaid export: unsupported; PDF requires the Node runtime.
 Example:
     journey "Onboarding"
     stage signup "Sign up" {
@@ -118,6 +124,7 @@ plot bar|line|area|scatter|pie|donut selects the mark. categories ["Jan","Feb"] 
 series sales "Sales" [10,20] supplies values; line/area accept null gaps. Scatter uses series samples "Samples" [[1,10],[2,15]].
 x-axis "Month", y-axis "Revenue" and unit "$" are optional. Pie/donut needs one nonnegative series with positive total.
 At most 12 series and 100 values/points per series. Data uses JSON arrays, never code expressions.
+Mermaid export: unsupported; PDF requires the Node runtime.
 Example:
     chart "Revenue"
     plot bar
@@ -133,6 +140,7 @@ Node types: branch (a named Git branch), commit (a Git commit).
 Declare branch id "Label", then commit id "Label" branch=main. Every commit needs a declared branch.
 parent=<earlier commit> starts a branch from another commit; without parent, a commit follows the previous commit on its branch. merge=<earlier commit on another branch> adds a second parent; tag= labels a release.
 Commits are ordered by declaration. At most 200 commits and 20 branches. No Git commands are executed.
+Mermaid export: unsupported; PDF requires the Node runtime.
 Example:
     git "Release"
     branch main "Main"
@@ -147,6 +155,7 @@ A hierarchy of explicitly named items, including folders and files.
 Node types: item (a tree item or work package).
 item id "Label" { ... } nests children. Use one root and stable IDs; commas remain part of labels.
 At most 200 items and 32 nesting levels. This is a structural tree, not a filesystem import.
+Mermaid export: approximate; PDF requires the Node runtime.
 Example:
     tree "Project"
     item root "src" {
@@ -161,6 +170,7 @@ Deliverables decomposed into numbered work packages.
 Node types: item (a tree item or work package).
 Use item id "Deliverable" with braces for children. Numbering is computed from sibling order; IDs stay stable.
 One root, at most 200 items and 32 levels. Durations and schedule dependencies belong in gantt.
+Mermaid export: approximate; PDF requires the Node runtime.
 Example:
     wbs "Release"
     item release "Release" {
@@ -177,6 +187,7 @@ Node types: person (a person or role), service (a running service), worker (a ba
 Groups nest with braces: group k8s "Cluster" { service api "API" }.
 The word after model is a title, like any other kind's; model "Shop" works too. Other files reach this one by its path, not its title.
 Attributes are key=value. icon=aws-lambda (or gcp-pubsub, azure-cosmos-db, k8s-ingress, postgres, ...) draws a service icon; dg icons lists them all.
+Mermaid export: approximate; PDF requires the Node runtime.
 Example:
     model shop
     person buyer "Buyer"
@@ -192,6 +203,7 @@ use ./system.dg pulls in a model; the path is relative to the file that has the 
 Showing a group draws all its children. Showing only some children of a group still draws the group's frame around them.
 You can also declare nodes and edges directly, without a model.
 icon=aws-s3, icon=gcp-bigquery, icon=azure-functions and so on draw cloud and technology icons; dg icons lists them.
+Mermaid export: approximate; PDF requires the Node runtime.
 Example:
     architecture "Checkout"
     use ./system.dg
@@ -206,6 +218,7 @@ note over a, b: text.
 Participants appear in declaration order, then first use.
 Only note over a: text and note over a, b: text exist; there is no note left of or right of.
 There is no counter or break: write the condition in the guard, e.g. loop up to 5 tries while it fails.
+Mermaid export: supported-with-warnings; PDF requires the Node runtime.
 Example:
     sequence "Login"
     user -> api: POST /login
@@ -220,6 +233,7 @@ Steps and decisions from start to end.
 Node types: start (where a flow starts), end (where a flow ends), step (a step in a flow), decision (a yes/no question), state (a state; with braces it holds sub-states), group (a container drawn around other nodes).
 Edge labels: a -> b "yes" or a -> b: yes.
 Undeclared ids used in edges become plain steps.
+Mermaid export: supported-with-warnings; PDF requires the Node runtime.
 Example:
     flow "Refund"
     start in "Request"
@@ -238,6 +252,7 @@ Node types: state (a state; with braces it holds sub-states), choice (a branch p
 state busy "Busy" { ... } nests states; [*] inside it is that state's own start and end.
 States first mentioned inside a nested state belong to it.
 state x "Label" without braces declares a simple state anywhere. An arrow from a nested state's id leaves from its outer border.
+Mermaid export: supported-with-warnings; PDF requires the Node runtime.
 Example:
     state "Order"
     [*] -> pending
@@ -253,6 +268,7 @@ Node types: lane (a swimlane: who does the steps inside it), start (where a flow
 Put each step inside the lane that does it: lane ops "Operations" { step deploy "Deploy" }.
 Write the edges after the lanes; steps in different lanes connect normally.
 A long process wraps onto several rows of the same lanes so it fits a page; arrows between rows become numbered connector circles.
+Mermaid export: approximate; PDF requires the Node runtime.
 Example:
     swimlane "Refund"
     lane customer "Customer" {
@@ -273,6 +289,7 @@ Crow's foot ends: || one, |o or o| zero-or-one, }o or o{ zero-or-many, }| or |{ 
 Relation: a ||--o{ b "label". The left end describes a, the right end describes b: |o and }o go on the left, o| and o{ on the right.
 Columns are NOT NULL unless marked null; there is no notnull keyword. A column may combine keys (pk fk for a join table).
 A relation joins tables, not columns; say which column in the label if it matters.
+Mermaid export: supported-with-warnings; PDF requires the Node runtime.
 Example:
     er "Shop"
     table users {
@@ -292,6 +309,7 @@ Members inside braces are kept verbatim; anything with ( is a method.
 Relations: --|> inherits, ..|> implements, *-- composition, o-- aggregation, --> association, ..> dependency, -- link. Reversed forms work: A <|-- B.
 Members are free text: types and return types are optional (+charge(amount) and +charge(amount: Money): Receipt both work).
 A class with no members needs no braces: class Card. Multiplicities are not drawn on the ends; put them in the label, e.g. Order o-- LineItem "1..*".
+Mermaid export: supported-with-warnings; PDF requires the Node runtime.
 Example:
     class "Shapes"
     interface Shape {
@@ -310,6 +328,7 @@ Use tech="..." and desc="..." on people, systems, containers and components.
 boundary id "Name" { ... } draws a system or container boundary.
 store is a database container; external is an external system.
 C4 uses its own boxes, so icon= is ignored here.
+Mermaid export: approximate; PDF requires the Node runtime.
 Example:
     c4 "Shop"
     person buyer "Buyer" desc="Places orders"
@@ -328,6 +347,7 @@ Example:
 One topic per line; indentation makes the tree.
 Node types: topic (a mind map topic).
 The first line after the header is the root. Indent children by two spaces; Markdown bullets (- * +) are accepted.
+Mermaid export: supported-with-warnings; PDF requires the Node runtime.
 Example:
     mindmap "Launch"
     Launch
@@ -339,6 +359,7 @@ Example:
 One person or team per line; indentation is who reports to whom. Name, then a comma and the role.
 Node types: member (a person or team in an org chart).
 One person or team per line: Name, Role. Indent reports under their manager.
+Mermaid export: approximate; PDF requires the Node runtime.
 Example:
     orgchart "Engineering"
     Asha Rao, VP Engineering
@@ -354,6 +375,7 @@ A task without after or on starts when the task above it ends. A milestone has n
 start 2026-11-02 sets the first date; without it the axis shows day numbers.
 section Name groups the tasks below it; it does not restart the chain, so the first task of a section follows the last task above it.
 after a, b waits for all of them. Durations are calendar days (1w is 7d); units can be mixed.
+Mermaid export: supported-with-warnings; PDF requires the Node runtime.
 Example:
     gantt "Release"
     start 2026-11-02
@@ -369,6 +391,7 @@ One event per line: when: what happened (or when "what happened").
 Events with the same when are stacked in one period. section Name colours the periods below it.
 A long timeline wraps onto several rows so it fits a page; a section that spans rows is labelled on each.
 when is any text before the colon: 2018-2019, Q3 2024 and Week 2 all work.
+Mermaid export: supported-with-warnings; PDF requires the Node runtime.
 Example:
     timeline "Company"
     2019: Founded
@@ -383,6 +406,7 @@ Node types: point (an item placed on a quadrant chart).
 x-axis Low -> High and y-axis Low -> High name the ends of each axis.
 top-left, top-right, bottom-left and bottom-right name the quadrants (Mermaid's quadrant-1 to quadrant-4 also work).
 One item per line: Label: x, y with x and y from 0 to 1; 0, 0 is bottom left and 0.5 is the middle line, so use 0.45 or 0.55 rather than 0.5 to land clearly in a quadrant.
+Mermaid export: supported-with-warnings; PDF requires the Node runtime.
 Example:
     quadrant "Feature bets"
     x-axis Low effort -> High effort
@@ -404,6 +428,7 @@ Amounts are positive numbers; 1,200 and 1200.5 both work. Flows may not loop bac
 unit $ (or unit GB, unit users) adds a unit to the totals.
 Flows do not have to balance: a stage is drawn as tall as the larger of what comes in and what goes out.
 Stages go in columns by how many steps they are from a source; a stage with nothing flowing out sits right after its source. Within a column they are ordered to keep flows from crossing.
+Mermaid export: supported-with-warnings; PDF requires the Node runtime.
 Example:
     sankey "Monthly budget"
     unit $
@@ -421,6 +446,7 @@ Two or three overlapping sets with text in each region.
 Node types: set (a circle in a Venn diagram), overlap (text inside one region of a Venn diagram).
 set id "Name" declares a circle; a diagram holds one to three sets.
 a & b: text writes into the region where a and b overlap; a: text writes into the part only a covers.
+Mermaid export: approximate; PDF requires the Node runtime.
 Example:
     venn "Who owns what"
     set eng "Engineering"

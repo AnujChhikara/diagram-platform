@@ -1,0 +1,8 @@
+tree "Project"
+
+item root "src" {
+  item ui "components" {
+    item button "Button.tsx"
+  }
+  item api "api.ts"
+}

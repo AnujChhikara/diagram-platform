@@ -1,6 +1,6 @@
 # Diagram coverage research and proposed roadmap
 
-Research date: 2026-10-23. Compared the current repository with primary documentation from Mermaid, PlantUML, OMG, C4, OWASP, draw.io, Graphviz, Vega, WaveDrom and specialist projects. This is a recommendation for discussion, not an implementation commitment or a claim that the proposed syntax already works. No product code or deployed behavior changed.
+Research date: 2026-10-23. Historical baseline below predates the first expansion. See [implemented coverage](../product/diagram-expansion.md) for the released subset. Compared the current repository with primary documentation from Mermaid, PlantUML, OMG, C4, OWASP, draw.io, Graphviz, Vega, WaveDrom and specialist projects. This is a recommendation for discussion, not an implementation commitment or a claim that the proposed syntax already works. No product code or deployed behavior changed.
 
 ## Findings
 

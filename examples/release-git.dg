@@ -1,0 +1,8 @@
+git "Release"
+
+branch main "Main"
+branch feature "Feature"
+commit c1 "Initial" branch=main
+commit c2 "Change" branch=feature parent=c1
+commit c3 "Main change" branch=main
+commit c4 "Merge feature" branch=main merge=c2 tag=v1

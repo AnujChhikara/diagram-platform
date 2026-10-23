@@ -1,0 +1,8 @@
+chart "Revenue"
+
+plot bar
+categories ["Jan","Feb","Mar"]
+x-axis "Month"
+y-axis "Revenue"
+unit "$"
+series sales "Sales" [10,20,30]

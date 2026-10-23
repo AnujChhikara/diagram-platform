@@ -1,0 +1,9 @@
+journey "Onboarding"
+
+stage signup "Sign up" {
+  action form "Complete form" actor=Customer score=2
+  action verify "Verify email" actor=Customer score=4
+}
+stage start "First use" {
+  action diagram "Save first diagram" actor=Customer score=5
+}

@@ -1,0 +1,10 @@
+deployment "Production"
+
+environment prod "Production" {
+  host edge "Cloudflare" {
+    instance web "Web worker" tech=TypeScript
+  }
+}
+store db "D1"
+
+web -> db "SQL"

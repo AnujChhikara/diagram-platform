@@ -1,12 +1,12 @@
 # Agent evals
 
-How well does an AI agent write dg diagrams from a plain request? This folder holds 32 requests written the way people actually ask, and a grader that scores the agent's answers automatically.
+How well does an AI agent write dg diagrams from a plain request? This folder holds 52 requests written the way people actually ask, and a grader that scores the agent's answers automatically.
 
 ## What's here
 
 | Path | What it is |
 |---|---|
-| `prompts.json` | The 32 requests. Every kind appears at least twice. Some are detailed, some vague, three are edits of a given diagram and three are "fix this broken diagram". |
+| `prompts.json` | The 52 requests. Every kind appears at least twice. Some are detailed, some vague, three are edits of a given diagram and three are "fix this broken diagram". |
 | `../scripts/eval-agents.ts` | The grader. |
 | `fixtures/perfect/` | Hand-written answers to four prompts. The grader gives each 100; the test checks this. |
 

@@ -1,6 +1,6 @@
 # dg
 
-Diagrams you write as text. One small language and one typed model for sixteen kinds of diagram, laid out automatically, exported to wherever your documents live, and easy for both people and AI agents to write.
+Diagrams you write as text. One small language and one typed model for 26 kinds of diagram, laid out automatically, exported to wherever your documents live, and easy for both people and AI agents to write.
 
 ```dg
 sequence "Checkout"

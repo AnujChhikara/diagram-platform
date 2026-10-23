@@ -1,0 +1,10 @@
+dfd "Sign in"
+
+external user "Browser"
+trust server "Server trust boundary" {
+  process login "Validate login"
+  store sessions "Sessions"
+}
+
+user -> login "Credentials"
+login -> sessions "Session token"

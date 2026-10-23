@@ -1,0 +1,10 @@
+usecase "Checkout"
+
+person buyer "Buyer"
+boundary shop "Shop" {
+  usecase pay "Pay for order"
+  usecase auth "Authenticate"
+}
+
+buyer -> pay
+pay --> auth "include"

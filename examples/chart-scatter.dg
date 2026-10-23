@@ -1,0 +1,6 @@
+chart "Request latency"
+
+plot scatter
+x-axis "Requests"
+y-axis "Latency (ms)"
+series measured "Measured" [[1,10],[2,25],[4,40]]

@@ -78,6 +78,108 @@ Savings -> Index funds: 1000
 Savings -> Cash: 500
 ```
 
+## Revenue
+
+Data chart · [`examples/chart-area.dg`](../examples/chart-area.dg)
+
+![Revenue](gallery/chart-area.svg)
+
+```dg
+chart "Revenue"
+
+plot area
+categories ["Jan","Feb","Mar"]
+x-axis "Month"
+y-axis "Revenue"
+unit "$"
+series sales "Sales" [10,20,30]
+```
+
+## Revenue share
+
+Data chart · [`examples/chart-donut.dg`](../examples/chart-donut.dg)
+
+![Revenue share](gallery/chart-donut.svg)
+
+```dg
+chart "Revenue share"
+
+plot donut
+categories ["Jan","Feb","Mar"]
+x-axis "Month"
+y-axis "Revenue"
+unit "$"
+series sales "Sales" [10,20,30]
+```
+
+## Revenue
+
+Data chart · [`examples/chart-line.dg`](../examples/chart-line.dg)
+
+![Revenue](gallery/chart-line.svg)
+
+```dg
+chart "Revenue"
+
+plot line
+categories ["Jan","Feb","Mar"]
+x-axis "Month"
+y-axis "Revenue"
+unit "$"
+series sales "Sales" [10,20,30]
+```
+
+## Revenue share
+
+Data chart · [`examples/chart-pie.dg`](../examples/chart-pie.dg)
+
+![Revenue share](gallery/chart-pie.svg)
+
+```dg
+chart "Revenue share"
+
+plot pie
+categories ["Jan","Feb","Mar"]
+x-axis "Month"
+y-axis "Revenue"
+unit "$"
+series sales "Sales" [10,20,30]
+```
+
+## Request latency
+
+Data chart · [`examples/chart-scatter.dg`](../examples/chart-scatter.dg)
+
+![Request latency](gallery/chart-scatter.svg)
+
+```dg
+chart "Request latency"
+
+plot scatter
+x-axis "Requests"
+y-axis "Latency (ms)"
+series measured "Measured" [[1,10],[2,25],[4,40]]
+```
+
+## Checkout
+
+Use-case diagram · [`examples/checkout-usecases.dg`](../examples/checkout-usecases.dg)
+
+![Checkout](gallery/checkout-usecases.svg)
+
+```dg
+usecase "Checkout"
+
+person buyer "Buyer"
+boundary shop "Shop" {
+  usecase pay "Pay for order"
+  usecase auth "Authenticate"
+}
+
+buyer -> pay
+pay --> auth "include"
+```
+
 ## Company history
 
 Timeline · [`examples/company-timeline.dg`](../examples/company-timeline.dg)
@@ -192,6 +294,43 @@ task evals "Agent evals" 3d after mcp
 section Ship
 task docs "Docs add-on" 5d after site
 milestone launch "Launch" after evals, docs
+```
+
+## Sign in
+
+Data-flow diagram · [`examples/login-data-flow.dg`](../examples/login-data-flow.dg)
+
+![Sign in](gallery/login-data-flow.svg)
+
+```dg
+dfd "Sign in"
+
+external user "Browser"
+trust server "Server trust boundary" {
+  process login "Validate login"
+  store sessions "Sessions"
+}
+
+user -> login "Credentials"
+login -> sessions "Session token"
+```
+
+## Onboarding
+
+User journey · [`examples/onboarding-journey.dg`](../examples/onboarding-journey.dg)
+
+![Onboarding](gallery/onboarding-journey.svg)
+
+```dg
+journey "Onboarding"
+
+stage signup "Sign up" {
+  action form "Complete form" actor=Customer score=2
+  action verify "Verify email" actor=Customer score=4
+}
+stage start "First use" {
+  action diagram "Save first diagram" actor=Customer score=5
+}
 ```
 
 ## Order path
@@ -410,6 +549,61 @@ end
 note over fulfil: picks and packs within the hour
 ```
 
+## Private network
+
+Network topology · [`examples/private-network.dg`](../examples/private-network.dg)
+
+![Private network](gallery/private-network.svg)
+
+```dg
+network "Private network"
+
+subnet private "Private" address=10.0.0.0/24 {
+  device router "Router" {
+    port lan "LAN" address=10.0.0.1 protocol=TCP
+  }
+  device app "Application" address=10.0.0.2
+}
+
+lan -> app "HTTPS"
+```
+
+## Production
+
+Deployment diagram · [`examples/production-deployment.dg`](../examples/production-deployment.dg)
+
+![Production](gallery/production-deployment.svg)
+
+```dg
+deployment "Production"
+
+environment prod "Production" {
+  host edge "Cloudflare" {
+    instance web "Web worker" tech=TypeScript
+  }
+}
+store db "D1"
+
+web -> db "SQL"
+```
+
+## Project
+
+Tree / file structure · [`examples/project-tree.dg`](../examples/project-tree.dg)
+
+![Project](gallery/project-tree.svg)
+
+```dg
+tree "Project"
+
+item root "src" {
+  item ui "components" {
+    item button "Button.tsx"
+  }
+  item api "api.ts"
+}
+```
+
 ## Refund request
 
 Swimlane flow · [`examples/refund-lanes.dg`](../examples/refund-lanes.dg)
@@ -438,6 +632,75 @@ eligible -> refund "yes"
 eligible -> decline "no"
 refund -> told
 decline -> told
+```
+
+## Release
+
+Git graph · [`examples/release-git.dg`](../examples/release-git.dg)
+
+![Release](gallery/release-git.svg)
+
+```dg
+git "Release"
+
+branch main "Main"
+branch feature "Feature"
+commit c1 "Initial" branch=main
+commit c2 "Change" branch=feature parent=c1
+commit c3 "Main change" branch=main
+commit c4 "Merge feature" branch=main merge=c2 tag=v1
+```
+
+## Release
+
+Kanban board · [`examples/release-kanban.dg`](../examples/release-kanban.dg)
+
+![Release](gallery/release-kanban.svg)
+
+```dg
+kanban "Release"
+
+column todo "To do" {
+  card api "Build API" owner=Anuj priority=high
+}
+column done "Done" {
+  card docs "Write docs" owner=Team priority=low
+}
+```
+
+## Release
+
+Work breakdown structure · [`examples/release-wbs.dg`](../examples/release-wbs.dg)
+
+![Release](gallery/release-wbs.svg)
+
+```dg
+wbs "Release"
+
+item release "Release" {
+  item build "Build" {
+    item api "API"
+    item ui "Web app"
+  }
+  item launch "Launch"
+}
+```
+
+## Revenue
+
+Data chart · [`examples/revenue-chart.dg`](../examples/revenue-chart.dg)
+
+![Revenue](gallery/revenue-chart.svg)
+
+```dg
+chart "Revenue"
+
+plot bar
+categories ["Jan","Feb","Mar"]
+x-axis "Month"
+y-axis "Revenue"
+unit "$"
+series sales "Sales" [10,20,30]
 ```
 
 ## Shop: containers

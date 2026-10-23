@@ -9,7 +9,7 @@ dg turns a few lines of text into a clean diagram, and puts it wherever your doc
 
 ## Using dg
 
-- [Language reference](reference.md): all sixteen kinds, with syntax and an example each (generated from the kind registry).
+- [Language reference](reference.md): all 26 kinds, with syntax and an example each (generated from the kind registry).
 - [The editor](editor.md): live preview, one-click fixes, dragging nodes, importing, exporting.
 - [Command line](cli.md): `dg render`, `export`, `fmt`, `validate`, `check`, `import`, `source`, `icons`.
 - [Exports](exports.md): which format for which destination, embedded fonts and source.

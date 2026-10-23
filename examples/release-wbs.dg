@@ -1,0 +1,9 @@
+wbs "Release"
+
+item release "Release" {
+  item build "Build" {
+    item api "API"
+    item ui "Web app"
+  }
+  item launch "Launch"
+}

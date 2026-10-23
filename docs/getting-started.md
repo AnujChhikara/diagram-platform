@@ -17,7 +17,7 @@ Put the `dg` command on your PATH (once):
 ln -s /Users/anuj.chhikara/diagram-platform/bin/dg ~/.local/bin/dg
 ```
 
-`dg kinds` should now list sixteen kinds of diagram from any folder.
+`dg kinds` should now list 26 kinds of diagram from any folder.
 
 ## 2. Write your first diagram
 

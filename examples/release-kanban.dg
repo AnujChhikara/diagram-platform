@@ -1,0 +1,8 @@
+kanban "Release"
+
+column todo "To do" {
+  card api "Build API" owner=Anuj priority=high
+}
+column done "Done" {
+  card docs "Write docs" owner=Team priority=low
+}

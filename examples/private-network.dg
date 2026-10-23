@@ -1,0 +1,10 @@
+network "Private network"
+
+subnet private "Private" address=10.0.0.0/24 {
+  device router "Router" {
+    port lan "LAN" address=10.0.0.1 protocol=TCP
+  }
+  device app "Application" address=10.0.0.2
+}
+
+lan -> app "HTTPS"
