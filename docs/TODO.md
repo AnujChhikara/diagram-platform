@@ -6,11 +6,11 @@ What is planned but not built, in rough order. Shelved items wait for a decision
 
 ### Free-plan limits and account dashboard
 
-Confirmed free allowance: **20 newly saved diagrams per day**, with **1,000 saved edits per day** separately. Implement configurable server-side plans, atomic usage accounting, clear reset times and exhausted-limit errors across editor/API/agent/copy paths. Add an authenticated profile/dashboard with available allowance and account settings. These quotas and the dashboard are not implemented yet. Review write/read limits, storage caps, abuse controls and account lifecycle before paid plans, then update product/security documentation.
+Confirmed free allowance: **20 newly saved diagrams per day**, with **1,000 saved edits per day** separately. Implement configurable server-side plans, atomic usage accounting, clear reset times and exhausted-limit errors across editor/API/agent/copy paths. Add an authenticated profile/dashboard with available allowance and account settings. Implemented with transactional accounting, account dashboard, bounded requests, account/IP rate limits, storage caps and security review. See `docs/product/account-allowances.md`. Paid checkout remains future work.
 
 ### React SPA prepared locally
 
-React + TypeScript routes, TanStack Query, stable shared navigation/auth, editor lifecycle and landing refinements are implemented in this change. Production deployment remains separate from local review. See `apps/web/README.md` and `docs/architecture.md`.
+React + TypeScript routes, TanStack Query, stable shared navigation/auth, editor lifecycle and landing refinements are implemented in this change. The release includes these SPA changes. See `apps/web/README.md` and `docs/architecture.md`.
 
 
 ### Cloud deploy: live, real sign-in validation pending

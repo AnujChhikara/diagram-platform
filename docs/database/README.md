@@ -1,6 +1,30 @@
 # Current database schema
+Derived by applying migrations 0001–0005 to an empty SQLite database. Sources and generated images live in R2. See [current-schema.sql](current-schema.sql) for exact constraints, indexes and atomic quota/security triggers.
 
-Derived by applying migrations 0001–0003 to an empty SQLite database. This describes the existing app; it contains no production user data. Diagram sources, rendered SVGs, and thumbnails live in R2, not these tables.
+## account_daily_usage
+
+| Column | Type | Required | Primary key |
+|---|---|---|---|
+| `user_id` | `TEXT` | yes | 1 |
+| `day` | `TEXT` | yes | 2 |
+| `new_diagrams` | `INTEGER` | yes | — |
+| `saved_edits` | `INTEGER` | yes | — |
+
+## account_plan_assignments
+
+| Column | Type | Required | Primary key |
+|---|---|---|---|
+| `user_id` | `TEXT` | yes | 1 |
+| `plan_id` | `TEXT` | yes | — |
+
+## account_plans
+
+| Column | Type | Required | Primary key |
+|---|---|---|---|
+| `id` | `TEXT` | yes | 1 |
+| `name` | `TEXT` | yes | — |
+| `daily_new_diagrams` | `INTEGER` | yes | — |
+| `daily_saved_edits` | `INTEGER` | yes | — |
 
 ## api_tokens
 
@@ -14,8 +38,6 @@ Derived by applying migrations 0001–0003 to an empty SQLite database. This des
 | `created_at` | `INTEGER` | yes | — |
 | `last_used_at` | `INTEGER` | no | — |
 
-References: `user_id` → `users.id`.
-
 ## diagram_versions
 
 | Column | Type | Required | Primary key |
@@ -24,8 +46,14 @@ References: `user_id` → `users.id`.
 | `version` | `INTEGER` | yes | 2 |
 | `size` | `INTEGER` | yes | — |
 | `created_at` | `INTEGER` | yes | — |
+| `source_key` | `TEXT` | no | — |
 
-References: `diagram_id` → `diagrams.id`.
+## diagram_write_guards
+
+| Column | Type | Required | Primary key |
+|---|---|---|---|
+| `id` | `TEXT` | yes | 1 |
+| `valid` | `INTEGER` | yes | — |
 
 ## diagrams
 
@@ -42,8 +70,9 @@ References: `diagram_id` → `diagrams.id`.
 | `created_at` | `INTEGER` | yes | — |
 | `updated_at` | `INTEGER` | yes | — |
 | `space` | `TEXT` | yes | — |
-
-References: `user_id` → `users.id`.
+| `source_key` | `TEXT` | no | — |
+| `write_actor` | `TEXT` | no | — |
+| `write_day` | `TEXT` | no | — |
 
 ## sessions
 
@@ -53,8 +82,6 @@ References: `user_id` → `users.id`.
 | `user_id` | `TEXT` | yes | — |
 | `created_at` | `INTEGER` | yes | — |
 | `expires_at` | `INTEGER` | yes | — |
-
-References: `user_id` → `users.id`.
 
 ## team_invites
 
@@ -68,8 +95,6 @@ References: `user_id` → `users.id`.
 | `created_at` | `INTEGER` | yes | — |
 | `expires_at` | `INTEGER` | yes | — |
 
-References: `created_by` → `users.id`, `team_id` → `teams.id`.
-
 ## team_members
 
 | Column | Type | Required | Primary key |
@@ -79,8 +104,6 @@ References: `created_by` → `users.id`, `team_id` → `teams.id`.
 | `role` | `TEXT` | yes | — |
 | `joined_at` | `INTEGER` | yes | — |
 
-References: `user_id` → `users.id`, `team_id` → `teams.id`.
-
 ## teams
 
 | Column | Type | Required | Primary key |
@@ -89,8 +112,6 @@ References: `user_id` → `users.id`, `team_id` → `teams.id`.
 | `name` | `TEXT` | yes | — |
 | `created_by` | `TEXT` | yes | — |
 | `created_at` | `INTEGER` | yes | — |
-
-References: `created_by` → `users.id`.
 
 ## users
 
@@ -103,15 +124,3 @@ References: `created_by` → `users.id`.
 | `avatar_url` | `TEXT` | no | — |
 | `created_at` | `INTEGER` | yes | — |
 | `last_login_at` | `INTEGER` | yes | — |
-
-## Important current conventions
-
-- `sessions.id` stores a hash of the session token, not the raw cookie.
-- `api_tokens.token_hash` and `team_invites.token_hash` store hashes of their respective bearer secrets.
-- `diagrams.space` is `u:<user-id>` for a personal workspace or `t:<team-id>` for a team. It is a text convention checked by application permissions, not a database foreign key.
-- Diagram names are unique per workspace (`space`, `name`).
-- `diagram_versions` and `team_members` use composite primary keys.
-- `size` records source bytes; the schema does not currently track all R2 render/thumbnail storage.
-- There are no plans, billing, credit, or daily usage tables yet.
-
-The SQL definition and indexes are in [current-schema.sql](current-schema.sql).
