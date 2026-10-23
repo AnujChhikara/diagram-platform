@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { buildReference, compile, layout, toSvg } from "@dg/core";
+import { buildReference, compile, layout, paletteOf, toSvg } from "@dg/core";
 import { KINDS } from "@dg/model";
 
 const root = (path: string): string => fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -24,7 +24,7 @@ console.log(`wrote ${root("apps/web/public/examples.json")}`);
 const rows: string[] = [];
 for (const name of Object.keys(files)) {
   const compiled = compile(files, name);
-  const svg = toSvg(await layout(compiled), "auto", { embedFonts: true });
+  const svg = toSvg(await layout(compiled), "auto", { embedFonts: true, palette: paletteOf(compiled.doc.colors) });
   const stem = name.replace(/\.dg$/, "");
   writeFileSync(`${gallery}/${stem}.svg`, svg);
   rows.push(`## ${compiled.doc.title ?? stem}\n\n${KINDS[compiled.doc.kind].name} · [\`examples/${name}\`](../examples/${name})\n\n![${compiled.doc.title ?? stem}](gallery/${stem}.svg)\n\n\`\`\`dg\n${files[name]!.trimEnd()}\n\`\`\`\n`);

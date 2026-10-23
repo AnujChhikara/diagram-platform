@@ -69,3 +69,41 @@ describe("embedded fonts", () => {
     expect(embedded.length - plain.length).toBeLessThan(12_000);
   });
 });
+
+describe("palette overrides", () => {
+  /** A scene with one toned shape, so the tone rules are part of the stylesheet. */
+  function scene() {
+    return {
+      width: 100,
+      height: 100,
+      items: [{ kind: "shape", shape: "box", x: 0, y: 0, width: 10, height: 10, role: "node", tone: 0 }],
+    };
+  }
+
+  it("applies doc colors over the theme palette", () => {
+    const svg = renderSvg(scene(), { theme: "light", palette: { nodeFill: "#eef2ff", nodeStroke: "#4c5bd4" } });
+    expect(svg).toContain(".node{fill:#eef2ff;stroke:#4c5bd4}");
+    expect(svg).toContain(".bg{fill:#ffffff}");
+  });
+
+  it("normalises 3-digit hex", () => {
+    const svg = renderSvg(scene(), { theme: "light", palette: { line: "#abc" } });
+    expect(svg).toContain(".message{stroke:#aabbcc}");
+  });
+
+  it("derives the soft wash when a tone supplies only the strong colour", () => {
+    const svg = renderSvg(scene(), { theme: "light", palette: { tones: [{ strong: "#4c5bd4" }] } });
+    expect(svg).toContain(".tone-0{fill:#e6e8f9;stroke:#4c5bd4}");
+  });
+
+  it("keeps an explicit soft/strong pair exactly", () => {
+    const svg = renderSvg(scene(), { theme: "dark", palette: { tones: [{ soft: "#3a2e17", strong: "#e0a84a" }] } });
+    expect(svg).toContain(".tone-0{fill:#3a2e17;stroke:#e0a84a}");
+  });
+
+  it("applies overrides to both palettes in the auto theme", () => {
+    const svg = renderSvg(scene(), { theme: "auto", palette: { nodeFill: "#101010" } });
+    expect(svg).toContain("#101010");
+    expect(svg).toContain("@media");
+  });
+});

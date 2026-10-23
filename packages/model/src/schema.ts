@@ -168,6 +168,76 @@ export const View = z.object({
   hide: z.array(z.string()).optional(),
 });
 
+/** A colour literal: 3- or 6-digit hex, in a quoted string at the source level. */
+export const HEX_COLOUR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+const Colour = z.string().regex(HEX_COLOUR);
+
+/** Diagram-owned slots of the render palette. Slots left out keep the theme's value. */
+export const COLOUR_SLOTS = [
+  "background",
+  "text",
+  "muted",
+  "line",
+  "lifeline",
+  "nodeFill",
+  "nodeStroke",
+  "noteFill",
+  "noteStroke",
+  "fragmentStroke",
+  "tabFill",
+  "groupFill",
+  "groupStroke",
+  "terminalFill",
+  "terminalStroke",
+  "recordHead",
+  "grid",
+  "onSolid",
+  "laneHead",
+] as const;
+
+export const TONE_SLOTS = ["tone1", "tone2", "tone3", "tone4", "tone5", "tone6"] as const;
+
+/** One accent colour: `strong` is required, `soft` defaults to a wash of `strong` over the background. */
+export const ToneSpec = z.object({
+  soft: Colour.optional(),
+  strong: Colour,
+});
+
+export const PaletteSpec = z.object({
+  background: Colour.optional(),
+  text: Colour.optional(),
+  muted: Colour.optional(),
+  line: Colour.optional(),
+  lifeline: Colour.optional(),
+  nodeFill: Colour.optional(),
+  nodeStroke: Colour.optional(),
+  noteFill: Colour.optional(),
+  noteStroke: Colour.optional(),
+  fragmentStroke: Colour.optional(),
+  tabFill: Colour.optional(),
+  groupFill: Colour.optional(),
+  groupStroke: Colour.optional(),
+  terminalFill: Colour.optional(),
+  terminalStroke: Colour.optional(),
+  recordHead: Colour.optional(),
+  grid: Colour.optional(),
+  onSolid: Colour.optional(),
+  laneHead: Colour.optional(),
+  tone1: ToneSpec.optional(),
+  tone2: ToneSpec.optional(),
+  tone3: ToneSpec.optional(),
+  tone4: ToneSpec.optional(),
+  tone5: ToneSpec.optional(),
+  tone6: ToneSpec.optional(),
+});
+
+export const PaletteSpecName = z.union([z.enum(COLOUR_SLOTS), z.enum(TONE_SLOTS)]);
+
+export type PaletteSlotName = z.infer<typeof PaletteSpecName>;
+export type PaletteSpec = z.infer<typeof PaletteSpec>;
+export type PaletteSlotSpec = { soft?: string; strong: string };
+
 export const Layout = z.object({
   pins: z.record(z.string(), z.object({ x: z.number(), y: z.number() })),
   ranks: z.array(z.array(z.string()).min(2)),
@@ -182,6 +252,7 @@ export const Document = z.object({
   edges: z.array(Edge),
   steps: z.array(Step).optional(),
   view: View.optional(),
+  colors: PaletteSpec.optional(),
   layout: Layout.optional(),
   chart: Chart.optional(),
   meta: z.record(z.string(), z.string()).optional(),

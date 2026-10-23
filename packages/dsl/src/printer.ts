@@ -1,4 +1,4 @@
-import { KINDS, type Document, type Edge, type Field, type Node, type Step } from "@dg/model";
+import { KINDS, COLOUR_SLOTS, TONE_SLOTS, type Document, type Edge, type Field, type Node, type Step } from "@dg/model";
 import { ARROW_FOR_STYLE } from "./lexer.ts";
 import { relationArrow } from "./relations.ts";
 import { QUADRANT_ORDER, QUADRANT_WORD, needsQuotes } from "./charts.ts";
@@ -21,6 +21,7 @@ export function print(doc: Document): string {
     ...doc.uses.map((path) => `use ${path}`),
     ...viewLines(doc),
     ...metaLines(doc),
+    ...colorsLines(doc),
   ];
   const sections = [preamble, ...bodySections(doc), layoutLines(doc), doc.comments?.end ?? []].filter((lines) => lines.length > 0);
   return sections.map((lines) => lines.join("\n")).join("\n\n") + "\n";
@@ -181,6 +182,26 @@ function viewLines(doc: Document): string[] {
   if (view.direction) lines.push(`direction ${view.direction}`);
   if (view.show?.length) lines.push(`show ${view.show.join(", ")}`);
   if (view.hide?.length) lines.push(`hide ${view.hide.join(", ")}`);
+  return lines;
+}
+
+function colorsLines(doc: Document): string[] {
+  const colors = doc.colors;
+  if (!colors) return [];
+  const lines = ["colors {"];
+  const simple = colors as Record<string, string | undefined>;
+  const tones = colors as Record<string, { soft?: string; strong: string } | undefined>;
+  for (const slot of COLOUR_SLOTS) {
+    if (simple[slot] !== undefined) lines.push(`${INDENT}${slot} ${quote(simple[slot]!)}`);
+  }
+  for (const tone of TONE_SLOTS) {
+    const toneSpec = tones[tone];
+    if (toneSpec === undefined) continue;
+    const parts = [toneSpec.strong];
+    if (toneSpec.soft !== undefined) parts.unshift(toneSpec.soft);
+    lines.push(`${INDENT}${tone} ${parts.map(quote).join(" ")}`);
+  }
+  lines.push("}");
   return lines;
 }
 

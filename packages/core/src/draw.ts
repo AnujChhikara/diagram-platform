@@ -1,8 +1,8 @@
 import { encodeSource } from "@dg/export/source";
-import { KINDS } from "@dg/model";
+import { KINDS, type PaletteSpec } from "@dg/model";
 import { layoutBoard, layoutPlot, layoutGit, layoutGantt, layoutGraph, layoutLanes, layoutMindmap, layoutOrgChart, layoutQuadrant, layoutSankey, layoutSequence, layoutTimeline, layoutVenn, type Scene } from "@dg/layout";
 import type { Compiled } from "./workspace.ts";
-import { renderSvg, type Theme } from "@dg/render";
+import { renderSvg, type PaletteOverride, type Theme } from "@dg/render";
 
 export const DOCS_PAGE_WIDTH_PX = 624;
 export const DOCS_PIXEL_RATIO = 3;
@@ -31,7 +31,16 @@ export async function layout(compiled: Compiled): Promise<Scene> {
   return layoutGraph(doc, doc.kind === "deployment" ? {} : { nodes: used.nodes, edges: used.edges });
 }
 
-export type SvgOutput = { metadata?: string; background?: boolean; embedFonts?: boolean };
+export type SvgOutput = { metadata?: string; background?: boolean; embedFonts?: boolean; palette?: PaletteOverride | undefined };
+
+/** Maps a parsed document's `colors` block to the palette override the renderers take. */
+export function paletteOf(colors: PaletteSpec | undefined): PaletteOverride | undefined {
+  if (colors === undefined) return undefined;
+  return {
+    ...colors,
+    tones: [colors.tone1, colors.tone2, colors.tone3, colors.tone4, colors.tone5, colors.tone6],
+  };
+}
 
 export function toSvg(scene: Scene, theme: Theme = "auto", output: SvgOutput = {}): string {
   return renderSvg(scene, { theme, ...output });

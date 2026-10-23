@@ -4,6 +4,7 @@ import {
   DIAGRAM_KINDS,
   DIRECTIONS,
   FRAGMENT_TYPES,
+  HEX_COLOUR,
   IMPLICIT_NODE_TYPE,
   NODE_TYPES,
   NODE_TYPES_BY_KIND,
@@ -11,6 +12,8 @@ import {
   ICONS,
   ICON_NAMES,
   KINDS,
+  COLOUR_SLOTS,
+  TONE_SLOTS,
   emptyDocument,
   isContainer,
   isRecordType,
@@ -26,6 +29,7 @@ import {
   type FragmentType,
   type Node,
   type NodeType,
+  type PaletteSlotName,
   type Step,
 } from "@dg/model";
 import { ErrorCode, diagnostic, type Diagnostic, type Span } from "./diagnostics.ts";
@@ -54,7 +58,7 @@ type OpenRecord = { node: Node; span: Span };
 
 type Topic = { id: string; indent: number };
 
-const KEYWORDS = ["use", "direction", "show", "hide", "note", "else", "and", "end", ...FRAGMENT_TYPES];
+const KEYWORDS = ["use", "colors", "direction", "show", "hide", "note", "else", "and", "end", ...FRAGMENT_TYPES];
 const GANTT_START = "start";
 const PSEUDO_STATE = "[*]";
 const EVENT_LINE = /^\s*(.+?)\s*:\s+(.+?)\s*$/;
@@ -85,6 +89,7 @@ class Parser {
   private doc: Document = emptyDocument("flow");
   private headerSeen = false;
   private inLayout = false;
+  private inColors = false;
   private unresolvedUses = false;
   private record: OpenRecord | undefined;
   private readonly topics: Topic[] = [];
@@ -208,8 +213,17 @@ class Parser {
   }
 
   private statement(cursor: LineCursor): void {
+    if (this.inColors) {
+      this.colourLine(cursor);
+      return;
+    }
     if (this.record) {
       this.recordLine(cursor);
+      return;
+    }
+    const leadsColors = cursor.peek();
+    if (!this.inLayout && leadsColors?.kind === "ident" && leadsColors.text === "colors") {
+      this.openColors(leadsColors, cursor);
       return;
     }
     const spec = this.spec();
@@ -320,6 +334,85 @@ class Parser {
     const suggestion = closest(first.text, STATEMENT_WORDS);
     const hint = suggestion ? `; did you mean "${suggestion}"?` : "";
     this.fail(ErrorCode.UnknownStatement, `unknown statement "${first.text}"${hint}`, first.span, suggestion);
+  }
+
+  /** Opens the block form: `colors { ... }` on its own line, closed by a bare `}`. */
+  private openColors(_keyword: Token & { kind: "ident" }, cursor: LineCursor): void {
+    this.take(cursor); // the leading "colors" keyword is still on the cursor
+    const open = cursor.peek();
+    if (open === undefined) {
+      this.fail(ErrorCode.UnexpectedToken, 'expected "{" after colors', { line: cursor.line, column: cursor.text.length + 1, length: 0 }, "{");
+    }
+    if (open.kind !== "punct" || open.text !== "{") {
+      this.fail(ErrorCode.UnexpectedToken, 'expected "{" after colors', open.span, "{");
+    }
+    this.take(cursor);
+    this.expectEnd(cursor);
+    this.inColors = true;
+  }
+
+  /** One line inside `colors`: a slot name followed by one or two hex colours. */
+  private colourLine(cursor: LineCursor): void {
+    const first = this.take(cursor);
+    if (first.kind === "punct" && first.text === "}") {
+      this.inColors = false;
+      this.expectEnd(cursor);
+      return;
+    }
+    if (first.kind !== "ident") {
+      this.fail(ErrorCode.UnexpectedToken, "expected a colour slot name", first.span);
+    }
+    const slot = first.text as PaletteSlotName;
+    const slots: readonly string[] = [...COLOUR_SLOTS, ...TONE_SLOTS];
+    if (!slots.includes(slot)) {
+      const suggestion = closest(slot, slots);
+      this.fail(
+        ErrorCode.UnknownStatement,
+        `unknown colour slot "${slot}"${suggestion === undefined ? "" : `; did you mean "${suggestion}"?`}`,
+        first.span,
+        suggestion,
+      );
+    }
+    const values = this.colourValues(cursor);
+    const spec = this.doc.colors ??= {};
+    const slotKey = slot as keyof typeof spec;
+    if (spec[slotKey] !== undefined) {
+      this.fail(ErrorCode.BadAttribute, `duplicate colour slot "${slot}"`, first.span);
+    }
+    const isTone = (TONE_SLOTS as readonly string[]).includes(slot);
+    if (isTone) {
+      const [soft, strong] = values;
+      (spec as Record<string, { soft?: string; strong: string }>)[slot] =
+        strong === undefined ? { strong: soft!.text } : { soft: soft!.text, strong: strong.text };
+    } else {
+      if (values.length > 1) {
+        this.fail(ErrorCode.UnexpectedToken, `"${slot}" takes one colour`, values[1]!.span);
+      }
+      (spec as Record<string, string>)[slot] = values[0]!.text;
+    }
+    this.expectEnd(cursor);
+  }
+
+  private colourValues(cursor: LineCursor): { text: string; span: Span }[] {
+    const values: { text: string; span: Span }[] = [];
+    for (let value = this.take(cursor); value.kind === "string"; value = this.take(cursor)) {
+      if (!HEX_COLOUR.test(value.text)) {
+        this.fail(ErrorCode.BadValue, `"${value.text}" is not a hex colour like "#4c5bd4"`, value.span);
+      }
+      values.push({ text: value.text, span: value.span });
+      if (cursor.peek()?.kind !== "string") break;
+    }
+    if (values.length === 0) {
+      this.fail(
+        ErrorCode.MissingArgument,
+        'expected a hex colour like "#4c5bd4"',
+        { line: cursor.line, column: cursor.text.length + 1, length: 0 },
+      );
+    }
+    if (values.length > 2) {
+      this.fail(ErrorCode.UnexpectedToken, "at most two colours (soft, then strong)", values[2]!.span);
+    }
+    return values;
   }
 
   private use(keyword: Token, cursor: LineCursor): void {

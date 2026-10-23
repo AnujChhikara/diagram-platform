@@ -2,7 +2,7 @@ import { Resvg, initWasm } from "@resvg/resvg-wasm";
 import resvgWasm from "@resvg/resvg-wasm/index_bg.wasm";
 import jpeg from "jpeg-js";
 import { FONT_FAMILY, provideFonts } from "@dg/fonts";
-import { compile, docsScale, layout, sourcePayload, toSvg, type Files } from "@dg/core/portable";
+import { compile, docsScale, layout, paletteOf, sourcePayload, toSvg, type Files } from "@dg/core/portable";
 import { embedInPng } from "@dg/export/source";
 import interRegular from "../../../packages/fonts/files/Inter-Regular.ttf";
 import interSemibold from "../../../packages/fonts/files/Inter-SemiBold.ttf";
@@ -43,7 +43,7 @@ export async function renderRaster(request: RasterRequest): Promise<Raster | { o
   const scale = request.docs ? docsBudgetScale(scene.width, scene.height, docsScale(scene.width, scene.height)) : (request.scale ?? 2);
   const theme = request.theme === "dark" ? "dark" : "light";
   assertRasterBudget(scene.width, scene.height, scale);
-  const image = await rasterise(toSvg(scene, theme), scale);
+  const image = await rasterise(toSvg(scene, theme, { palette: paletteOf(compiled.doc.colors) }), scale);
   if (request.format === "jpeg") {
     const encoded = jpeg.encode({ data: image.pixels, width: image.width, height: image.height }, JPEG_QUALITY);
     return { bytes: encoded.data, contentType: "image/jpeg" };
@@ -56,7 +56,7 @@ export async function renderRaster(request: RasterRequest): Promise<Raster | { o
 export async function svgFor(files: Files, entry: string): Promise<string | undefined> {
   const compiled = compile(files, entry);
   if (!compiled.ok) return undefined;
-  return toSvg(await layout(compiled), "auto", { background: true, embedFonts: true, metadata: sourcePayload(compiled) });
+  return toSvg(await layout(compiled), "auto", { background: true, embedFonts: true, metadata: sourcePayload(compiled), palette: paletteOf(compiled.doc.colors) });
 }
 
 export async function thumbnailFor(svgLight: string): Promise<Uint8Array> {
@@ -67,5 +67,5 @@ export async function thumbnailFor(svgLight: string): Promise<Uint8Array> {
 export async function lightSvgFor(files: Files, entry: string): Promise<string | undefined> {
   const compiled = compile(files, entry);
   if (!compiled.ok) return undefined;
-  return toSvg(await layout(compiled), "light");
+  return toSvg(await layout(compiled), "light", { palette: paletteOf(compiled.doc.colors) });
 }

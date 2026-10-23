@@ -1,12 +1,12 @@
 import { CSS_WEIGHT, EMBEDDED_FAMILY, FONT_STACK, fontSubset, type FontWeight } from "@dg/fonts";
 import { LINE_HEIGHT_RATIO, type LineItem, type Point, type Scene, type SceneItem, type ShapeItem, type TextItem } from "@dg/layout";
-import { DARK, LIGHT, themeRules, type Usage } from "./theme.ts";
+import { DARK, LIGHT, applyPalette, themeRules, type PaletteOverride, type Usage } from "./theme.ts";
 import { GLYPH_PATHS } from "./icons.ts";
 import type { BandItem } from "@dg/layout";
 
 export type Theme = "auto" | "light" | "dark";
 
-export type SvgOptions = { theme?: Theme; background?: boolean; metadata?: string; embedFonts?: boolean };
+export type SvgOptions = { theme?: Theme; background?: boolean; metadata?: string; embedFonts?: boolean; palette?: PaletteOverride | undefined };
 
 const MARKER_FOR_STYLE: Record<string, string | undefined> = {
   sync: "head-sync",
@@ -61,7 +61,7 @@ export function renderSvg(scene: Scene, options: SvgOptions = {}): string {
     if (item.kind === "line" && item.ends?.start) ends.add(`${item.ends.start}-start`);
     if (item.kind === "line" && item.ends?.end) ends.add(item.ends.end);
   }
-  parts.push(`<style>${options.embedFonts ? fontFaces(scene.items) : ""}${styles(theme, { tones, variants, lanes })}</style>`);
+  parts.push(`<style>${options.embedFonts ? fontFaces(scene.items) : ""}${styles(theme, { tones, variants, lanes }, options.palette)}</style>`);
   parts.push(markers(ends));
   if (options.background ?? true) parts.push(`<rect class="bg" x="0" y="0" width="${width}" height="${height}"/>`);
   for (const item of scene.items) parts.push(renderItem(item));
@@ -78,10 +78,10 @@ function fontFaces(items: readonly SceneItem[]): string {
     .join("");
 }
 
-function styles(theme: Theme, usage: Usage): string {
-  if (theme === "light") return themeRules(LIGHT, usage);
-  if (theme === "dark") return themeRules(DARK, usage);
-  return `${themeRules(LIGHT, usage)}@media (prefers-color-scheme: dark){${themeRules(DARK, usage)}}`;
+function styles(theme: Theme, usage: Usage, palette: PaletteOverride | undefined): string {
+  if (theme === "light") return themeRules(applyPalette(LIGHT, palette), usage);
+  if (theme === "dark") return themeRules(applyPalette(DARK, palette), usage);
+  return `${themeRules(applyPalette(LIGHT, palette), usage)}@media (prefers-color-scheme: dark){${themeRules(applyPalette(DARK, palette), usage)}}`;
 }
 
 function markers(used: ReadonlySet<string>): string {

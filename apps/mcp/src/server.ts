@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { EditError, InputError, ModelError, buildReference, readWorkspace, type DiagramInput, compile, docsScale, editSource, canTurn, kindReference, layout, layoutNotes, listIcons, listKinds, sourcePayload, toJpeg, toMermaid, toPdf, toPng, toSvg, type Compiled } from "@dg/core";
+import { EditError, InputError, ModelError, buildReference, readWorkspace, type DiagramInput, compile, docsScale, editSource, canTurn, kindReference, layout, layoutNotes, listIcons, listKinds, paletteOf, sourcePayload, toJpeg, toMermaid, toPdf, toPng, toSvg, type Compiled } from "@dg/core";
 import { ChartSeries, DIAGRAM_KINDS, KINDS } from "@dg/model";
 import type { Scene } from "@dg/layout";
 import { MermaidError, SUPPORTED_MERMAID, importMermaid } from "@dg/mermaid";
@@ -237,8 +237,8 @@ export function createServer(): McpServer {
         const { compiled } = compileInput(input);
         if (!compiled.ok) return failure("the diagram has errors; validate and fix them first", compiled.diagnostics);
         const scene = await layout(compiled);
-        if (format === "svg") return text(toSvg(scene, theme));
-        const png = toPng(scene, theme === "dark" ? "dark" : "light", scale);
+        if (format === "svg") return text(toSvg(scene, theme, { palette: paletteOf(compiled.doc.colors) }));
+        const png = toPng(scene, theme === "dark" ? "dark" : "light", scale, undefined, paletteOf(compiled.doc.colors));
         return {
           content: [
             { type: "image", data: png.toString("base64"), mimeType: "image/png" },
@@ -360,10 +360,11 @@ export function createServer(): McpServer {
         const scene = await layout(compiled);
         const payload = include_source ? sourcePayload(compiled) : undefined;
         const fixedTheme = theme === "dark" ? "dark" : "light";
-        if (chosen === "svg") writeFileSync(target, toSvg(scene, theme, { embedFonts: include_fonts, ...(payload === undefined ? {} : { metadata: payload }) }));
-        else if (chosen === "pdf") writeFileSync(target, await toPdf(scene, fixedTheme, include_source ? compiled.sources : undefined));
-        else if (chosen === "jpeg") writeFileSync(target, toJpeg(scene, fixedTheme, scale));
-        else writeFileSync(target, toPng(scene, fixedTheme, chosen === "docs" ? docsScale(scene.width, scene.height) : scale, payload));
+        const colours = paletteOf(compiled.doc.colors);
+        if (chosen === "svg") writeFileSync(target, toSvg(scene, theme, { embedFonts: include_fonts, palette: colours, ...(payload === undefined ? {} : { metadata: payload }) }));
+        else if (chosen === "pdf") writeFileSync(target, await toPdf(scene, fixedTheme, include_source ? compiled.sources : undefined, colours));
+        else if (chosen === "jpeg") writeFileSync(target, toJpeg(scene, fixedTheme, scale, colours));
+        else writeFileSync(target, toPng(scene, fixedTheme, chosen === "docs" ? docsScale(scene.width, scene.height) : scale, payload, colours));
         return text({ written: target, format: chosen, width: scene.width, height: scene.height });
       }),
   );

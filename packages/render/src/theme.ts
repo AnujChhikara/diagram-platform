@@ -109,6 +109,58 @@ function iconRules(variants: ReadonlySet<string>): string {
 
 export type Usage = { tones: ReadonlySet<number>; variants: ReadonlySet<string>; lanes: boolean };
 
+/** Diagram-supplied slots that replace a theme palette's own values. Missing slots keep the theme. */
+export type PaletteOverride = {
+  [K in Exclude<keyof Palette, "lanes" | "tones">]?: string | undefined;
+} & {
+  tones?: ({ soft?: string | undefined; strong?: string | undefined } | undefined)[];
+};
+
+function hexToRgb(hex: string): [number, number, number] {
+  const digits = hex.length === 3 ? hex.replace(/./g, "$&$&").slice(1) : hex.slice(1);
+  return [0, 1, 2].map((i) => parseInt(digits.slice(i * 2, i * 2 + 2), 16)) as [number, number, number];
+}
+
+function normaliseHex(hex: string): string {
+  if (hex.length === 4) return `#${hex[1]!.repeat(2)}${hex[2]!.repeat(2)}${hex[3]!.repeat(2)}`;
+  return hex.toLowerCase();
+}
+
+function rgbToHex([red, green, blue]: [number, number, number]): string {
+  const channel = (value: number) => Math.round(Math.min(255, Math.max(0, value))).toString(16).padStart(2, "0");
+  return `#${channel(red)}${channel(green)}${channel(blue)}`;
+}
+
+/** When a diagram supplies only the accent, the soft wash is a blend of it over the background. */
+function deriveSoft(strong: string, background: string): string {
+  const [sr, sg, sb] = hexToRgb(strong);
+  const [br, bg, bb] = hexToRgb(background);
+  return rgbToHex([br * 0.86 + sr * 0.14, bg * 0.86 + sg * 0.14, bb * 0.86 + sb * 0.14]);
+}
+
+export function applyPalette(base: Palette, overrides: PaletteOverride | undefined): Palette {
+  if (overrides === undefined) return base;
+  const palette: Palette = { ...base };
+  for (const key of Object.keys(base).filter((key) => key !== "lanes" && key !== "tones")) {
+    const value = (overrides as Record<string, string | undefined>)[key];
+    if (value !== undefined) (palette as unknown as Record<string, string>)[key] = normaliseHex(value);
+  }
+  const tones: { soft: string; strong: string }[] = base.tones.map((tone) => ({ soft: tone.soft, strong: tone.strong }));
+  overrides.tones?.forEach((tone, index) => {
+    if (tone === undefined) return;
+    const fallback = base.tones[index % base.tones.length]!;
+    const strong = tone.strong !== undefined ? normaliseHex(tone.strong) : fallback.strong;
+    const soft = tone.soft !== undefined
+      ? normaliseHex(tone.soft)
+      : tone.strong !== undefined
+        ? deriveSoft(strong, palette.background)
+        : fallback.soft;
+    tones[index] = { soft, strong };
+  });
+  palette.tones = tones;
+  return palette;
+}
+
 const NO_USAGE: Usage = { tones: new Set(), variants: new Set(), lanes: false };
 
 export function themeRules(palette: Palette, usage: Usage = NO_USAGE): string {

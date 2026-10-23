@@ -5,7 +5,7 @@ vi.mock('@resvg/resvg-wasm/index_bg.wasm',()=>({default:new ArrayBuffer(8)}));
 vi.mock('@dg/fonts',()=>({FONT_FAMILY:'Inter',provideFonts:()=>{}}));
 vi.mock('../../../packages/fonts/files/Inter-Regular.ttf',()=>({default:new ArrayBuffer(8)}));
 vi.mock('../../../packages/fonts/files/Inter-SemiBold.ttf',()=>({default:new ArrayBuffer(8)}));
-vi.mock('@dg/core/portable',()=>({compile:()=>({ok:true}),layout:async()=>({width:mocks.width,height:mocks.height}),docsScale:()=>1,sourcePayload:()=>({}),toSvg:()=>`<svg width="${mocks.width}" height="${mocks.height}"></svg>`}));
+vi.mock('@dg/core/portable',()=>({compile:()=>({ok:true,doc:{kind:"flow"}}),layout:async()=>({width:mocks.width,height:mocks.height}),docsScale:()=>1,paletteOf:()=>undefined,sourcePayload:()=>({}),toSvg:()=>`<svg width="${mocks.width}" height="${mocks.height}"></svg>`}));
 import { renderRaster, thumbnailFor } from '../src/engine.ts';
 beforeEach(()=>{mocks.width=100168;mocks.height=100094;mocks.init.mockClear();mocks.renderer.mockClear();});
 it('rejects huge images before initializing WASM or constructing a rasterizer',async()=>{

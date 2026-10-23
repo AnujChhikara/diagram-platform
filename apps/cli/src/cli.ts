@@ -12,6 +12,7 @@ import {
   layout,
   listIcons,
   listKinds,
+  paletteOf,
   canTurn,
   layoutNotes,
   readEmbeddedSource,
@@ -126,12 +127,13 @@ async function produce(compiled: Compiled, format: (typeof FORMATS)[number], opt
   const scene = await layout(compiled);
   const notes = layoutNotes(scene, canTurn(compiled)).map((note) => `layout: ${note}`);
   const payload = options.source ? sourcePayload(compiled) : undefined;
-  if (format === "svg") return { data: toSvg(scene, options.theme, { embedFonts: options.fonts, ...(payload === undefined ? {} : { metadata: payload }) }), notes };
+  const colours = paletteOf(compiled.doc.colors);
+  if (format === "svg") return { data: toSvg(scene, options.theme, { embedFonts: options.fonts, palette: colours, ...(payload === undefined ? {} : { metadata: payload }) }), notes };
   const fixedTheme = options.theme === "dark" ? "dark" : "light";
-  if (format === "pdf") return { data: await toPdf(scene, fixedTheme, options.source ? compiled.sources : undefined), notes };
-  if (format === "jpeg") return { data: toJpeg(scene, fixedTheme, options.scale), notes };
+  if (format === "pdf") return { data: await toPdf(scene, fixedTheme, options.source ? compiled.sources : undefined, colours), notes };
+  if (format === "jpeg") return { data: toJpeg(scene, fixedTheme, options.scale, colours), notes };
   const ratio = format === "docs" ? docsScale(scene.width, scene.height) : options.scale;
-  return { data: toPng(scene, fixedTheme, ratio, payload), notes };
+  return { data: toPng(scene, fixedTheme, ratio, payload, colours), notes };
 }
 
 function write(io: Io, target: string, data: string | Buffer): void {
@@ -211,7 +213,7 @@ async function checkCommand(io: Io, positionals: string[], writeFix: boolean): P
     const committed = readFileSync(svgPath, "utf8");
     const embedded = committed.includes('<metadata id="dg-source">');
     const fonts = committed.includes("@font-face");
-    const fresh = toSvg(await layout(compiled), "auto", { embedFonts: fonts, ...(embedded ? { metadata: sourcePayload(compiled) } : {}) });
+    const fresh = toSvg(await layout(compiled), "auto", { embedFonts: fonts, palette: paletteOf(compiled.doc.colors), ...(embedded ? { metadata: sourcePayload(compiled) } : {}) });
     if (committed === fresh) continue;
     if (writeFix) {
       writeFileSync(svgPath, fresh);
