@@ -8,3 +8,21 @@ export { ModelError, sourceFromModel } from "./model-io.ts";
 export { toMermaid } from "./mermaid.ts";
 export { INLINE_ENTRY, InputError, readWorkspace, type DiagramInput, type Workspace } from "./disk.ts";
 export { READABILITY_POINTS, layoutNotes, readability, type Readability } from "./readability.ts";
+export {
+  CLOUD_MAX_RASTER_PIXELS,
+  CLOUD_MAX_RASTER_SIDE,
+  effectiveScale,
+  findPreset,
+  isFormatSupported,
+  listPresets,
+  qualityPreview,
+  rasterBudgetScale,
+  resolvePreset,
+  type ExportFormat,
+  type ExportPreset,
+  type ExportQualityPreview,
+  type ExportSettings,
+  type PresetMargins,
+  type PresetOverrides,
+} from "./presets.ts";
+export { qualityReport, type QualityCategory, type QualityFinding, type QualityOptions, type QualityReport, type QualitySeverity, type QualitySummary, type QualityTarget } from "./quality.ts";
