@@ -705,8 +705,8 @@ select.select {
   margin: 6px 4px;
 }
 
-/* The footer carries the dg identity: a quiet column of links and the maker's
-   socials, then an oversized wordmark, then a hairline attribution line. */
+/* The footer carries the dg identity: oversized wordmark beside the tagline,
+   then product and maker columns, then a hairline attribution line. */
 .site-footer {
   border-top: 1px solid var(--border);
   padding-block: 72px 36px;
@@ -716,24 +716,30 @@ select.select {
 
 .site-footer .footer-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 2.4fr) repeat(2, minmax(0, 1fr));
   gap: 56px 48px;
-  align-items: start;
+  align-items: end;
 }
 
-.site-footer .footer-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
+.site-footer .footer-lead {
+  display: flex;
+  align-items: flex-end;
+  gap: 28px;
+  min-width: 0;
+}
+
+.site-footer .footer-wordmark {
+  flex: none;
   color: var(--text);
   text-decoration: none;
+  font-size: clamp(120px, 16vw, 240px);
   font-weight: 700;
-  font-size: 20px;
-  letter-spacing: -0.03em;
+  line-height: 0.72;
+  letter-spacing: -0.06em;
 }
 
 .site-footer .footer-tagline {
-  margin: 18px 0 0;
+  margin: 0;
   max-width: 36ch;
   color: var(--text-muted);
   line-height: 1.55;
@@ -767,11 +773,6 @@ select.select {
   text-decoration: underline;
 }
 
-.site-footer .footer-by {
-  margin: 0 0 14px;
-  color: var(--text-muted);
-}
-
 .site-footer .footer-social a {
   display: inline-flex;
   align-items: center;
@@ -797,28 +798,6 @@ select.select {
   color: var(--text);
 }
 
-.site-footer .footer-mark {
-  display: flex;
-  align-items: flex-end;
-  gap: 24px;
-  margin-top: 72px;
-}
-
-.site-footer .footer-wordmark {
-  font-size: clamp(84px, 17vw, 210px);
-  font-weight: 700;
-  line-height: 0.78;
-  letter-spacing: -0.05em;
-  color: var(--text);
-}
-
-.site-footer .footer-mark-note {
-  padding-bottom: 0.7em;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
 .site-footer .footer-base {
   display: flex;
   justify-content: space-between;
@@ -836,6 +815,19 @@ select.select {
   margin: 0;
 }
 
+.site-footer .footer-copy a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, var(--text) 30%, transparent);
+  text-underline-offset: 3px;
+}
+
+.site-footer .footer-copy a:hover,
+.site-footer .footer-copy a:focus-visible {
+  color: var(--text);
+  text-decoration-color: var(--text);
+}
+
 @media (max-width: 720px) {
   .site-footer {
     padding-block: 48px 28px;
@@ -846,14 +838,13 @@ select.select {
     gap: 40px;
   }
 
-  .site-footer .footer-mark {
-    margin-top: 48px;
+  .site-footer .footer-lead {
     flex-wrap: wrap;
-    gap: 12px 20px;
+    gap: 16px 20px;
   }
 
   .site-footer .footer-wordmark {
-    font-size: clamp(64px, 26vw, 140px);
+    font-size: clamp(96px, 28vw, 180px);
   }
 }
 

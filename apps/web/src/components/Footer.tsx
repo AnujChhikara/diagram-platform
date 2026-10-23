@@ -1,5 +1,5 @@
 import { AppLink } from "./AppLink.tsx";
-import { BrandMark, GithubIcon, LinkedinIcon, XIcon } from "./Icons.tsx";
+import { GithubIcon, GlobeIcon, LinkedinIcon, XIcon } from "./Icons.tsx";
 
 const PRODUCT_LINKS = [
   { href: "/editor", label: "Editor" },
@@ -10,6 +10,7 @@ const PRODUCT_LINKS = [
 ];
 
 const SOCIALS = [
+  { href: "https://anujchhikara.com", label: "Website", Icon: GlobeIcon },
   { href: "https://github.com/anujchhikara", label: "GitHub", Icon: GithubIcon },
   { href: "https://www.linkedin.com/in/anujchhikara20/", label: "LinkedIn", Icon: LinkedinIcon },
   { href: "https://twitter.com/anujchhikara07", label: "X", Icon: XIcon },
@@ -20,8 +21,7 @@ export function Footer() {
     <footer className="site-footer">
       <div className="container footer-grid">
         <div className="footer-lead">
-          <AppLink className="footer-brand" href="/" translate="no">
-            <BrandMark />
+          <AppLink className="footer-wordmark" href="/" translate="no">
             dg
           </AppLink>
           <p className="footer-tagline">Diagrams you write as text. The editor runs in your browser; signed-in diagrams are saved to the cloud so you can come back to them.</p>
@@ -39,8 +39,6 @@ export function Footer() {
         </nav>
 
         <div className="footer-social">
-          <h2 className="footer-label">Maker</h2>
-          <p className="footer-by">Built by Anuj Chhikara.</p>
           <ul>
             {SOCIALS.map(({ href, label, Icon }) => (
               <li key={href}>
@@ -55,15 +53,13 @@ export function Footer() {
         </div>
       </div>
 
-      <div className="container footer-mark">
-        <span className="footer-wordmark" aria-hidden="true">
-          dg
-        </span>
-        <span className="footer-mark-note">text in, diagrams out</span>
-      </div>
-
       <div className="container footer-base">
-        <p className="footer-copy">Anuj Chhikara</p>
+        <p className="footer-copy">
+          <a href="https://anujchhikara.com" target="_blank" rel="noopener noreferrer">
+            Anuj Chhikara
+            <span className="visually-hidden"> (opens in a new tab)</span>
+          </a>
+        </p>
         <p className="footer-license">Inter and IBM Plex Mono are used under the SIL Open Font License.</p>
       </div>
     </footer>
