@@ -17,6 +17,7 @@ import "./styles/teams.css";
 import "./styles/share.css";
 import "./styles/editor.css";
 import "./styles/app.css";
+import "./styles/account.css";
 
 const queryClient = createQueryClient();
 

@@ -21,6 +21,7 @@ export const keys = {
   shared: (token: string, viewer: string) => [scope.public, "shared", token, viewer] as const,
   private: {
     root: [scope.private] as const,
+    account: (userId: string) => [scope.private, userId, "account"] as const,
     forUser: (userId: string) => [scope.private, userId] as const,
     diagrams: (userId: string, space: string) => [scope.private, userId, "diagrams", space] as const,
     diagram: (userId: string, id: string) => [scope.private, userId, "diagram", id] as const,

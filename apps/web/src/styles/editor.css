@@ -893,3 +893,19 @@
 .files-pane:has(.space-bar) {
   grid-template-rows: auto auto minmax(0, 1fr) auto;
 }
+
+.status-bar[data-sync-error] {
+  height: auto;
+  min-height: 32px;
+  flex-wrap: wrap;
+  overflow: visible;
+  padding-block: 8px;
+  gap: 6px 12px;
+}
+.status-bar[data-sync-error] .save-state {
+  flex-basis: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.allowance-link { color: var(--text); text-underline-offset: 3px; }

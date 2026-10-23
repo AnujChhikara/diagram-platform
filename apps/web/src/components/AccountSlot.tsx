@@ -83,7 +83,7 @@ export function AccountSlot() {
   return (
     <div className="account-slot" data-state="signed-in">
       <div className="account">
-        <button className="account-trigger" type="button" aria-label={`Account: ${user.email}`} {...{ popovertarget: "account-menu" }}>
+        <button className="account-trigger" type="button" aria-label={`Account: ${user.email}`} popoverTarget="account-menu">
           <span className="avatar">
             {user.avatarUrl ? <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" /> : initials(user.name ?? "", user.email)}
           </span>
@@ -93,6 +93,9 @@ export function AccountSlot() {
             <strong>{user.name ?? user.email}</strong>
             <span>{user.email}</span>
           </div>
+          <AppLink className="account-item" href="/account">
+            Account & allowance
+          </AppLink>
           <AppLink className="account-item" href="/diagrams">
             My diagrams
           </AppLink>

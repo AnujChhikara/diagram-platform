@@ -4,7 +4,7 @@ export type Account = { id: string; email: string; name: string | null; avatarUr
 
 export type CloudStatus = { available: boolean; user: Account | null; google: boolean };
 
-export type RemoteDiagram = { id: string; name: string; kind: string; title: string | null; version: number; size: number; shared: boolean; updatedAt: number };
+export type RemoteDiagram = { id: string; name: string; kind: string; title: string | null; version: number; revision?: string; size: number; shared: boolean; updatedAt: number };
 
 export type SyncState = "saved" | "saving" | "error";
 
@@ -152,7 +152,7 @@ export function thumbUrl(diagram: RemoteDiagram): string {
   return `/api/diagrams/${diagram.id}/thumb?v=${diagram.version}-${diagram.updatedAt}`;
 }
 
-type Remote = { id: string; version: number; source: string; shared: boolean };
+type Remote = { id: string; version: number; revision?: string; source: string; shared: boolean };
 
 export class CloudSync {
   private remote = new Map<string, Remote>();
@@ -181,7 +181,7 @@ export class CloudSync {
     private readonly onConflict: () => void,
   ) {
     for (const diagram of initial.diagrams) {
-      this.remote.set(diagram.name, { id: diagram.id, version: diagram.version, source: initial.sources[diagram.name] ?? "", shared: diagram.shared });
+      this.remote.set(diagram.name, { id: diagram.id, version: diagram.version, revision: diagram.revision, source: initial.sources[diagram.name] ?? "", shared: diagram.shared });
     }
   }
 
@@ -211,6 +211,7 @@ export class CloudSync {
     this.assertActive();
     await this.flush();
     this.assertActive();
+    if (!this.isSaved(this.latest)) throw new CloudError(409, "Your latest changes are not saved. Keep this draft and resolve the save error before renaming.");
     const known = this.remote.get(from);
     if (!known) throw new CloudError(404, "save the file before renaming it");
     const result = await call<RemoteDiagram & { updated: string[] }>(`/api/diagrams/${known.id}`, { method: "PATCH", signal: this.controller.signal, body: JSON.stringify({ name: to }) });
@@ -219,7 +220,7 @@ export class CloudSync {
     this.assertActive();
     this.remote.clear();
     for (const diagram of fresh.diagrams) {
-      this.remote.set(diagram.name, { id: diagram.id, version: diagram.version, source: fresh.sources[diagram.name] ?? "", shared: diagram.shared });
+      this.remote.set(diagram.name, { id: diagram.id, version: diagram.version, revision: diagram.revision, source: fresh.sources[diagram.name] ?? "", shared: diagram.shared });
     }
     this.latest = { ...fresh.sources };
     return { files: { ...fresh.sources }, updated: result.updated };
@@ -257,13 +258,13 @@ export class CloudSync {
           const created = await createRemote(name, source, this.space, this.controller.signal);
           this.assertActive();
           mayRetry = true;
-          this.remote.set(name, { id: created.id, version: created.version, source, shared: false });
+          this.remote.set(name, { id: created.id, version: created.version, revision: created.revision, source, shared: false });
         } else if (known.source !== source) {
           const checkpoint = this.checkpoints.has(name);
-          const saved = await call<RemoteDiagram>(`/api/diagrams/${known.id}`, { method: "PUT", signal: this.controller.signal, body: JSON.stringify({ source, version: known.version, checkpoint }) });
+          const saved = await call<RemoteDiagram>(`/api/diagrams/${known.id}`, { method: "PUT", signal: this.controller.signal, body: JSON.stringify({ source, version: known.version, revision: known.revision, checkpoint }) });
           this.assertActive();
           this.checkpoints.delete(name);
-          this.remote.set(name, { ...known, version: saved.version, source });
+          this.remote.set(name, { ...known, version: saved.version, revision: saved.revision, source });
         }
       }
       for (const [name, known] of [...this.remote]) {

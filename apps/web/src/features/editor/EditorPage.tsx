@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { usePageMeta } from "../../app/meta.ts";
+import { AppLink } from "../../components/AppLink.tsx";
 import { AuthGate } from "../../components/AuthGate.tsx";
 import { mountEditor } from "../../pages/editor.ts";
 
@@ -160,6 +161,7 @@ function Workbench({ userId }: { userId: string | null }) {
           <span className="status-text">Loading…</span>
           <span className="toolbar-spacer"></span>
           <span className="save-state" hidden></span>
+          <AppLink className="allowance-link" href="/account" hidden>View daily allowance</AppLink>
           <button className="btn editor-retry" type="button" hidden onClick={() => restart((value) => value + 1)}>Retry loading workspace</button>
           <span className="status-hint">Drag nodes to move · double-click to unpin · <kbd>⌘</kbd><kbd>S</kbd> format · <kbd>Ctrl</kbd>+scroll zoom</span>
         </div>

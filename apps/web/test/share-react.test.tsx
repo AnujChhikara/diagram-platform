@@ -38,6 +38,15 @@ describe("shared diagrams", () => {
     fireEvent.click(button);
     await waitFor(() => expect(screen.getByLabelText("Route").textContent).toBe("/editor?space=&file=one-copy.dg"));
   });
+  it("refreshes allowance and personal storage after a copy even if the view was closed", async () => {
+    let reply!: (value: { name: string }) => void;
+    vi.mocked(cloud.copyShared).mockReturnValue(new Promise((resolve) => { reply = resolve; }));
+    const { client } = mount(); client.setQueryData(keys.private.account("a"), { cached: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Make a copy" }));
+    fireEvent.click(screen.getByRole("link", { name: "Docs" })); reply({ name: "copy.dg" });
+    await waitFor(() => expect(client.getQueryState(keys.private.account("a"))?.isInvalidated).toBe(true));
+    expect(screen.getByLabelText("Route").textContent).toBe("/docs");
+  });
   it("does not replay automatic copy under StrictMode", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     client.setQueryData(keys.shared("first", "a"), info);

@@ -298,18 +298,25 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
   function showSyncState(state: SyncState, detail?: string): void {
     if (!lifetime.active) return;
     saveState.hidden = false;
+    $(".status-bar").toggleAttribute("data-sync-error",state === "error");
+    const allowanceLink = root.querySelector<HTMLElement>(".allowance-link");
+    if (allowanceLink) allowanceLink.hidden = state !== "error";
+    if (state === "error") saveState.setAttribute("role","alert");
+    else saveState.removeAttribute("role");
     if (viewOnly) {
       saveState.dataset.state = "local";
       saveState.textContent = "View only";
       return;
     }
+    if (state === "error" && options.userId) ignore(options.queryClient.invalidateQueries({ queryKey: keys.private.forUser(options.userId) }));
     if (state === "saved" && sync?.isSaved(workspace.files)) {
       remoteBase = { ...workspace.files };
       try { localStorage.removeItem(draftKey); } catch { /* storage may be unavailable */ }
       ignore(options.queryClient.invalidateQueries({ queryKey: keys.private.forUser(options.userId!) }));
     }
     saveState.dataset.state = state;
-    saveState.textContent = state === "saving" ? "Saving…" : state === "saved" ? "Saved" : `Not saved: ${detail ?? "try again"}`;
+    saveState.textContent = state === "saving" ? "Saving…" : state === "saved" ? "Saved" : `Not saved: ${detail ?? "try again"}. Your unsaved text is kept on this device.`;
+    saveState.title = saveState.textContent;
   }
 
   function reloadAfterConflict(): void {
@@ -480,6 +487,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     if (!sync) return;
     if (cloudConflict) { notify("Saving is paused while this draft conflicts with cloud changes", "error"); return; }
     await lifetime.wait(sync.flush());
+    if (!sync.isSaved(workspace.files)) { notify("Save your latest changes before sharing. Your unsaved text is kept on this device.", "error"); return; }
     const id = sync.idOf(workspace.active);
     if (!id) {
       notify("Save the diagram first", "error");

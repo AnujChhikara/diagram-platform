@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { KINDS } from "@dg/model/kinds";
 import { copyShared, sharedDiagram, type SharedDiagram } from "../../shared/cloud.ts";
 import { highlightToHtml } from "../../shared/dg-language.ts";
@@ -38,6 +38,7 @@ function SharedView() {
   const { token = "" } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const session = useSessionState();
   const viewer = viewerKey(session);
   const mounted = useRef(false);
@@ -57,6 +58,7 @@ function SharedView() {
   const copy = useMutation({
     mutationFn: () => copyShared(token),
     onSuccess: ({ name }) => {
+      if (session.status === "signed-in") void queryClient.invalidateQueries({ queryKey: keys.private.forUser(session.user.id) });
       if (mounted.current) navigate(`/editor?space=&file=${encodeURIComponent(name)}`);
     },
     onError: (error: unknown) => {

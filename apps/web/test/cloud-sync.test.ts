@@ -163,3 +163,22 @@ it("serializes simultaneous flush requests behind a pending save", async () => {
   expect(sync.isSaved({"a.dg":"flow\n# latest"})).toBe(true);
   sync.dispose();
 });
+
+it("never replaces unsaved text by renaming after a rejected save",async()=>{
+ const calls=fakeServer(()=>json({error:"Daily saved edit allowance exhausted"},429));
+ const sync=new CloudSync(undefined,{diagrams:[diagram("old.dg","id")],sources:{"old.dg":"flow"}},vi.fn(),vi.fn());
+ sync.schedule({"old.dg":'flow "UNSAVED"'});
+ await expect(sync.rename("old.dg","new.dg")).rejects.toThrow(/latest changes are not saved/);
+ expect(calls.map(call=>call.method)).toEqual(["PUT"]);
+ expect(sync.isSaved({"old.dg":'flow "UNSAVED"'})).toBe(false);
+ sync.dispose();
+});
+it("passes the last acknowledged revision with every changed save",async()=>{
+ let revision="r1";
+ const calls=fakeServer(()=>json({...diagram("x.dg","id",2),revision:revision="r2"}));
+ const sync=new CloudSync(undefined,{diagrams:[{...diagram("x.dg","id",2),revision}],sources:{"x.dg":"flow"}},vi.fn(),vi.fn());
+ sync.schedule({"x.dg":'flow "one"'});await sync.flush();
+ sync.schedule({"x.dg":'flow "two"'});await sync.flush();
+ expect(calls.map(call=>call.body?.revision)).toEqual(["r1","r2"]);
+ sync.dispose();
+});

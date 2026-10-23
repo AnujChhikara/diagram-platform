@@ -11,6 +11,7 @@ export const paths = {
   agents: "/agents",
   diagrams: "/diagrams",
   teams: "/teams",
+  account: "/account",
 } as const;
 
 const ALIASES: Record<string, string> = {
@@ -19,6 +20,7 @@ const ALIASES: Record<string, string> = {
   "/agents.html": paths.agents,
   "/diagrams.html": paths.diagrams,
   "/teams.html": paths.teams,
+  "/account.html": paths.account,
   "/share.html": "/s",
   "/index.html": paths.home,
 };

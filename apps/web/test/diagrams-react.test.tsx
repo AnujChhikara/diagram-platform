@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { DiagramsPage } from "../src/features/diagrams/DiagramsPage.tsx";
 import * as cloud from "../src/shared/cloud.ts";
+import { keys } from "../src/app/keys.ts";
 import { promptDialog, confirmDialog } from "../src/shared/confirm.ts";
 
 vi.mock("../src/components/AuthGate.tsx", () => ({ AuthGate: ({ children }: { children: (user: { id: string }) => React.ReactNode }) => children({ id: "user-a" }) }));
@@ -42,6 +43,12 @@ describe("diagram library", () => {
     if (action === "Rename or move…") await waitFor(() => expect(cloud.renameRemote).toHaveBeenCalledWith("d1", "renamed.dg"));
     if (action === "Duplicate") await waitFor(() => expect(cloud.createRemote).toHaveBeenCalledWith("one-copy.dg", "flow: A -> B", undefined));
     if (action === "Delete…") await waitFor(() => expect(cloud.deleteRemote).toHaveBeenCalledWith("d1"));
+  });
+  it.each(["Duplicate", "Delete…"])("invalidates account allowance and storage after %s", async (action) => {
+    const client = mount(); client.setQueryData(keys.private.account("user-a"), { cached: true });
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for one.dg" }));
+    fireEvent.click(screen.getByRole("button", { name: action, hidden: true }));
+    await waitFor(() => expect(client.getQueryState(keys.private.account("user-a"))?.isInvalidated).toBe(true));
   });
   it("dismisses the menu outside and with Escape", async () => {
     mount();

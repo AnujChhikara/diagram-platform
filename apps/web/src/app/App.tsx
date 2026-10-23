@@ -10,6 +10,7 @@ const HomePage = lazy(() => import("../features/home/HomePage.tsx").then((m) => 
 const DocsPage = lazy(() => import("../features/docs/DocsPage.tsx").then((m) => ({ default: m.DocsPage })));
 const AgentsPage = lazy(() => import("../features/agents/AgentsPage.tsx").then((m) => ({ default: m.AgentsPage })));
 const DiagramsPage = lazy(() => import("../features/diagrams/DiagramsPage.tsx").then((m) => ({ default: m.DiagramsPage })));
+const AccountPage = lazy(() => import("../features/account/AccountPage.tsx").then((m) => ({ default: m.AccountPage })));
 const TeamsPage = lazy(() => import("../features/teams/TeamsPage.tsx").then((m) => ({ default: m.TeamsPage })));
 const SharePage = lazy(() => import("../features/share/SharePage.tsx").then((m) => ({ default: m.SharePage })));
 const EditorPage = lazy(() => import("../features/editor/EditorPage.tsx").then((m) => ({ default: m.EditorPage })));
@@ -64,6 +65,7 @@ export function App() {
           <Route path={paths.docs} element={<DocsPage />} />
           <Route path={paths.agents} element={<AgentsPage />} />
           <Route path={paths.diagrams} element={<DiagramsPage />} />
+          <Route path={paths.account} element={<AccountPage />} />
           <Route path={paths.teams} element={<TeamsPage />} />
           <Route path="/s/:token" element={<SharePage />} />
           <Route path={paths.editor} element={<EditorPage />} />
@@ -72,6 +74,7 @@ export function App() {
           <Route path="/docs.html" element={<LegacyRedirect to={paths.docs} />} />
           <Route path="/agents.html" element={<LegacyRedirect to={paths.agents} />} />
           <Route path="/diagrams.html" element={<LegacyRedirect to={paths.diagrams} />} />
+          <Route path="/account.html" element={<LegacyRedirect to={paths.account} />} />
           <Route path="/teams.html" element={<LegacyRedirect to={paths.teams} />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

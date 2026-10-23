@@ -108,6 +108,7 @@ function Diagrams({ userId }: { userId: string }) {
 
   const invalidate = (): void => {
     void queryClient.invalidateQueries({ queryKey: keys.private.diagrams(userId, space || "personal") });
+    void queryClient.invalidateQueries({ queryKey: keys.private.account(userId) });
   };
 
   const share = useMutation({
