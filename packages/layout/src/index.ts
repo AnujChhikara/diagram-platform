@@ -15,3 +15,4 @@ export { applyPins, orthogonalRoute } from "./pins.ts";
 export { routeAround, routeHits, type Side } from "./router.ts";
 export { WRAP_WIDTH, wrapRows } from "./wrap.ts";
 export { layoutGit } from "./git.ts";
+export { layoutPlot } from "./plot.ts";

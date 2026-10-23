@@ -107,6 +107,7 @@ function endMarker(name: string, marker: { body: string; hollow?: boolean }, atS
 }
 
 function renderItem(item: SceneItem): string {
+  if (item.kind === "path") return `<path class="tone-${item.tone}-solid" transform="translate(${num(item.x)} ${num(item.y)})" d="${escape(item.path)}" fill-opacity="${num(item.opacity ?? 1)}"/>`;
   if (item.kind === "shape") return renderShape(item);
   if (item.kind === "line") return renderLine(item);
   if (item.kind === "band") return renderBand(item);

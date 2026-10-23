@@ -35,6 +35,7 @@ export type ShapeKind =
   | "connector";
 
 export type Role =
+  | "series"
   | "title"
   | "participant"
   | "participant-label"
@@ -149,7 +150,8 @@ export type LineItem = {
   owner?: string;
 };
 
-export type SceneItem = ShapeItem | TextItem | LineItem | BandItem;
+export type PathItem={kind:"path";role:Role;x:number;y:number;width:number;height:number;path:string;tone:number;opacity?:number};
+export type SceneItem = ShapeItem | TextItem | LineItem | BandItem | PathItem;
 
 export type Handle = { id: string; label: string; x: number; y: number; width: number; height: number; group: boolean; pinned: boolean; descendants?: string[]; frameHeight?: number };
 
@@ -179,7 +181,7 @@ export function isEmpty(bounds: Bounds): boolean {
 }
 
 export function itemBounds(item: SceneItem): Bounds {
-  if (item.kind === "shape") {
+  if (item.kind === "shape" || item.kind === "path") {
     return { minX: item.x, minY: item.y, maxX: item.x + item.width, maxY: item.y + item.height };
   }
   if (item.kind === "band") {

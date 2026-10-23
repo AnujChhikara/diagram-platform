@@ -1940,6 +1940,38 @@
         "minNodes": 6,
         "mustUse": []
       }
+    },
+    {
+      "id": "chart-revenue",
+      "prompt": "Create a bar chart titled Revenue. Categories Jan, Feb, Mar have Sales 10, 20, 30 and Costs 8, 12, 15. Label the axes Month and Amount and use unit USD.",
+      "expectedKind": "chart",
+      "checks": {
+        "requiredLabels": [
+          "Revenue",
+          "Jan",
+          "Sales",
+          "Costs",
+          "Amount",
+          "USD"
+        ],
+        "minNodes": 0,
+        "mustUse": []
+      }
+    },
+    {
+      "id": "chart-scatter",
+      "prompt": "Create a scatter chart titled Latency. Series Measured has numeric points (1,10), (2,25), (4,40). Label the axes Requests and Milliseconds. Do not treat x positions as categories.",
+      "expectedKind": "chart",
+      "checks": {
+        "requiredLabels": [
+          "Latency",
+          "Measured",
+          "Requests",
+          "Milliseconds"
+        ],
+        "minNodes": 0,
+        "mustUse": []
+      }
     }
   ]
 }

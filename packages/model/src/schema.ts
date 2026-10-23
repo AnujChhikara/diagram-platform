@@ -1,3 +1,4 @@
+import { Chart } from "./plot.ts";
 import { z } from "zod";
 
 export const MODEL_VERSION = "dg/1";
@@ -19,7 +20,7 @@ export const DIAGRAM_KINDS = [
   "quadrant",
   "sankey",
   "venn",
-  "usecase", "deployment", "network", "dfd", "tree", "wbs", "git",
+  "usecase", "deployment", "network", "dfd", "tree", "wbs", "git", "chart",
 ] as const;
 
 export const NODE_TYPES = [
@@ -181,6 +182,7 @@ export const Document = z.object({
   steps: z.array(Step).optional(),
   view: View.optional(),
   layout: Layout.optional(),
+  chart: Chart.optional(),
   meta: z.record(z.string(), z.string()).optional(),
   comments: z
     .object({ top: Comments, head: Comments, layout: Comments, end: Comments })

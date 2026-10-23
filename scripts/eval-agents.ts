@@ -123,6 +123,8 @@ function haystack(graph: Graph): string {
     if (step.kind === "note") parts.push(step.text);
     if (step.kind === "fragment") parts.push(...step.branches.map((branch) => branch.guard ?? ""));
   }
+  const chart=graph.doc.chart;
+  if(chart)parts.push(...(chart.categories??[]),chart.xLabel??"",chart.yLabel??"",chart.unit??"",...chart.series.flatMap(s=>[s.id,s.label??"",JSON.stringify(s.values??s.points)]));
   parts.push(...Object.values(graph.doc.meta ?? {}));
   if (graph.doc.title !== undefined) parts.push(graph.doc.title);
   return parts.join("\n").toLowerCase();

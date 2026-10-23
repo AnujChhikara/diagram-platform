@@ -28,6 +28,7 @@ export function print(doc: Document): string {
 
 function bodySections(doc: Document): string[][] {
   const spec = KINDS[doc.kind];
+  if (spec.syntax === "plot") return [plotLines(doc)];
   if (spec.syntax === "outline") return [topicLines(doc)];
   if (spec.syntax === "schedule") return ganttSections(doc);
   if (spec.syntax === "events") return eventSections(doc);
@@ -264,4 +265,16 @@ function layoutLines(doc: Document): string[] {
   for (const [id, pin] of Object.entries(layout.pins)) lines.push(`pin ${id} ${pin.x} ${pin.y}`);
   for (const rank of layout.ranks) lines.push(`rank same ${rank.join(" ")}`);
   return lines;
+}
+
+function plotLines(doc:Document):string[]{
+ const chart=doc.chart;if(!chart)return [];
+ return [
+  `plot ${chart.type}`,
+  ...(chart.categories?[`categories ${JSON.stringify(chart.categories)}`]:[]),
+  ...(chart.xLabel!==undefined?[`x-axis ${JSON.stringify(chart.xLabel)}`]:[]),
+  ...(chart.yLabel!==undefined?[`y-axis ${JSON.stringify(chart.yLabel)}`]:[]),
+  ...(chart.unit!==undefined?[`unit ${JSON.stringify(chart.unit)}`]:[]),
+  ...chart.series.flatMap(s=>commented(s,`series ${s.id}${s.label!==undefined?' '+quote(s.label):''} ${JSON.stringify(s.points??s.values??[])}`)),
+ ];
 }

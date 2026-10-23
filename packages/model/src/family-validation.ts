@@ -1,3 +1,4 @@
+import { chartIssues } from "./plot.ts";
 import { KINDS } from './kinds.ts';
 import type { Document, Node } from './schema.ts';
 
@@ -5,6 +6,11 @@ export type FamilyIssue={id?:string;message:string};
 const NEW_GRAPH=new Set(['usecase','deployment','network','dfd','tree','wbs','git']);
 /** Semantic checks shared by DSL and JSON authoring, before formatting/layout. */
 export function familyIssues(doc:Document, external:ReadonlySet<string>=new Set(), unresolved=false):FamilyIssue[]{
+ if(doc.kind==='chart')return [
+  ...(doc.nodes.length||doc.edges.length||doc.uses.length?[{message:'chart data belongs in the chart payload; nodes, edges and use are not supported'}]:[]),
+  ...(doc.chart?chartIssues(doc.chart).map(message=>({message})):[])
+ ];
+ if(doc.chart)return [{message:'chart payload is only allowed in a chart diagram'}];
  if(!NEW_GRAPH.has(doc.kind))return [];
  const issues:FamilyIssue[]=[];
  const add=(message:string,id?:string)=>issues.push(id?{message,id}:{message});

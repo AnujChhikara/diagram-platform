@@ -2,11 +2,11 @@ import { STRUCTURED_PROFILES } from "./structured-profiles.ts";
 import { GRAPH_PROFILES } from "./graph-profiles.ts";
 import type { DiagramKind, Direction, NodeType } from "./schema.ts";
 
-export type Syntax = "graph" | "sequence" | "records" | "outline" | "schedule" | "events" | "chart" | "flows" | "sets";
+export type Syntax = "plot" | "graph" | "sequence" | "records" | "outline" | "schedule" | "events" | "chart" | "flows" | "sets";
 
 export type RelationStyle = "arrows" | "er" | "uml" | "none";
 
-export type LayoutEngine = "git" | "hierarchy" | "layered" | "sequence" | "mindmap" | "orgchart" | "gantt" | "lanes" | "timeline" | "quadrant" | "sankey" | "venn";
+export type LayoutEngine = "plot" | "git" | "hierarchy" | "layered" | "sequence" | "mindmap" | "orgchart" | "gantt" | "lanes" | "timeline" | "quadrant" | "sankey" | "venn";
 
 export type KindSpec = {
   kind: DiagramKind;

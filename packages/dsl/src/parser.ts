@@ -1,3 +1,4 @@
+import { plotLine, PlotError } from "./plot.ts";
 import {
   familyIssues,
   DIAGRAM_KINDS,
@@ -15,6 +16,7 @@ import {
   isRecordType,
   nextEdgeId,
   nodeTypeAllowed,
+  type ChartSeries,
   type DiagramKind,
   type Direction,
   type Document,
@@ -91,6 +93,8 @@ class Parser {
   private sectionCount = 0;
   private pending: string[] = [];
   private createdStep: Step | undefined;
+  private createdSeries: ChartSeries | undefined;
+  private plotSeen = false;
 
   constructor(options: ParseOptions) {
     this.options = options;
@@ -131,6 +135,7 @@ class Parser {
 
   private mark(): Mark {
     this.createdStep = undefined;
+    this.createdSeries = undefined;
     return {
       headerSeen: this.headerSeen,
       nodes: this.doc.nodes.length,
@@ -157,7 +162,7 @@ class Parser {
     const node = this.doc.nodes.slice(mark.nodes).find((item) => !item.implicit);
     const edge = this.doc.edges[mark.edges];
     const prefersEdge = this.spec().syntax === "flows";
-    const target = field ?? this.createdStep ?? (prefersEdge ? (edge ?? node) : (node ?? edge));
+    const target = field ?? this.createdSeries ?? this.createdStep ?? (prefersEdge ? (edge ?? node) : (node ?? edge));
     if (target) {
       target.comments = [...(target.comments ?? []), ...comments];
       return;
@@ -207,6 +212,13 @@ class Parser {
       return;
     }
     const spec = this.spec();
+    if(spec.syntax === "plot") {
+      try {
+        if(/^\s*plot\b/.test(cursor.text)){if(this.plotSeen)throw new PlotError('duplicate plot');this.plotSeen=true;}
+        this.createdSeries=plotLine(this.doc,cursor);
+      } catch(error){ if(!(error instanceof PlotError))throw error; this.fail(ErrorCode.BadValue,error.message,{line:cursor.line,column:1,length:cursor.text.length}); }
+      return;
+    }
     if (spec.syntax === "outline" && !this.inLayout) {
       this.topic(cursor);
       return;
