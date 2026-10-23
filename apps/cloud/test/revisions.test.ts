@@ -143,3 +143,39 @@ describe("semantic diff", () => {
     expect(await semanticDiff(env, "u:alice", "bad.dg", "model", "not a kind")).toBeUndefined();
   });
 });
+
+describe('concurrent idempotency receipts', () => {
+ it('returns one result and charges once when two identical create requests overlap', async () => {
+   const results = await Promise.all([
+     createDiagram(env, user, 'u:alice', 'same.dg', 'flow', 'same-request'),
+     createDiagram(env, user, 'u:alice', 'same.dg', 'flow', 'same-request'),
+   ]);
+   expect(results[0]!.id).toBe(results[1]!.id);
+   expect((await accountSummary(env, user)).usage.newDiagrams.used).toBe(1);
+ });
+ it('rolls back a concurrent request that reuses a key with different input', async () => {
+   const results = await Promise.allSettled([
+     createDiagram(env, user, 'u:alice', 'one.dg', 'flow', 'one-key'),
+     createDiagram(env, user, 'u:alice', 'two.dg', 'flow', 'one-key'),
+   ]);
+   expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+   expect(results.find((result) => result.status === 'rejected')).toMatchObject({ reason: { status: 409 } });
+   expect((await accountSummary(env, user)).usage.newDiagrams.used).toBe(1);
+ });
+});
+it('commits conditional update receipts atomically during overlapping retries', async () => {
+ const row = await createDiagram(env,user,'u:alice','retry-update.dg','flow');
+ const results = await Promise.all([
+   persistDiagram(env,user,row.id,'flow "New"',row.version,true,row.revision,'retry-update'),
+   persistDiagram(env,user,row.id,'flow "New"',row.version,true,row.revision,'retry-update'),
+ ]);
+ expect(results[0]!.revision).toBe(results[1]!.revision);
+ expect((await accountSummary(env,user)).usage.savedEdits.used).toBe(1);
+});
+it('allows reuse after a retry receipt expires', async () => {
+ await createDiagram(env,user,'u:alice','old-retry.dg','flow','expired-key');
+ await env.DB.prepare("UPDATE idempotency_keys SET expires_at=0 WHERE key='expired-key'").run();
+ const next=await createDiagram(env,user,'u:alice','new-retry.dg','flow','expired-key');
+ expect(next.name).toBe('new-retry.dg');
+ expect((await accountSummary(env,user)).usage.newDiagrams.used).toBe(2);
+});

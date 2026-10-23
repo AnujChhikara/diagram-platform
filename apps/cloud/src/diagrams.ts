@@ -1,6 +1,7 @@
-import { compile, dependencyDigest, moveFile } from "@dg/core/portable";
+import { sha256 } from "./crypto.ts";
+import { compile, moveFile } from "@dg/core/portable";
 import type { Document, Edge, Node } from "@dg/model";
-import { auditWrite, checkIdempotency, recordIdempotency, type AuditOperation, type AuditResult } from "./audit.ts";
+import { auditWrite, checkIdempotency, idempotencyStatements, recordIdempotency, type AuditOperation, type AuditResult } from "./audit.ts";
 import { usageDay, writeError } from "./accounts.ts";
 import { randomToken } from "./crypto.ts";
 import type { Env, User } from "./env.ts";
@@ -15,31 +16,6 @@ export const KEEP_VERSIONS = 50;
 const COALESCE_MS = 2 * 60 * 1000;
 const NAME = /^(?:[A-Za-z0-9][\w.-]{0,40}\/){0,4}[A-Za-z0-9][\w.-]{0,78}\.dg$/;
 const HEADER = /^\s*([a-z][a-z0-9]*)(?:\s+"([^"]*)")?/;
-
-async function digestFor(files: Record<string, string>, entry: string): Promise<string | null> {
-  try {
-    return (await dependencyDigest(files, entry)) ?? null;
-  } catch {
-    return null;
-  }
-}
-
-export type VersionInfo = { version: number; size: number; createdAt: number; sourceKey: string | null; dependencyDigest: string | null };
-
-export async function versionInfo(env: Env, id: string, version: number): Promise<VersionInfo | undefined> {
-  const row = await env.DB.prepare("SELECT version, size, created_at, source_key, dependency_digest FROM diagram_versions WHERE diagram_id = ? AND version = ?")
-    .bind(id, version)
-    .first<{ version: number; size: number; created_at: number; source_key: string | null; dependency_digest: string | null }>();
-  if (!row) return undefined;
-  return { version: row.version, size: row.size, createdAt: row.created_at, sourceKey: row.source_key, dependencyDigest: row.dependency_digest };
-}
-
-/** A row-like snapshot for a specific revision, usable by the render cache. */
-export async function versionRow(env: Env, row: DiagramRow, version: number): Promise<DiagramRow & { dependency_digest: string | null }> {
-  const info = await versionInfo(env, row.id, version);
-  if (!info) throw new HttpError(404, "version not found");
-  return { ...row, version: info.version, source_key: info.sourceKey, dependency_digest: info.dependencyDigest };
-}
 
 export type DiagramRow = {
   id: string;
@@ -77,32 +53,30 @@ export type SemanticNodeChange = { id: string; type: string };
 export type SemanticEdgeChange = { key: string; from: string; to: string };
 
 export type SemanticDiff = {
+  changedSections: string[];
+  truncated: boolean;
   nodes: { added: SemanticNodeChange[]; removed: SemanticNodeChange[]; changed: SemanticNodeChange[] };
   edges: { added: SemanticEdgeChange[]; removed: SemanticEdgeChange[]; changed: SemanticEdgeChange[] };
 };
 
 const DIFF_LIMIT = 50;
 
-function nodeFingerprint(node: Node): string {
-  return JSON.stringify([
-    node.type,
-    node.label,
-    node.parent,
-    node.icon,
-    node.fields?.map((field) => field.name),
-    Object.entries(node.attrs).sort(),
-  ]);
+function fingerprint(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(fingerprint).join(",")}]`;
+  return `{${Object.entries(value as Record<string, unknown>).filter(([key]) => key !== "comments").sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, item]) => `${JSON.stringify(key)}:${fingerprint(item)}`).join(",")}}`;
 }
+function nodeFingerprint(node: Node): string { return fingerprint(node); }
 
 function edgeKey(edge: Edge): string {
-  return `${edge.from} -> ${edge.to}`;
+  return edge.id;
 }
 
 function edgeFingerprint(edge: Edge): string {
-  return JSON.stringify([edge.label, edge.style, edge.ends]);
+  return fingerprint(edge);
 }
 
-function documentDiff(before: Document, after: Document): SemanticDiff {
+export function documentDiff(before: Document, after: Document): SemanticDiff {
   const beforeNodes = new Map(before.nodes.map((node) => [node.id, node]));
   const afterNodes = new Map(after.nodes.map((node) => [node.id, node]));
   const nodes: SemanticDiff["nodes"] = { added: [], removed: [], changed: [] };
@@ -136,6 +110,8 @@ function documentDiff(before: Document, after: Document): SemanticDiff {
   }
 
   return {
+    changedSections: (["kind", "title", "uses", "steps", "view", "colors", "layout", "chart", "meta"] as const).filter((key) => fingerprint(before[key]) !== fingerprint(after[key])),
+    truncated: [...Object.values(nodes), ...Object.values(edges)].some((changes) => changes.length > DIFF_LIMIT),
     nodes: { added: nodes.added.slice(0, DIFF_LIMIT), removed: nodes.removed.slice(0, DIFF_LIMIT), changed: nodes.changed.slice(0, DIFF_LIMIT) },
     edges: { added: edges.added.slice(0, DIFF_LIMIT), removed: edges.removed.slice(0, DIFF_LIMIT), changed: edges.changed.slice(0, DIFF_LIMIT) },
   };
@@ -253,7 +229,8 @@ export async function createDiagrams(env: Env, user: User, space: string, files:
   await requireRole(env, user, space, "write");
   if (!files.length) return [];
   if (files.length > MAX_DIAGRAMS_PER_SPACE) throw new HttpError(409, `a workspace can hold up to ${MAX_DIAGRAMS_PER_SPACE} diagrams`);
-  const cached = await checkIdempotency(env, user.id, idempotencyKey, "create");
+  const requestHash = await sha256(JSON.stringify([space, files]));
+  const cached = await checkIdempotency(env, user.id, idempotencyKey, "create", requestHash);
   if (cached) return cached as DiagramSummary[];
   const now = Date.now();
   const rows = files.map(([name, source]) => {
@@ -261,47 +238,51 @@ export async function createDiagrams(env: Env, user: User, space: string, files:
     const id = crypto.randomUUID();
     return { id, source, name, key: `users/${user.id}/diagrams/${id}/v1-${crypto.randomUUID()}.dg`, size: new TextEncoder().encode(source).length, ...diagramHeader(source) };
   });
+  const summaries = rows.map(row => summary({ ...row, user_id: user.id, space, version: 1, source_key: row.key, share_token: null, created_at: now, updated_at: now }));
   try {
     // Write immutable candidates first: storage failures never reach accounting.
     for (const row of rows) await env.BUCKET.put(row.key, row.source, { httpMetadata: { contentType: "text/plain; charset=utf-8" } });
     const { day } = usageDay();
-    await env.DB.batch(rows.flatMap(row => [
+    await env.DB.batch([...rows.flatMap(row => [
       env.DB.prepare("INSERT INTO diagrams (id,user_id,space,name,kind,title,version,size,created_at,updated_at,source_key,write_actor,write_day) VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?)")
         .bind(row.id,user.id,space,row.name,row.kind,row.title,row.size,now,now,row.key,user.id,day),
       env.DB.prepare("INSERT INTO diagram_versions (diagram_id,version,size,created_at,source_key) VALUES (?,1,?,?,?)").bind(row.id,row.size,now,row.key),
-    ]));
+    ]), ...idempotencyStatements(env,user.id,idempotencyKey,"create",summaries.map((item) => item.id).join(","),summaries,requestHash)]);
   } catch (error) {
     await discardCandidates(env, rows.map(row => row.key));
+    const replay = await checkIdempotency(env,user.id,idempotencyKey,"create",requestHash);
+    if (replay !== undefined) return replay as DiagramSummary[];
     writeError(error);
   }
   // A queue outage must not tell the client a committed save failed and invite a retry.
   for (const row of rows) await env.JOBS.send({ type: "render", diagramId: row.id, version: 1 }).catch(error => console.error("render enqueue failed", error));
-  const summaries = rows.map(row => summary({ ...row, user_id: user.id, space, version: 1, source_key: row.key, share_token: null, created_at: now, updated_at: now }));
   for (const row of rows) {
     await auditWrite(env, { actor: user.id, operation: "create", resource: row.id, space, revisionBefore: null, revisionAfter: row.key, result: "success", idempotencyKey });
   }
-  await recordIdempotency(env, user.id, idempotencyKey, "create", summaries.map((s) => s.id).join(","), summaries);
   return summaries;
 }
 
-async function revisionConflict(env: Env, row: DiagramRow, source: string): Promise<RevisionConflictError> {
-  const diff = await compileDiff(env, row.space, row.name, await readCurrent(env, row), source);
-  return new RevisionConflictError(sourceRevision(row), row.version, diff);
+async function revisionConflict(env: Env, user: User, row: DiagramRow, source: string): Promise<RevisionConflictError> {
+  const current = await access(env,user,row.id,"write");
+  let diff: SemanticDiff | undefined;
+  try { diff = await compileDiff(env, current.space, current.name, await readCurrent(env, current), source); } catch { /* A concurrent coalesced save may retire this source; return the safe conflict without a diff. */ }
+  return new RevisionConflictError(sourceRevision(current), current.version, diff);
 }
 
 export async function saveDiagram(env: Env, user: User, id: string, source: string, baseVersion: unknown, checkpoint = false, expectedRevision?: unknown, idempotencyKey?: unknown, operation: AuditOperation = "update"): Promise<DiagramSummary> {
   const row = await access(env, user, id, "write");
-  const cached = await checkIdempotency(env, user.id, idempotencyKey, operation);
+  const requestHash = await sha256(JSON.stringify([id, source, checkpoint, expectedRevision]));
+  const cached = await checkIdempotency(env, user.id, idempotencyKey, operation, requestHash);
   if (cached) return cached as DiagramSummary;
   const hasVersion = typeof baseVersion === "number";
   const hasRevision = expectedRevision !== undefined;
-  if (hasVersion && baseVersion !== row.version) throw await revisionConflict(env, row, source);
+  if (hasVersion && baseVersion !== row.version) throw await revisionConflict(env, user, row, source);
   if (row.source_key !== null && !hasRevision) throw new HttpError(409, "reload this diagram and include its latest revision before saving");
-  if (hasRevision && expectedRevision !== sourceRevision(row)) throw await revisionConflict(env, row, source);
+  if (hasRevision && expectedRevision !== sourceRevision(row)) throw await revisionConflict(env, user, row, source);
   readSource(source);
   if (await readCurrent(env, row) === source) {
     await auditWrite(env, { actor: user.id, operation, resource: id, space: row.space, revisionBefore: sourceRevision(row), revisionAfter: sourceRevision(row), result: "unchanged", idempotencyKey });
-    await recordIdempotency(env, user.id, idempotencyKey, operation, id, summary(row));
+    await recordIdempotency(env, user.id, idempotencyKey, operation, id, summary(row), requestHash);
     return summary(row);
   }
   const beforeRevision = sourceRevision(row);
@@ -311,6 +292,7 @@ export async function saveDiagram(env: Env, user: User, id: string, source: stri
   const coalesce = hasRevision && !checkpoint && now - row.updated_at < COALESCE_MS && row.version > 1;
   const version = coalesce ? row.version : row.version + 1;
   const key = `users/${row.user_id}/diagrams/${id}/v${version}-${crypto.randomUUID()}.dg`;
+  const result = summary({ ...row, kind, title, version, size, updated_at: now, source_key: key });
   try {
     await env.BUCKET.put(key, source, { httpMetadata: { contentType: "text/plain; charset=utf-8" } });
     const [update] = await env.DB.batch([
@@ -320,18 +302,23 @@ export async function saveDiagram(env: Env, user: User, id: string, source: stri
       env.DB.prepare(`INSERT INTO diagram_versions (diagram_id,version,size,created_at,source_key)
         SELECT id,version,size,updated_at,source_key FROM diagrams WHERE id=? AND source_key=?
         ON CONFLICT(diagram_id,version) DO UPDATE SET size=excluded.size,created_at=excluded.created_at,source_key=excluded.source_key`).bind(id,key),
+      ...idempotencyStatements(env,user.id,idempotencyKey,operation,id,result,requestHash,{id,key}),
     ]);
-    if (!update?.meta.changes) throw await revisionConflict(env, row, source);
+    if (!update?.meta.changes) {
+      const replay = await checkIdempotency(env,user.id,idempotencyKey,operation,requestHash);
+      if (replay !== undefined) { await discardCandidates(env,[key]); return replay as DiagramSummary; }
+      throw await revisionConflict(env, user, row, source);
+    }
   } catch (error) {
     await discardCandidates(env, [key]);
+    const replay = await checkIdempotency(env,user.id,idempotencyKey,operation,requestHash);
+    if (replay !== undefined) return replay as DiagramSummary;
     writeError(error);
   }
   if (coalesce) await env.BUCKET.delete(row.source_key ?? sourceKey(row, row.version)).catch(() => {});
   await env.JOBS.send({ type: "render", diagramId: id, version }).catch(error => console.error("render enqueue failed", error));
   if (!coalesce && version > KEEP_VERSIONS) await env.JOBS.send({ type: "prune", diagramId: id, userId: row.user_id }).catch(error => console.error("prune enqueue failed", error));
-  const result = summary({ ...row, kind, title, version, size, updated_at: now, source_key: key });
   await auditWrite(env, { actor: user.id, operation, resource: id, space: row.space, revisionBefore: beforeRevision, revisionAfter: key, result: "success", idempotencyKey });
-  await recordIdempotency(env, user.id, idempotencyKey, operation, id, result);
   return result;
 }
 
