@@ -23,3 +23,5 @@ export {
   type PresetMargins,
   type PresetOverrides,
 } from "./presets.ts";
+
+export { qualityReport, type QualityReport, type QualityOptions, type QualityTarget } from "./quality.ts";

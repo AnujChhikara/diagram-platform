@@ -26,3 +26,4 @@ export {
   type PresetOverrides,
 } from "./presets.ts";
 export { qualityReport, type QualityCategory, type QualityFinding, type QualityOptions, type QualityReport, type QualitySeverity, type QualitySummary, type QualityTarget } from "./quality.ts";
+export { dependencyDigest, renderIdentityHash, RENDERER_VERSION, type RenderIdentity } from "./render-identity.ts";
