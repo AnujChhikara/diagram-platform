@@ -1,6 +1,6 @@
 import { encodeSource } from "@dg/export/source";
 import { KINDS } from "@dg/model";
-import { layoutPlot, layoutGit, layoutGantt, layoutGraph, layoutLanes, layoutMindmap, layoutOrgChart, layoutQuadrant, layoutSankey, layoutSequence, layoutTimeline, layoutVenn, type Scene } from "@dg/layout";
+import { layoutBoard, layoutPlot, layoutGit, layoutGantt, layoutGraph, layoutLanes, layoutMindmap, layoutOrgChart, layoutQuadrant, layoutSankey, layoutSequence, layoutTimeline, layoutVenn, type Scene } from "@dg/layout";
 import type { Compiled } from "./workspace.ts";
 import { renderSvg, type Theme } from "@dg/render";
 
@@ -15,6 +15,7 @@ export function canTurn(compiled: Compiled): boolean {
 export async function layout(compiled: Compiled): Promise<Scene> {
   const { doc, used } = compiled;
   const engine = KINDS[doc.kind].layout;
+  if (engine === "board") return layoutBoard(doc);
   if (engine === "plot") return layoutPlot(doc);
   if (engine === "git") return layoutGit(doc);
   if (engine === "sequence") return layoutSequence(doc, { nodes: used.nodes });

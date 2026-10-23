@@ -82,6 +82,35 @@ Example:
     user -> login "Credentials"
     login -> sessions "Session token"
 
+## Kanban board: kanban
+Work cards grouped into columns, with owners and priorities.
+Node types: column (a Kanban column), card (a work card).
+column todo "To do" { card task "Task" owner=Anuj priority=high } uses ordinary multiline braces.
+Every card belongs directly to a column. priority is low, normal or high; owner is optional. Columns follow declaration order. At most 100 cards and 20 columns.
+Example:
+    kanban "Release"
+    column todo "To do" {
+      card api "Build API" owner=Anuj priority=high
+    }
+    column done "Done" {
+      card docs "Write docs" owner=Team priority=low
+    }
+
+## User journey: journey
+Ordered stages and actions, with actors and experience scores.
+Node types: stage (a source or destination of a Sankey flow), action (a journey action with actor and score).
+stage signup "Sign up" { action form "Complete form" actor=Customer score=2 } uses multiline braces.
+Every action belongs directly to a stage and has actor= plus an integer score=1..5 (higher is better). Stages/actions follow declaration order. At most 100 actions and 20 stages.
+Example:
+    journey "Onboarding"
+    stage signup "Sign up" {
+      action form "Complete form" actor=Customer score=2
+      action verify "Verify email" actor=Customer score=4
+    }
+    stage start "First use" {
+      action diagram "Save first diagram" actor=Customer score=5
+    }
+
 ## Data chart: chart
 Bar, line, area, scatter, pie or donut charts from explicit typed data.
 Node types: point (an item placed on a quadrant chart).

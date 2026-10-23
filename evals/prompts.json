@@ -1972,6 +1972,71 @@
         "minNodes": 0,
         "mustUse": []
       }
+    },
+    {
+      "id": "kanban-release",
+      "prompt": "Create a Release Kanban board. To do contains Build API owned by Anuj with high priority. Done contains Write docs owned by Team with low priority.",
+      "expectedKind": "kanban",
+      "checks": {
+        "requiredLabels": [
+          "Release",
+          "To do",
+          "Build API",
+          "Anuj",
+          "Done",
+          "Write docs"
+        ],
+        "minNodes": 4,
+        "mustUse": []
+      }
+    },
+    {
+      "id": "kanban-support",
+      "prompt": "Create a Support Kanban board with Incoming, Investigating and Resolved columns. Add Login bug in Incoming owned by Ops with high priority, and Billing issue in Investigating owned by Support.",
+      "expectedKind": "kanban",
+      "checks": {
+        "requiredLabels": [
+          "Support",
+          "Incoming",
+          "Investigating",
+          "Resolved",
+          "Login bug",
+          "Billing issue"
+        ],
+        "minNodes": 4,
+        "mustUse": []
+      }
+    },
+    {
+      "id": "journey-signup",
+      "prompt": "Map Onboarding as a user journey. In Sign up, Customer completes a form with score 2 and verifies email with score 4. In First use, Customer saves a first diagram with score 5.",
+      "expectedKind": "journey",
+      "checks": {
+        "requiredLabels": [
+          "Onboarding",
+          "Sign up",
+          "Customer",
+          "First use"
+        ],
+        "minNodes": 4,
+        "mustUse": []
+      }
+    },
+    {
+      "id": "journey-checkout",
+      "prompt": "Map Checkout as a user journey with Browse, Pay and Confirm stages. Buyer searches products (score 4), enters card details (score 2), and receives a receipt (score 5).",
+      "expectedKind": "journey",
+      "checks": {
+        "requiredLabels": [
+          "Checkout",
+          "Browse",
+          "Pay",
+          "Confirm",
+          "Buyer"
+        ],
+        "minNodes": 4,
+        "mustUse": []
+      }
     }
   ]
 }

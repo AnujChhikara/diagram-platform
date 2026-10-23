@@ -3,7 +3,7 @@ import { KINDS } from './kinds.ts';
 import type { Document, Node } from './schema.ts';
 
 export type FamilyIssue={id?:string;message:string};
-const NEW_GRAPH=new Set(['usecase','deployment','network','dfd','tree','wbs','git']);
+const NEW_GRAPH=new Set(['usecase','deployment','network','dfd','tree','wbs','git','kanban','journey']);
 /** Semantic checks shared by DSL and JSON authoring, before formatting/layout. */
 export function familyIssues(doc:Document, external:ReadonlySet<string>=new Set(), unresolved=false):FamilyIssue[]{
  if(doc.kind==='chart')return [
@@ -36,6 +36,20 @@ export function familyIssues(doc:Document, external:ReadonlySet<string>=new Set(
    if(a&&b&&(a.type==='trust'||b.type==='trust'||(a.type!=='process'&&b.type!=='process')))add('a data flow must connect through a process, not a trust boundary',e.from);
   }
   if(doc.kind==='usecase'&&(e.label==='include'||e.label==='extend')&&(a?.type!=='usecase'||b?.type!=='usecase'))add('include/extend must link two use cases',e.from);
+ }
+ if(doc.kind==='kanban'||doc.kind==='journey'){
+  const boardType=doc.kind==='kanban'?'column':'stage',cardType=doc.kind==='kanban'?'card':'action';
+  if(doc.nodes.filter(n=>n.type===cardType).length>100)add('at most 100 cards/actions');
+  if(doc.nodes.filter(n=>n.type===boardType).length>20)add('at most 20 columns/stages');
+  for(const n of doc.nodes){
+   if(n.type===boardType&&n.parent)add('columns/stages cannot be nested',n.id);
+   if(n.type===cardType&&byId.get(n.parent??'')?.type!==boardType)add(`a ${cardType} must belong directly to a ${boardType}`,n.id);
+   if(n.type==='action'){
+    if(!/^[1-5]$/.test(n.attrs.score??''))add('score must be an integer from 1 to 5',n.id);
+    if(!n.attrs.actor?.trim())add('an action needs actor=',n.id);
+   }
+   if(n.type==='card'&&n.attrs.priority&&!['low','normal','high'].includes(n.attrs.priority))add('priority must be low, normal or high',n.id);
+  }
  }
  if(doc.kind==='git')issues.push(...gitIssues(doc));
  return issues;
