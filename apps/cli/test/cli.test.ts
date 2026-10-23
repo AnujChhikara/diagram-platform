@@ -27,6 +27,16 @@ async function dg(cwd: string, ...args: string[]): Promise<{ code: number; out: 
 const MODEL = 'model m\n\nservice api "API"\nstore db "DB"\n\napi -> db "SQL"\n';
 const VIEW = 'sequence "Read"\nuse ./system.dg\n\napi -> db: SELECT\n';
 
+describe("dg presets", () => {
+  it("lists destination-aware presets", async () => {
+    const result = await dg(".", "presets");
+    expect(result.out).toContain("google-docs");
+    expect(result.out).toContain("github-readme-dark");
+    expect(result.out).toContain("a4-portrait");
+    expect(result.out).toContain("slides-16:9");
+  });
+});
+
 describe("dg render and export", () => {
   it("renders an SVG next to the file, resolving use from disk", async () => {
     const root = folder({ "system.dg": MODEL, "docs/../read.dg": VIEW });
@@ -62,6 +72,43 @@ describe("dg render and export", () => {
     expect(result.code).toBe(EXIT_PROBLEMS);
     expect(result.err).toContain('bad.dg:2:1 E102 unknown statement "setp"; did you mean "step"?');
     expect(existsSync(join(root, "bad.svg"))).toBe(false);
+  });
+});
+
+describe("destination presets", () => {
+  it("exports a GitHub README dark SVG with a transparent background", async () => {
+    const root = folder({ "a.dg": "flow\na -> b" });
+    await dg(root, "export", "a.dg", "--preset", "github-readme-dark", "-o", "github.svg");
+    const svg = readFileSync(join(root, "github.svg"), "utf8");
+    expect(svg).toContain('prefers-color-scheme');
+    expect(svg).not.toContain('<rect class="bg"');
+  });
+
+  it("exports an A4 portrait PDF with the right page size", async () => {
+    const root = folder({ "a.dg": "flow\na -> b" });
+    await dg(root, "export", "a.dg", "--preset", "a4-portrait", "-f", "pdf", "-o", "a4.pdf");
+    const pdf = readFileSync(join(root, "a4.pdf"), "utf8");
+    expect(pdf.startsWith("%PDF-")).toBe(true);
+    expect(pdf).toContain("/MediaBox [0 0 595.5 842.25]");
+  });
+
+  it("exports a Slides 16:9 PNG", async () => {
+    const root = folder({ "a.dg": "flow\na -> b" });
+    await dg(root, "export", "a.dg", "--preset", "slides-16:9", "-f", "png", "-o", "slides.png");
+    expect(readFileSync(join(root, "slides.png")).subarray(1, 4).toString()).toBe("PNG");
+  });
+
+  it("rejects unsupported host+format pairs with a clear reason", async () => {
+    const root = folder({ "a.dg": "flow\na -> b" });
+    const result = await dg(root, "export", "a.dg", "--preset", "google-docs", "-f", "svg");
+    expect(result.code).toBe(EXIT_USAGE);
+    expect(result.err).toContain("svg is not supported by the Google Docs page width preset");
+  });
+
+  it("warns when the cloud raster budget forces a downscale", async () => {
+    const root = folder({ "a.dg": "flow\n" + Array.from({ length: 30 }, (_, i) => `step n${i} "Node ${i}"`).join("\n") });
+    const result = await dg(root, "export", "a.dg", "--preset", "slides-16:9", "-f", "png", "--scale", "6");
+    expect(result.err).toContain("cloud raster limit");
   });
 });
 
@@ -180,6 +227,48 @@ describe("dg import, kinds and reference", () => {
     expect((await dg(".", "reference", "nope")).code).toBe(EXIT_USAGE);
     expect((await dg(".", "icons", "aws", "queue")).out).toBe("aws-sqs                  Amazon SQS\n");
     expect((await dg(".", "icons", "zzz")).code).toBe(EXIT_PROBLEMS);
+  });
+});
+
+describe("dg quality", () => {
+  it("reports a clean diagram as ok", async () => {
+    const root = folder({ "ok.dg": "flow\na -> b" });
+    const ok = await dg(root, "quality", "ok.dg");
+    expect(ok.code).toBe(EXIT_OK);
+    expect(ok.out).toContain("score");
+  });
+
+  it("reports a low-contrast diagram as problems", async () => {
+    const root = folder({
+      "bad.dg": `flow
+a -> b
+
+colors {
+  background "#ffffff"
+  text "#eeeeee"
+}
+`,
+    });
+    const bad = await dg(root, "quality", "bad.dg");
+    expect(bad.code).toBe(EXIT_PROBLEMS);
+    expect(bad.out).toContain("error");
+    expect(bad.out).toContain("contrast");
+  });
+
+  it("outputs JSON with findings", async () => {
+    const root = folder({ "a.dg": "flow\na -> b" });
+    const result = await dg(root, "quality", "a.dg", "--json");
+    expect(result.code).toBe(EXIT_OK);
+    const parsed = JSON.parse(result.out) as { ok: boolean; score: number; findings: unknown[]; summary: { errors: number } };
+    expect(parsed.ok).toBe(true);
+    expect(typeof parsed.score).toBe("number");
+    expect(parsed.summary.errors).toBe(0);
+  });
+
+  it("rejects invalid quality targets and themes", async () => {
+    const root = folder({ "a.dg": "flow\na -> b" });
+    expect((await dg(root, "quality", "a.dg", "--target", "poster")).code).toBe(EXIT_USAGE);
+    expect((await dg(root, "quality", "a.dg", "--theme", "neon")).code).toBe(EXIT_USAGE);
   });
 });
 

@@ -8,15 +8,22 @@ import {
   buildReference,
   compile,
   docsScale,
+  effectiveScale,
+  findPreset,
+  isFormatSupported,
   kindReference,
   layout,
   listIcons,
   listKinds,
+  listPresets,
   paletteOf,
   canTurn,
   layoutNotes,
+  qualityPreview,
+  qualityReport,
   readEmbeddedSource,
   readWorkspace,
+  resolvePreset,
   sourcePayload,
   toJpeg,
   toMermaid,
@@ -24,6 +31,8 @@ import {
   toPng,
   toSvg,
   type Compiled,
+  type ExportFormat,
+  type QualityTarget,
 } from "@dg/core";
 import { formatDiagnostic, print } from "@dg/dsl";
 import { MermaidError } from "@dg/mermaid";
@@ -45,8 +54,10 @@ const FORMAT_FOR_EXTENSION: Record<string, (typeof FORMATS)[number]> = { ".svg":
 export const USAGE = `dg: diagrams as code
 
 Usage
-  dg render <file.dg> [-o out.svg|.png|.jpg|.pdf] [--theme auto|light|dark] [--scale 2] [--no-source] [--no-fonts]
-  dg export <file.dg> --format svg|png|jpeg|pdf|docs|mermaid|json [-o out|-] [--theme ...] [--scale ...] [--no-source] [--no-fonts]
+  dg render <file.dg> [-o out.svg|.png|.jpg|.pdf] [--theme auto|light|dark] [--scale 2] [--preset id] [--transparent] [--margin n] [--no-source] [--no-fonts]
+  dg export <file.dg> --format svg|png|jpeg|pdf|docs|mermaid|json [-o out|-] [--theme ...] [--scale ...] [--preset id] [--transparent] [--margin n] [--no-source] [--no-fonts]
+  dg quality <file.dg> [--target docs|slides|a4|letter|confluence|notion|github] [--theme light|dark|both] [--json]
+  dg presets
   dg fmt [paths...] [--check]
   dg validate [paths...] [--json]
   dg check [paths...] [--write]
@@ -60,6 +71,7 @@ Paths default to the current folder; folders are searched for .dg files.
 render writes <file>.svg next to the source unless -o is given; the -o extension picks SVG, PNG, JPEG or PDF.
 SVG and PNG files carry the diagram's source (PDFs attach the .dg files); --no-source leaves it out. dg source gets it back.
 SVGs embed the subset of Inter they use, so they look the same everywhere; --no-fonts leaves it out.
+Presets choose destination-aware defaults; run dg presets to list them. Unsupported host+format pairs are rejected with the reason.
 check compares every .dg file that has a committed .svg beside it with a fresh render, and fails when the SVG is stale.
 Exit codes: 0 fine, 1 problems found, 2 bad usage.
 `;
@@ -109,31 +121,100 @@ function theme(value: string | undefined): (typeof THEMES)[number] {
   return value as (typeof THEMES)[number];
 }
 
-function scale(value: string | undefined): number {
-  if (value === undefined) return 2;
+function scale(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
   const parsed = Number(value);
   if (!(parsed > 0 && parsed <= 6)) throw new UsageError("--scale must be a number between 0 and 6");
   return parsed;
 }
 
-type Produce = { theme: (typeof THEMES)[number]; scale: number; source: boolean; fonts: boolean };
+function margin(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) throw new UsageError("--margin must be a non-negative number");
+  return parsed;
+}
 
-async function produce(compiled: Compiled, format: (typeof FORMATS)[number], options: Produce): Promise<{ data: string | Buffer; notes: string[] }> {
+function preset(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  if (findPreset(value) === undefined) throw new UsageError(`unknown preset ${value}; run dg presets`);
+  return value;
+}
+
+type Produce = { theme: (typeof THEMES)[number]; scale: number | undefined; source: boolean; fonts: boolean; transparent: boolean; margin?: number | undefined };
+
+function marginOverride(options: Produce): Partial<{ top: number; right: number; bottom: number; left: number }> | undefined {
+  if (options.margin === undefined) return undefined;
+  return { top: options.margin, right: options.margin, bottom: options.margin, left: options.margin };
+}
+
+async function produce(compiled: Compiled, format: (typeof FORMATS)[number], options: Produce, presetId?: string): Promise<{ data: string | Buffer; notes: string[]; warnings: string[] }> {
   if (format === "mermaid") {
     const result = toMermaid(compiled);
-    return { data: result.mermaid, notes: result.warnings };
+    return { data: result.mermaid, notes: result.warnings, warnings: [] };
   }
-  if (format === "json") return { data: `${JSON.stringify(compiled.doc, null, 2)}\n`, notes: [] };
+  if (format === "json") return { data: `${JSON.stringify(compiled.doc, null, 2)}\n`, notes: [], warnings: [] };
   const scene = await layout(compiled);
   const notes = layoutNotes(scene, canTurn(compiled)).map((note) => `layout: ${note}`);
   const payload = options.source ? sourcePayload(compiled) : undefined;
   const colours = paletteOf(compiled.doc.colors);
-  if (format === "svg") return { data: toSvg(scene, options.theme, { embedFonts: options.fonts, palette: colours, ...(payload === undefined ? {} : { metadata: payload }) }), notes };
-  const fixedTheme = options.theme === "dark" ? "dark" : "light";
-  if (format === "pdf") return { data: await toPdf(scene, fixedTheme, options.source ? compiled.sources : undefined, colours), notes };
-  if (format === "jpeg") return { data: toJpeg(scene, fixedTheme, options.scale, colours), notes };
-  const ratio = format === "docs" ? docsScale(scene.width, scene.height) : options.scale;
-  return { data: toPng(scene, fixedTheme, ratio, payload, colours), notes };
+
+  let visualFormat: ExportFormat;
+  const marginOpts = marginOverride(options);
+  const presetOptions = {
+    theme: options.theme,
+    scale: options.scale,
+    background: !options.transparent,
+    ...(marginOpts === undefined ? {} : { margins: marginOpts }),
+    source: options.source,
+    fonts: options.fonts,
+  };
+
+  let settings = resolvePreset(findPreset("raw")!, "svg", presetOptions);
+
+  if (format === "docs") {
+    const googleDocs = findPreset("google-docs")!;
+    visualFormat = "png";
+    settings = resolvePreset(googleDocs, visualFormat, presetOptions);
+  } else {
+    const chosenPreset = presetId ? findPreset(presetId) : findPreset("raw");
+    if (presetId && chosenPreset === undefined) throw new UsageError(`unknown preset ${presetId}; run dg presets`);
+    visualFormat = format as ExportFormat;
+    if (presetId !== undefined && !isFormatSupported(chosenPreset!, visualFormat)) {
+      throw new UsageError(`${visualFormat} is not supported by the ${chosenPreset!.name} preset; supported: ${chosenPreset!.formats.join(", ")}`);
+    }
+    settings = resolvePreset(chosenPreset!, visualFormat, presetOptions);
+  }
+
+  const preview = qualityPreview(scene, settings);
+  const warnings = preview.warnings;
+
+  if (visualFormat === "svg") {
+    return {
+      data: toSvg(scene, settings.theme, { embedFonts: options.fonts, palette: colours, background: settings.background, ...(payload === undefined ? {} : { metadata: payload }) }),
+      notes,
+      warnings,
+    };
+  }
+
+  const fixedTheme = settings.theme === "dark" ? "dark" : "light";
+  if (visualFormat === "pdf") {
+    const pageOptions =
+      settings.preset.width !== undefined
+        ? {
+            pageWidth: settings.preset.width,
+            pageHeight: settings.preset.height ?? scene.height,
+            margins: settings.margins,
+            ...(typeof settings.scale === "number" ? { scale: settings.scale } : {}),
+            background: settings.background,
+          }
+        : undefined;
+    return { data: await toPdf(scene, fixedTheme, options.source ? compiled.sources : undefined, colours, pageOptions), notes, warnings };
+  }
+
+  const rasterScale = preview.scale;
+  if (visualFormat === "jpeg") return { data: toJpeg(scene, fixedTheme, rasterScale, colours, settings.background), notes, warnings };
+  return { data: toPng(scene, fixedTheme, rasterScale, payload, colours, settings.background), notes, warnings };
 }
 
 function write(io: Io, target: string, data: string | Buffer): void {
@@ -149,16 +230,32 @@ function write(io: Io, target: string, data: string | Buffer): void {
 async function exportCommand(io: Io, positionals: string[], values: Record<string, string | boolean | undefined>, forced?: (typeof FORMATS)[number]): Promise<number> {
   const file = resolve(io.cwd, needFile(positionals, forced ? "render" : "export"));
   const output = values.output as string | undefined;
+  const presetId = preset(values.preset as string | undefined);
   let format = forced ?? (values.format as (typeof FORMATS)[number] | undefined);
   if (forced === "svg" && output !== undefined && output !== "-") format = FORMAT_FOR_EXTENSION[extname(output).toLowerCase()] ?? "svg";
-  if (format === undefined) throw new UsageError(`dg export needs --format ${FORMATS.join("|")}`);
-  if (!(FORMATS as readonly string[]).includes(format)) throw new UsageError(`--format must be one of ${FORMATS.join(", ")}`);
+  if (format === undefined && presetId === undefined) throw new UsageError(`dg export needs --format ${FORMATS.join("|")}`);
+  if (format === undefined && presetId !== undefined) {
+    const chosen = findPreset(presetId)!;
+    format = chosen.formats[0] as (typeof FORMATS)[number];
+  }
+  if (!(FORMATS as readonly string[]).includes(format!)) throw new UsageError(`--format must be one of ${FORMATS.join(", ")}`);
   const compiled = compileFile(file);
   if (!report(io, io.cwd, file, compiled)) return EXIT_PROBLEMS;
-  const result = await produce(compiled, format, { theme: theme(values.theme as string | undefined), scale: scale(values.scale as string | undefined), source: values.source !== false, fonts: values.fonts !== false });
-  const target = output === "-" ? "-" : resolve(io.cwd, output ?? join(dirname(file), `${basename(file, ".dg")}${EXTENSION[format]}`));
+  const marginValue = margin(values.margin as string | undefined);
+  const result = await produce(compiled, format!, {
+    theme: theme(values.theme as string | undefined),
+    scale: scale(values.scale as string | undefined),
+    source: values.source !== false,
+    fonts: values.fonts !== false,
+    transparent: values.transparent === true,
+    ...(marginValue === undefined ? {} : { margin: marginValue }),
+  }, presetId);
+  const isDocsOutput = format === "docs" || (presetId === "google-docs" && format === "png");
+  const extensionFormat = isDocsOutput ? "docs" : format!;
+  const target = output === "-" ? "-" : resolve(io.cwd, output ?? join(dirname(file), `${basename(file, ".dg")}${EXTENSION[extensionFormat]}`));
   write(io, target, result.data);
   for (const note of result.notes) io.err(`note: ${note}\n`);
+  for (const warning of result.warnings) io.err(`warning: ${warning}\n`);
   if (target !== "-") io.err(`wrote ${relative(io.cwd, target) || target}\n`);
   return EXIT_OK;
 }
@@ -227,6 +324,46 @@ async function checkCommand(io: Io, positionals: string[], writeFix: boolean): P
   return stale > 0 ? EXIT_PROBLEMS : EXIT_OK;
 }
 
+const QUALITY_TARGETS = new Set(["docs", "slides", "a4", "letter", "confluence", "notion", "github"]);
+const QUALITY_THEMES = new Set(["light", "dark", "both"]);
+
+function qualityTarget(value: string | undefined): QualityTarget | undefined {
+  if (value === undefined) return undefined;
+  if (!QUALITY_TARGETS.has(value)) throw new UsageError(`--target must be one of ${[...QUALITY_TARGETS].join(", ")}`);
+  return value as QualityTarget;
+}
+
+function qualityTheme(value: string | undefined): "light" | "dark" | "both" | undefined {
+  if (value === undefined) return undefined;
+  if (!QUALITY_THEMES.has(value)) throw new UsageError(`--theme must be one of ${[...QUALITY_THEMES].join(", ")}`);
+  return value as "light" | "dark" | "both";
+}
+
+async function qualityCommand(io: Io, positionals: string[], values: Record<string, string | boolean | undefined>): Promise<number> {
+  const file = resolve(io.cwd, needFile(positionals, "quality"));
+  const compiled = compileFile(file);
+  if (!report(io, io.cwd, file, compiled)) return EXIT_PROBLEMS;
+  const scene = await layout(compiled);
+  const target = qualityTarget(values.target as string | undefined);
+  const theme = qualityTheme(values.theme as string | undefined);
+  const options: import("@dg/core").QualityOptions = {
+    ...(target ? { target } : {}),
+    ...(theme ? { theme } : {}),
+  };
+  const reportData = qualityReport(scene, compiled.doc.colors, options);
+  if (values.json === true) {
+    io.out(`${JSON.stringify(reportData, null, 2)}\n`);
+  } else {
+    io.out(`${reportData.summary.errors} error${reportData.summary.errors === 1 ? "" : "s"}, ${reportData.summary.warnings} warning${reportData.summary.warnings === 1 ? "" : "s"}, ${reportData.summary.info} note${reportData.summary.info === 1 ? "" : "s"} (score ${reportData.score}/100)\n`);
+    for (const finding of reportData.findings) {
+      const where = finding.bbox ? ` at ${finding.bbox.x},${finding.bbox.y}` : "";
+      io.out(`${finding.severity}: [${finding.category}] ${finding.message}${where}\n`);
+      io.out(`  suggestion: ${finding.suggestion}\n`);
+    }
+  }
+  return reportData.ok ? EXIT_OK : EXIT_PROBLEMS;
+}
+
 function sourceCommand(io: Io, positionals: string[], output: string | undefined): number {
   const file = resolve(io.cwd, needFile(positionals, "source"));
   if (!existsSync(file)) throw new UsageError(`no such file: ${positionals[0]}`);
@@ -279,6 +416,9 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         format: { type: "string", short: "f" },
         theme: { type: "string" },
         scale: { type: "string" },
+        preset: { type: "string" },
+        transparent: { type: "boolean" },
+        margin: { type: "string" },
         check: { type: "boolean" },
         json: { type: "boolean" },
         write: { type: "boolean" },
@@ -302,6 +442,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         return validateCommand(io, positionals, values.json === true);
       case "check":
         return await checkCommand(io, positionals, values.write === true);
+      case "quality":
+        return await qualityCommand(io, positionals, values);
       case "import":
         return importCommand(io, positionals, values.output, values.format);
       case "source":
@@ -319,6 +461,13 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         const kind = positionals[0];
         if (kind !== undefined && !(kind in KINDS)) throw new UsageError(`unknown kind ${kind}; run dg kinds`);
         io.out(kind === undefined ? buildReference() : `${kindReference(KINDS[kind as DiagramKind])}\n`);
+        return EXIT_OK;
+      }
+      case "presets": {
+        for (const entry of listPresets()) {
+          const formats = entry.formats.join(", ");
+          io.out(`${entry.id.padEnd(24)} ${entry.name} (${entry.destination}) — ${formats}\n`);
+        }
         return EXIT_OK;
       }
       default:
