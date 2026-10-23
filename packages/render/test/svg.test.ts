@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "@dg/dsl";
 import { svgToPng } from "@dg/export";
-import { layoutGraph, layoutSequence } from "@dg/layout";
+import { layoutGraph, layoutSequence, type Scene } from "@dg/layout";
 import type { Node } from "@dg/model";
 import { renderSvg } from "../src/index.ts";
 
@@ -72,7 +72,7 @@ describe("embedded fonts", () => {
 
 describe("palette overrides", () => {
   /** A scene with one toned shape, so the tone rules are part of the stylesheet. */
-  function scene() {
+  function scene(): Scene {
     return {
       width: 100,
       height: 100,

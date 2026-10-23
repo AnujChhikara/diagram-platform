@@ -6,6 +6,9 @@ import { usePageMeta } from "../../app/meta.ts";
 import { AppLink } from "../../components/AppLink.tsx";
 import { AuthGate } from "../../components/AuthGate.tsx";
 import { mountEditor } from "../../pages/editor.ts";
+import { COLOR_SLOTS } from "./colors.ts";
+
+const COLOR_GROUPS = [...new Set(COLOR_SLOTS.map((slot) => slot.group))];
 
 function Workbench({ userId }: { userId: string | null }) {
   const root = useRef<HTMLDivElement>(null);
@@ -94,6 +97,10 @@ function Workbench({ userId }: { userId: string | null }) {
             <option value="light">Light</option>
             <option value="dark">Dark</option>
           </select>
+          <button className="btn btn-ghost colors-button" type="button" data-editor-command="colors-dialog" onClick={() => command("colors-dialog", "show-modal")} title="Change the diagram's colours">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 0-4H12a2 2 0 0 1 0-4h2a7 7 0 0 0 0-14Z" /><circle cx="7.5" cy="11" r="1.1" fill="currentColor" stroke="none" /><circle cx="10.5" cy="7" r="1.1" fill="currentColor" stroke="none" /><circle cx="15" cy="8" r="1.1" fill="currentColor" stroke="none" /></svg>
+            <span className="format-label">Colours</span>
+          </button>
           <div className="zoom-controls" role="group" aria-label="Zoom">
             <button className="icon-btn zoom-out" type="button" title="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg><span className="visually-hidden">Zoom out</span></button>
             <button className="btn btn-ghost zoom-level" type="button" title="Fit to view">Fit</button>
@@ -189,6 +196,34 @@ function Workbench({ userId }: { userId: string | null }) {
         <div className="dialog-actions">
           <button className="btn" type="button" data-editor-command="new-file-dialog" onClick={() => command("new-file-dialog", "close")}>Cancel</button>
           <button className="btn btn-primary" type="submit" value="create">Create</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="colors-dialog" aria-labelledby="colors-title">
+      <form method="dialog" className="dialog-body colors-form">
+        <h2 id="colors-title">Colours</h2>
+        <p className="field-hint">
+          These go into the file as a <code>colors</code> block, so they travel with the diagram. Clear a colour to fall back to the theme.
+        </p>
+        {COLOR_GROUPS.map((group) => (
+          <fieldset className="color-group" key={group}>
+            <legend>{group}</legend>
+            {COLOR_SLOTS.filter((slot) => slot.group === group).map((slot) => (
+              <label className="color-slot" key={slot.slot}>
+                <span className="color-slot-label">{slot.label}</span>
+                <input className="color-input" type="color" data-color-slot={slot.slot} defaultValue={slot.fallback} aria-label={slot.label} />
+                <button className="icon-btn color-clear" type="button" data-color-clear={slot.slot} title={`Use the theme's ${slot.label.toLowerCase()}`}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                  <span className="visually-hidden">Use the theme's {slot.label.toLowerCase()}</span>
+                </button>
+              </label>
+            ))}
+          </fieldset>
+        ))}
+        <div className="dialog-actions">
+          <button className="btn" type="button" data-editor-command="colors-dialog" onClick={() => command("colors-dialog", "close")}>Cancel</button>
+          <button className="btn" type="button" data-colors-clear>Use theme colours</button>
+          <button className="btn btn-primary" type="submit" value="apply">Apply</button>
         </div>
       </form>
     </dialog>

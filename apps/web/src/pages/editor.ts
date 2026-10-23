@@ -24,6 +24,8 @@ import { KINDS } from "@dg/model/kinds";
 import { DIAGRAM_KINDS, KEYWORDS, NODE_TYPES, dgHighlightStyle, dgLanguage } from "../shared/dg-language.ts";
 import { onSchemeChange, renderedScheme } from "../shared/theme.ts";
 import { clearPins, readPins } from "@dg/dsl/pins";
+import { readColors } from "@dg/dsl/colors";
+import { COLOR_SLOTS, applyColors, colorsOf } from "../features/editor/colors.ts";
 import { createCanvas } from "./canvas.ts";
 import { readEmbeddedSource } from "../shared/embedded.ts";
 import { confirmDialog as showConfirmDialog } from "../shared/confirm.ts";
@@ -131,10 +133,13 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
   const newFileForm = $<HTMLFormElement>(".new-file-form");
   const importDialog = $<HTMLDialogElement>("#import-dialog");
   const importForm = $<HTMLFormElement>(".import-form");
+  const colorsDialog = $<HTMLDialogElement>("#colors-dialog");
+  const colorsButton = $<HTMLButtonElement>(".colors-button");
   const kindSelect = $<HTMLSelectElement>(".kind-select");
 
   let sync: CloudSync | undefined;
   let viewOnly = false;
+  let clearAllColors = false;
   let activeKey = CLOUD_ACTIVE_KEY;
   let initialized = false;
   let cloudConflict = false;
@@ -168,6 +173,75 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
       nextEnd--;
     }
     view.dispatch({ changes: { from, to: currentEnd, insert: next.slice(from, nextEnd) }, userEvent: "move.pin" });
+  }
+
+  /** The colours the file sets, shown in the palette dialog. */
+  function paintColorsDialog(): void {
+    const colors = colorsOf(view.state.doc.toString());
+    for (const slot of COLOR_SLOTS) {
+      const input = colorsDialog.querySelector<HTMLInputElement>(`[data-color-slot="${slot.slot}"]`);
+      if (input === null) continue;
+      const set = colors.get(slot.slot);
+      input.value = set ?? slot.fallback;
+      input.dataset.overridden = set === undefined ? "false" : "true";
+      const clear = colorsDialog.querySelector<HTMLButtonElement>(`[data-color-clear="${slot.slot}"]`);
+      if (clear !== null) clear.disabled = set === undefined;
+    }
+  }
+
+  function markColor(input: HTMLInputElement, overridden: boolean): void {
+    const slot = input.dataset.colorSlot;
+    if (slot === undefined) return;
+    input.dataset.overridden = overridden ? "true" : "false";
+    const clear = colorsDialog.querySelector<HTMLButtonElement>(`[data-color-clear="${slot}"]`);
+    if (clear !== null) clear.disabled = !overridden;
+  }
+
+  function applyColorsDialog(): void {
+    const source = view.state.doc.toString();
+    const changes = new Map<string, string | undefined>();
+    if (clearAllColors) {
+      for (const slot of readColors(source)) changes.set(slot.slot, undefined);
+    } else {
+      for (const slot of COLOR_SLOTS) {
+        const input = colorsDialog.querySelector<HTMLInputElement>(`[data-color-slot="${slot.slot}"]`);
+        if (input === null) continue;
+        if (input.dataset.overridden === "true") changes.set(slot.slot, input.value.toLowerCase());
+        else changes.set(slot.slot, undefined);
+      }
+    }
+    clearAllColors = false;
+    replaceActive(applyColors(source, changes));
+    notify("Colours updated");
+  }
+
+  function initColors(): void {
+    listen(colorsButton, "click", () => paintColorsDialog());
+    for (const input of colorsDialog.querySelectorAll<HTMLInputElement>("[data-color-slot]")) {
+      listen(input, "input", () => markColor(input, true));
+    }
+    for (const button of colorsDialog.querySelectorAll<HTMLButtonElement>("[data-color-clear]")) {
+      listen(button, "click", () => {
+        const slot = button.dataset.colorClear;
+        const input = slot === undefined ? null : colorsDialog.querySelector<HTMLInputElement>(`[data-color-slot="${slot}"]`);
+        if (input === null) return;
+        const fallback = COLOR_SLOTS.find((entry) => entry.slot === slot)?.fallback;
+        if (fallback !== undefined) input.value = fallback;
+        markColor(input, false);
+      });
+    }
+    listen($("[data-colors-clear]"), "click", () => {
+      clearAllColors = true;
+      for (const input of colorsDialog.querySelectorAll<HTMLInputElement>("[data-color-slot]")) {
+        const fallback = COLOR_SLOTS.find((entry) => entry.slot === input.dataset.colorSlot)?.fallback;
+        if (fallback !== undefined) input.value = fallback;
+        markColor(input, false);
+      }
+    });
+    listen(colorsDialog, "close", () => {
+      if (colorsDialog.returnValue !== "apply") return;
+      applyColorsDialog();
+    });
   }
 
   function showImage(svg: string, width: number, height: number): void {
@@ -357,7 +431,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     if (viewOnly) {
       root.dataset.viewOnly = "";
       showSyncState("saved");
-      for (const element of root.querySelectorAll<HTMLElement>("[data-editor-command=new-file-dialog], [data-editor-command=import-dialog], .reset-examples, .format-button")) element.hidden = true;
+      for (const element of root.querySelectorAll<HTMLElement>("[data-editor-command=new-file-dialog], [data-editor-command=import-dialog], .reset-examples, .format-button, .colors-button")) element.hidden = true;
     } else {
       for (const element of root.querySelectorAll<HTMLElement>(".share-only")) element.hidden = false;
       $(".reset-examples").textContent = "Browse examples";
@@ -1200,6 +1274,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     });
     initNewFile();
     initImport();
+    initColors();
     kindSelect.replaceChildren(...Object.values(KINDS).map((spec) => new Option(spec.name, spec.kind, spec.kind === "sequence", spec.kind === "sequence")));
     previewThemeSelect.value = readStorage<string>(PREVIEW_THEME_KEY, "page");
     listen(previewThemeSelect, "change", () => {

@@ -10,6 +10,16 @@ use ./system.dg            reuse nodes from a model file (relative to this file)
 direction right|down       model, architecture, flow, state, er, class and c4 (swimlanes always run right)
 show a, b / hide c         pick what an architecture view draws
 
+## Colours (top level, closes with })
+colors {
+  nodeFill "#e0f2fe"      quoted hex colours, #rgb or #rrggbb
+  nodeStroke "#0284c7"
+  tone1 "#7c3aed"         an accent on its own; the soft wash is derived from it
+  tone2 "#f9e6ec" "#c2416b"   soft then strong
+}
+Slots: background, text, muted, line, lifeline, nodeFill, nodeStroke, noteFill, noteStroke, fragmentStroke, tabFill, groupFill, groupStroke, terminalFill, terminalStroke, recordHead, grid, onSolid, laneHead, tone1 to tone6.
+Colours sit on top of the light or dark palette, so one block works for both.
+
 ## Arrows (graph and sequence kinds)
 ->  sync    ->>  async    -->  reply (dashed)    -x  fail
 a -> b "label"   (also accepted: a -> b: label; sequence messages use a -> b: label)

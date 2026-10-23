@@ -592,6 +592,57 @@ dialog::backdrop {
   resize: vertical;
 }
 
+/* The palette dialog: one row per slot, each with a colour well and a
+   button that hands the slot back to the theme. */
+.colors-form {
+  width: min(520px, 100% - 32px);
+}
+
+.color-group {
+  display: grid;
+  gap: 2px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.color-group legend {
+  padding: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.color-slot {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.color-input {
+  width: 40px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.color-input[data-overridden="false"] {
+  opacity: 0.4;
+}
+
+.color-clear {
+  width: 26px;
+  height: 26px;
+}
 .field input,
 .field select,
 select.select {

@@ -166,6 +166,9 @@ importers:
       '@dg/model':
         specifier: workspace:*
         version: link:../../packages/model
+      '@dg/render':
+        specifier: workspace:*
+        version: link:../../packages/render
       '@fontsource-variable/inter':
         specifier: 5.3.0
         version: 5.3.0

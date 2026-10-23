@@ -195,6 +195,9 @@ export function DocsPage() {
               <a href="#icons">Cloud icons</a>
             </li>
             <li>
+              <a href="#colors">Colours</a>
+            </li>
+            <li>
               <a href="#layout">Layout hints and dragging</a>
             </li>
             <li>
@@ -644,6 +647,32 @@ export function DocsPage() {
                 );
               })}
             </div>
+          </section>
+
+          <section id="colors">
+            <h2>Colours</h2>
+            <p>
+              A diagram can carry its own palette. Add a <code>colors</code> block at the top level and name the slots you want to change; every slot you leave out keeps the theme’s colour. Colours are quoted hex values — <code>#rgb</code> or <code>#rrggbb</code>.
+            </p>
+            <pre
+              className="code-block"
+              dangerouslySetInnerHTML={{
+                __html: `<code>${highlightToHtml(
+                  'flow "Order flow"\ndirection right\n\ncolors {\n  background "#fbfbfd"\n  nodeFill "#e0f2fe"\n  nodeStroke "#0284c7"\n  line "#334155"\n  tone1 "#7c3aed"\n}\n',
+                )}</code>`,
+              }}
+            />
+            <ul className="docs-list">
+              <li>
+                <strong>Slots</strong>: <code>background</code>, <code>text</code>, <code>muted</code>, <code>line</code>, <code>lifeline</code>, <code>nodeFill</code>, <code>nodeStroke</code>, <code>noteFill</code>, <code>noteStroke</code>, <code>fragmentStroke</code>, <code>tabFill</code>, <code>groupFill</code>, <code>groupStroke</code>, <code>terminalFill</code>, <code>terminalStroke</code>, <code>recordHead</code>, <code>grid</code>, <code>onSolid</code>, <code>laneHead</code>, and <code>tone1</code> to <code>tone6</code> for the accent colours.
+              </li>
+              <li>
+                <strong>Accents</strong>: <code>tone1 "#7c3aed"</code> sets one accent and works out the soft wash behind it; <code>tone2 "#f9e6ec" "#c2416b"</code> gives the soft colour and the strong colour outright.
+              </li>
+              <li>
+                <strong>Both themes</strong>: the block sits on top of the light or the dark palette, so the same file reads well either way — SVG follows the reader, exports pick the theme for you.
+              </li>
+            </ul>
           </section>
 
           <section id="layout">

@@ -14,3 +14,4 @@ export function format(source: string, options: ParseOptions = {}): { text?: str
   return { text: print(doc), diagnostics };
 }
 export { clearPins, readPins, setPins, type PinPosition } from "./pins.ts";
+export { clearColors, readColor, readColors, setColors, type ColorSlot } from "./colors.ts";
