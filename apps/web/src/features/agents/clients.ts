@@ -8,8 +8,6 @@ export const MCP_REMOTE = "mcp-remote@0.14.3";
 /** The live product's MCP endpoint, relative to wherever you are reading this. */
 export const MCP_URL = "https://diagrams.madebetter.dev/mcp";
 
-export const AGENTS_LEAD = "Connect an agent to the diagrams saved in your account. Create a token, then pick your agent; the token is filled in below.";
-
 function json(value: unknown): string {
   return JSON.stringify(value, null, 2);
 }

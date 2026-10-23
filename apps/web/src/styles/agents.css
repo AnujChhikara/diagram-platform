@@ -26,10 +26,89 @@
   font-size: 18px;
 }
 
-.server-path {
+.server-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-family: var(--font-mono);
   font-size: 13.5px;
-  color: var(--text-faint);
+}
+
+.server-row code {
+  color: var(--text);
   overflow-wrap: anywhere;
+}
+
+.server-row .btn {
+  height: 30px;
+  padding-inline: 12px;
+  font-size: 13px;
+}
+
+.server-note {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 13.5px;
+}
+
+/* The setup is a true sequence: token first, client second. A numbered
+   rail with a connecting line makes the order the structure, not a label. */
+.setup-steps {
+  display: grid;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.setup-steps > li {
+  position: relative;
+  padding-inline-start: 46px;
+  padding-block-end: 36px;
+}
+
+.setup-steps > li::before {
+  content: counter(step);
+  counter-increment: step;
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  z-index: 1;
+}
+
+.setup-steps > li::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 15px;
+  top: 34px;
+  bottom: 6px;
+  border-inline-start: 1px solid var(--border);
+}
+
+.setup-steps > li:last-child::after {
+  display: none;
+}
+
+.setup-steps > li:last-child {
+  padding-block-end: 0;
+}
+
+.setup-steps h3 {
+  margin: 4px 0 12px;
+  font-size: 18px;
 }
 
 .agents-band {
@@ -234,6 +313,10 @@
   }
   .agents-hero {
     padding-block: 56px 40px;
+  }
+  .server-row {
+    align-self: stretch;
+    justify-content: space-between;
   }
   .ways {
     grid-template-columns: 1fr;

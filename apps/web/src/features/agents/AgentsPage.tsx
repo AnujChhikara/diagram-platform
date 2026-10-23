@@ -9,7 +9,7 @@ import { toast } from "../../shared/ui.ts";
 import { keys } from "../../app/keys.ts";
 import { useSessionState } from "../../app/session.ts";
 import { usePageMeta } from "../../app/meta.ts";
-import { AGENTS_LEAD, TOKEN_PLACEHOLDER, remoteClients, type Client } from "./clients.ts";
+import { MCP_URL, TOKEN_PLACEHOLDER, remoteClients, type Client } from "./clients.ts";
 
 function TokenPanel({ userId, onToken }: { userId: string; onToken: (token: string) => void }) {
   const [freshToken, setFreshToken] = useState<string | undefined>(undefined);
@@ -131,7 +131,9 @@ function AgentsContent() {
     if (hash) setSelected(hash);
   }, [route.hash]);
 
-  const clients: Client[] = useMemo(() => remoteClients(`${location.origin}/mcp`, freshToken ?? TOKEN_PLACEHOLDER), [freshToken]);
+  // The token is scoped to the dg account, so the server URL is where the
+  // product runs — not where this page happens to be open.
+  const clients: Client[] = useMemo(() => remoteClients(MCP_URL, freshToken ?? TOKEN_PLACEHOLDER), [freshToken]);
 
   const current = clients.find((client) => client.id === selected) ?? clients[0]!;
 
@@ -143,29 +145,52 @@ function AgentsContent() {
     <main id="main">
       <section className="agents-hero">
         <div className="container narrow">
-          <p className="eyebrow">MCP server · works with any agent</p>
+          <p className="eyebrow">The dg MCP server</p>
           <h1>Give your AI agent a diagram tool</h1>
           <p className="lead">
-            dg ships an MCP server. Add it to your agent once and it can pick the right kind of diagram, write it, check it and look at the picture — on the diagrams saved in your account, from anywhere. There is nothing to run on your machine: everything lives in the dg product.
+            Add dg to your agent once. It picks the right diagram kind, writes it, checks it and looks at the result — on the diagrams saved in your account, from any machine. The server and your tokens live in dg; your agent just connects.
           </p>
+          <div className="server-row">
+            <code>{MCP_URL}</code>
+            <button
+              className="btn btn-ghost"
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(MCP_URL);
+                  toast("Copied");
+                } catch {
+                  toast("Could not copy; select the text instead", "error");
+                }
+              }}
+            >
+              Copy
+            </button>
+          </div>
+          <p className="server-note">This URL plus one access token below is everything an agent needs.</p>
         </div>
       </section>
 
       <section className="agents-band" aria-labelledby="setup-title">
         <div className="container narrow">
           <h2 id="setup-title">Set it up</h2>
-          <p className="band-lead mode-lead">{AGENTS_LEAD}</p>
-          {signedIn ? (
-            <TokenPanel userId={session.status === "signed-in" ? session.user.id : ""} onToken={onCreateToken} />
-          ) : (
-            <div className="token-panel">
-              <p>Sign in to create an access token for your agents.</p>
-              <a className="btn btn-primary" href={`/auth/google?return=${encodeURIComponent("/agents")}`}>
-                Sign in
-              </a>
-            </div>
-          )}
-          <div className="client-card">
+          <ol className="setup-steps">
+            <li>
+              <h3>Create an access token</h3>
+              {signedIn ? (
+                <TokenPanel userId={session.status === "signed-in" ? session.user.id : ""} onToken={onCreateToken} />
+              ) : (
+                <div className="token-panel">
+                  <p>Sign in to create an access token for your agents.</p>
+                  <a className="btn btn-primary" href={`/auth/google?return=${encodeURIComponent("/agents")}`}>
+                    Sign in
+                  </a>
+                </div>
+              )}
+            </li>
+            <li>
+              <h3>Add dg to your agent</h3>
+              <div className="client-card">
             <div className="client-tabs" role="tablist" aria-label="Agent">
               {clients.map((client) => (
                 <button
@@ -227,7 +252,9 @@ function AgentsContent() {
                 {current.check}
               </p>
             </div>
-          </div>
+            </div>
+            </li>
+          </ol>
         </div>
       </section>
 
