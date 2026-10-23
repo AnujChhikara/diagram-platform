@@ -38,7 +38,9 @@ The loop that works best, and that the server's instructions describe:
 
 ### Remote: your dg account
 
-With the cloud version, agents can work on the diagrams saved in your account from any machine. Create an access token on the Agents page (*Your account*), then add `https://<your-dg-site>/mcp` as a streamable HTTP server with `Authorization: Bearer <token>`. The page shows the exact setup for Claude Code, Codex, OpenCode, Cursor, VS Code, Gemini CLI and Claude Desktop (through `mcp-remote`). Saving refuses diagrams with errors and makes each save its own version. See [apps/cloud](../apps/cloud/README.md#agents-remote-mcp).
+With the cloud version, agents can work on the diagrams saved in your account from any machine. Create an access token on the Agents page (*Your account*), then add `https://<your-dg-site>/mcp` as a streamable HTTP server with `Authorization: Bearer <token>`. The page shows the exact setup for Claude Code, Codex, OpenCode, Cursor, VS Code, Gemini CLI and Claude Desktop (through `mcp-remote`).
+
+Saving refuses diagrams with errors and makes each successful save its own version. **Updating an existing diagram requires the `revision` from `read_diagram`**; a stale or missing revision returns a 409 conflict with the current revision, version and a semantic diff so the agent can retry safely. Use `preview_changes` to render the candidate picture and see the diff and quality report without spending your save allowance. You can also pass an `idempotencyKey` to make retries safe. See [apps/cloud](../apps/cloud/README.md#agents-remote-mcp).
 
 ## 2. The command line
 

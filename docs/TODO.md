@@ -19,6 +19,10 @@ The production Wrangler environment targets `https://diagrams.madebetter.dev`. D
 
 The Worker is deployed at `https://diagrams.madebetter.dev` with production secrets and Google OAuth configured. Public rendering and export rate limits are implemented and tested. Live HTTPS page, health, rendering, access-control, and Google redirect checks pass. Still required: complete a real Google sign-in and exercise production account saves/MCP. This network retained an old negative DNS cache entry at launch; public DNS already resolves the hostname. See `apps/cloud/README.md` for setup and verification details.
 
+### Revision-aware agent writes (B1)
+
+Cloud diagram saves now require an `expectedRevision` (body `revision`/`expectedRevision`, or `If-Match`) for existing diagrams. A stale revision returns HTTP 409 `REVISION_CONFLICT` with the current revision, version and a bounded semantic diff (node/edge IDs and types only — no source text). The remote MCP `write_diagram` tool requires `revision` for updates; missing it returns a deprecation error rather than silently overwriting. A new `preview_changes` tool renders the candidate picture, semantic diff and quality report without spending save allowance. Writes are audited (`actor`, `operation`, `resource`, `revisionBefore`, `revisionAfter`, `result`) and support optional `idempotencyKey`/`Idempotency-Key` for retry safety. See `docs/agents.md` for the updated remote MCP workflow.
+
 ## Shelved
 
 ### Google Docs add-on
@@ -28,6 +32,7 @@ An Apps Script add-on that inserts a diagram from a `.dg` file or text, stores t
 ## Known gaps
 
 - **PDF export in the cloud.** The Worker renders SVG, PNG and JPEG; PDF still needs the Node server. pdfkit's browser build could bring it to the Worker.
+- **Quality report is a first implementation.** It covers collisions, clipped labels, crossings, whitespace, density, font size at target width, contrast, aspect ratio and page fitting. It does not yet suggest automatic layout repairs or evaluate every kind-specific edge case.
 
 - **Source lost on paste into Google Docs.** Docs re-encodes pasted images, dropping the embedded text. Only the add-on can keep it; until then, keep the `.dg` in a repository and link it.
 - **Kerning in embedded SVG fonts.** The font subset has no kerning table, while layout measures with kerning. Lines can come out a pixel or two narrower than measured.

@@ -6,6 +6,7 @@ import { DIAGRAM_KINDS, KINDS } from "@dg/model";
 import { buildReference, canTurn, compile, kindReference, layout, layoutNotes, listIcons, listKinds, type Compiled } from "@dg/core/portable";
 import {
   MAX_SOURCE_BYTES,
+  RevisionConflictError,
   createDiagram,
   deleteDiagram,
   findByName,
@@ -15,6 +16,7 @@ import {
   readSource,
   readVersion,
   saveDiagram,
+  semanticDiff,
   sourceRevision,
   setShare,
   readCurrent,
@@ -33,8 +35,8 @@ const DRAFT_NAME = "draft.dg";
 const PREVIEW_SCALE = 1.5;
 
 const INSTRUCTIONS = `dg draws diagrams from a small text language, and this server works with the diagrams saved in the signed-in user's dg account: a personal workspace and any team workspaces (list_workspaces; pass workspace to choose one, personal by default).
-Workflow: call list_kinds, then language_reference for the chosen kind. Write the text, check it with validate_diagram (apply each error's fix), look at it with render_diagram, then save it with write_diagram. Use list_diagrams and read_diagram before changing an existing diagram, and keep the user's other content intact.
-Saving never stores a diagram with errors. Every save is its own version, so the user can undo it from the editor's History panel. Diagrams can use other files in the account with "use ./name.dg".`;
+Workflow: call list_kinds, then language_reference for the chosen kind. Write the text, check it with validate_diagram (apply each error's fix), look at it with render_diagram, preview changes with preview_changes, then save it with write_diagram. Use list_diagrams and read_diagram before changing an existing diagram, and keep the user's other content intact.
+Saving never stores a diagram with errors. Updating an existing diagram requires the revision from read_diagram (pass it as revision); a missing or stale revision returns a 409 conflict with a semantic diff so you can retry. Every successful save is its own version, so the user can undo it from the editor's History panel. Diagrams can use other files in the account with "use ./name.dg".`;
 
 const nameSchema = z.string().max(80).describe("File name in the account, like order-flow.dg");
 const sourceSchema = z.string().max(MAX_SOURCE_BYTES).describe("The diagram text in the dg language");
@@ -51,7 +53,16 @@ async function guarded(run: () => Promise<CallToolResult>): Promise<CallToolResu
   try {
     return await run();
   } catch (error) {
-    if (error instanceof HttpError) return failure(error.message, { status: error.status, ...(error.retryAfter ? { retryAfter: error.retryAfter } : {}) });
+    if (error instanceof HttpError) {
+      const detail: Record<string, unknown> = { status: error.status, ...(error.retryAfter ? { retryAfter: error.retryAfter } : {}) };
+      if (error instanceof RevisionConflictError) {
+        detail.code = error.code;
+        detail.currentRevision = error.currentRevision;
+        detail.currentVersion = error.currentVersion;
+        detail.diff = error.diff;
+      }
+      return failure(error.message, detail);
+    }
     throw error;
   }
 }
@@ -212,15 +223,66 @@ export function createCloudServer(env: Env, user: User): McpServer {
   );
 
   server.registerTool(
+    "preview_changes",
+    {
+      title: "Preview changes to a diagram",
+      description:
+        "Render a candidate source and show the semantic diff and quality report against the saved diagram, without writing anything or spending save allowance. Use this before write_diagram.",
+      inputSchema: { workspace: workspaceSchema, name: nameSchema, source: sourceSchema, theme: z.enum(["light", "dark"]).default("light") },
+      annotations: { readOnlyHint: true },
+    },
+    async ({ name, source, workspace, theme }) =>
+      guarded(async () => {
+        const space = await resolveSpace(env, user, workspace);
+        await requireRole(env, user, space, "read");
+        const file = readName(name);
+        const body = readSource(source);
+        const files = await spaceFiles(env, space);
+        const current = files[file];
+        const { compiled, notes } = await check(env, space, file, body);
+        if (!compiled.ok) return failure(`${file} has errors, so it was not previewed`, diagnosticsOf(compiled));
+        const afterFiles = { ...files, [file]: body };
+        const raster = await renderRaster({ files: afterFiles, entry: file, theme, scale: PREVIEW_SCALE, source: false });
+        if (!("bytes" in raster)) return failure(`${file} has errors, so it was not previewed`, diagnosticsOf(compiled));
+        const diff = current === undefined ? undefined : await semanticDiff(env, space, file, current, body);
+        return {
+          content: [
+            { type: "image", data: Buffer.from(raster.bytes).toString("base64"), mimeType: "image/png" },
+            {
+              type: "text",
+              text: JSON.stringify(
+                {
+                  saved: current !== undefined,
+                  diff,
+                  qualityReport: notes,
+                  kind: compiled.doc.kind,
+                  title: compiled.doc.title,
+                },
+                null,
+                2,
+              ),
+            },
+          ],
+        };
+      }),
+  );
+
+  server.registerTool(
     "write_diagram",
     {
       title: "Save a diagram",
       description:
-        "Create a diagram or replace one's text in the account. A diagram with errors is not saved; the errors come back with fixes. Each save is a new version the user can undo from History.",
-      inputSchema: { workspace: workspaceSchema, name: nameSchema, source: sourceSchema },
+        "Create a diagram or replace one's text in the account. A diagram with errors is not saved; the errors come back with fixes. To update an existing diagram you must pass the revision returned by read_diagram; a stale revision returns a 409 conflict with a semantic diff. Each successful save is a new version the user can undo from History.",
+      inputSchema: {
+        workspace: workspaceSchema,
+        name: nameSchema,
+        source: sourceSchema,
+        revision: z.string().max(200).optional().describe("The revision from read_diagram; required when updating an existing diagram"),
+        idempotencyKey: z.string().max(128).optional().describe("Optional idempotency key so the same write can be retried safely"),
+      },
       annotations: { destructiveHint: false, idempotentHint: true },
     },
-    async ({ name, source, workspace }) =>
+    async ({ name, source, workspace, revision, idempotencyKey }) =>
       guarded(async () => {
         const space = await resolveSpace(env, user, workspace);
         await requireRole(env, user, space, "write");
@@ -229,8 +291,18 @@ export function createCloudServer(env: Env, user: User): McpServer {
         const { compiled, notes } = await check(env, space, file, body);
         if (!compiled.ok) return failure(`${file} has errors, so it was not saved`, diagnosticsOf(compiled));
         const row = await findByName(env, space, file);
-        const saved = row ? await saveDiagram(env, user, row.id, body, row.version, true, sourceRevision(row)) : await createDiagram(env, user, space, file, body);
-        return text({ saved: file, created: !row, version: saved.version, editor: editorUrl(env, file, space), warnings: diagnosticsOf(compiled), layoutNotes: notes });
+        if (row) {
+          if (revision === undefined) {
+            return failure(
+              `write_diagram now requires a revision to update an existing diagram. Read ${file} first and pass its revision. Unconditional writes are deprecated and no longer allowed for safety.`,
+              { status: 409, code: "REVISION_REQUIRED", currentRevision: sourceRevision(row), currentVersion: row.version },
+            );
+          }
+          const saved = await saveDiagram(env, user, row.id, body, row.version, true, revision, idempotencyKey);
+          return text({ saved: file, created: false, version: saved.version, revision: saved.revision, editor: editorUrl(env, file, space), warnings: diagnosticsOf(compiled), layoutNotes: notes });
+        }
+        const saved = await createDiagram(env, user, space, file, body, idempotencyKey);
+        return text({ saved: file, created: true, version: saved.version, revision: saved.revision, editor: editorUrl(env, file, space), warnings: diagnosticsOf(compiled), layoutNotes: notes });
       }),
   );
 

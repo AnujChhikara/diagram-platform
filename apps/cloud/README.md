@@ -49,7 +49,7 @@ The website is one React app: the build writes a single `index.html`, and the cl
 
 `/mcp` is a streamable HTTP MCP server for the signed-in account. Agents authenticate with a personal access token (`Authorization: Bearer dg_…`) created on the Agents page (*Your account*), where each client's setup is shown with the URL and token filled in. Tokens are stored hashed, shown once, record when they were last used, and can be revoked; a revoked token is refused at once.
 
-Tools: `list_diagrams`, `read_diagram`, `write_diagram` (refuses a diagram with errors and returns the fixes; every write is its own version), `validate_diagram`, `render_diagram` (a PNG to look at), `share_diagram`, `diagram_history`, `read_version`, `delete_diagram`, `list_kinds`, `language_reference`, `list_icons`. It runs stateless (no session state), using the official MCP SDK's web-standard transport.
+Tools: `list_diagrams`, `read_diagram`, `write_diagram` (refuses a diagram with errors and returns the fixes; requires the `revision` from `read_diagram` to update an existing diagram so concurrent edits cannot overwrite each other), `preview_changes` (renders a candidate source plus semantic diff and quality report without saving), `validate_diagram`, `render_diagram` (a PNG to look at), `share_diagram`, `diagram_history`, `read_version`, `delete_diagram`, `list_kinds`, `language_reference`, `list_icons`. It runs stateless (no session state), using the official MCP SDK's web-standard transport.
 
 Check it against a running Worker with a token:
 

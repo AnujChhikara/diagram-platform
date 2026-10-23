@@ -12,6 +12,7 @@ import {
   readVersion,
   renameDiagram,
   renderKey,
+  RevisionConflictError,
   saveDiagram,
   setShare,
   sharedDiagram,
@@ -160,7 +161,8 @@ const routes: [string, RegExp, Route][] = [
       sameOrigin(request, env);
       const user = await accountUser(request, env);
       const body = record(await readJson(request));
-      return json(await createDiagram(env, user, readSpace(body.space, user), readName(body.name), readSource(body.source)), 201);
+      const idempotencyKey = body.idempotencyKey ?? body.idempotency_key ?? request.headers.get("idempotency-key");
+      return json(await createDiagram(env, user, readSpace(body.space, user), readName(body.name), readSource(body.source), idempotencyKey), 201);
     },
   ],
   [
@@ -178,7 +180,10 @@ const routes: [string, RegExp, Route][] = [
       sameOrigin(request, env);
       const user = await accountUser(request, env);
       const body = record(await readJson(request));
-      return json(await saveDiagram(env, user, id!, readSource(body.source), body.version, body.checkpoint === true, body.revision));
+      const ifMatch = request.headers.get("if-match");
+      const expectedRevision = body.revision ?? body.expectedRevision ?? (ifMatch ? ifMatch.replace(/^"|"$/g, "") : undefined);
+      const idempotencyKey = body.idempotencyKey ?? body.idempotency_key ?? request.headers.get("idempotency-key");
+      return json(await saveDiagram(env, user, id!, readSource(body.source), body.version, body.checkpoint === true, expectedRevision, idempotencyKey));
     },
   ],
   [
@@ -400,7 +405,14 @@ export default {
       return secured(response,request,env);
     } catch (error) {
       if (error instanceof HttpError) {
-        const response = json({ error: error.message }, error.status, error.retryAfter ? { "retry-after": String(error.retryAfter) } : {});
+        const body: Record<string, unknown> = { error: error.message };
+        if (error instanceof RevisionConflictError) {
+          body.code = error.code;
+          body.currentRevision = error.currentRevision;
+          body.currentVersion = error.currentVersion;
+          body.diff = error.diff;
+        }
+        const response = json(body, error.status, error.retryAfter ? { "retry-after": String(error.retryAfter) } : {});
         return secured(response,request,env);
       }
       console.error(JSON.stringify({ event: "request.failed", path: new URL(request.url).pathname, error: String(error) }));
