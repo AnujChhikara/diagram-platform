@@ -1,6 +1,6 @@
 # Free plan and product readiness — discussion draft
 
-2026-10-22. This is a proposal for discussion, not an approved implementation design. No credit rules or new authentication gates have been deployed.
+Historical discussion from 2026-10-22. The implemented release and final limits are documented in [account-allowances.md](account-allowances.md); proposals below are retained as design context.
 
 ## Confirmed
 

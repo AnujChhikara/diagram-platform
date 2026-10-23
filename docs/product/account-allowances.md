@@ -19,7 +19,7 @@ D1 triggers enforce quotas atomically with writes, including concurrent requests
 | Source per file | 256 KiB |
 | Request body | 4 MiB; development login 16 KiB |
 | Raster output | 4 million pixels; 8,192 pixels per side |
-| Access tokens / owned teams per account | 20 each |
+| Access tokens / team memberships per account | 20 each |
 | Members / active invitation links per team | 100 / 20 |
 | Active sessions per account | 20; expired sessions cleaned on login |
 

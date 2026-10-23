@@ -2,7 +2,7 @@
 
 What is planned but not built, in rough order. Shelved items wait for a decision from Anuj.
 
-## In progress
+## Released foundation
 
 ### Free-plan limits and account dashboard
 
@@ -13,7 +13,7 @@ Confirmed free allowance: **20 newly saved diagrams per day**, with **1,000 save
 React + TypeScript routes, TanStack Query, stable shared navigation/auth, editor lifecycle and landing refinements are implemented in this change. The release includes these SPA changes. See `apps/web/README.md` and `docs/architecture.md`.
 
 
-### Cloud deploy: live, real sign-in validation pending
+### Cloud deploy: live, release sign-in validation pending
 
 The production Wrangler environment targets `https://diagrams.madebetter.dev`. D1 (`diagrams`), R2 (`diagrams-madebetter`), and Queue (`diagrams-jobs`) are provisioned; production database migrations are applied. Local cloud checks cover login/session storage, diagram saves and versions, sharing, rendering, queued thumbnails, and remote MCP operations.
 

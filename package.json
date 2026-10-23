@@ -10,7 +10,7 @@
     "build:reference": "node scripts/build-reference.ts",
     "dg": "node apps/cli/src/main.ts",
     "dev:cloud": "pnpm build:reference && pnpm --filter @dg/web build && pnpm --parallel --filter @dg/cloud --filter @dg/web run dev:cloud",
-    "deploy:cloud": "pnpm typecheck && pnpm test && pnpm build:reference && pnpm --filter @dg/web build && pnpm --filter @dg/cloud deploy"
+    "deploy:cloud": "pnpm typecheck && pnpm test && pnpm build:reference && pnpm --filter @dg/web build && pnpm --filter @dg/cloud run deploy"
   },
   "dependencies": {
     "@dg/core": "workspace:*",

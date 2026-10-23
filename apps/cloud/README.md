@@ -26,7 +26,7 @@ Rendering runs in the Worker: the same engine as the CLI, with Inter handed in a
 
 ## Pages and routes
 
-The website is one React app: the build writes a single `index.html`, and the client routes are `/`, `/editor`, `/docs`, `/agents`, `/diagrams`, `/teams` and `/s/<token>`. The Worker decides what a request is before the asset server sees it, so the account check never depends on the client router.
+The website is one React app: the build writes a single `index.html`, and the client routes are `/`, `/editor`, `/docs`, `/agents`, `/diagrams`, `/teams`, `/account` and `/s/<token>`. The Worker decides what a request is before the asset server sees it, so the account check never depends on the client router.
 
 | Request | Answer |
 |---|---|
@@ -160,3 +160,9 @@ At deployment time, public resolvers (1.1.1.1 and 8.8.8.8) returned the new host
 - Cloud PDF export remains unavailable; SVG, PNG, and JPEG are supported.
 
 Sources: [Cloudflare rate limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), [Cloudflare custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/), [Google server-side OAuth](https://developers.google.com/identity/protocols/oauth2/web-server).
+
+Account allowances, current schema and resource/security controls are documented in [account-allowances.md](../../docs/product/account-allowances.md). Run the deployment script with `pnpm --filter @dg/cloud run deploy`; pnpm 11 reserves `deploy` as a built-in command.
+
+### Release 2026-10-23
+
+Production migrations 0004/0005 applied; Worker version `03ea6bb4-0a9c-4e53-bf22-466aa49575cb` deployed. Live checks verified the React home, `/api/health` (Google configured), unauthenticated `/api/account` 401, editor/account redirects, Google authorization redirect, disabled development login 404, HTTPS and response security headers. Local signed-in account/dashboard and editor render were checked in the browser. A fresh interactive Google login and saved edit on this release were not exercised; prior production Google login/save had been confirmed by Anuj.
