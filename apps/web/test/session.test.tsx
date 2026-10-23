@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import { createQueryClient } from "../src/app/query-client.ts";
 import { keys } from "../src/app/keys.ts";
-import { useSessionReconciler, useSignOut } from "../src/app/session.ts";
+import { useSessionReconciler, useSessionState, useSignOut } from "../src/app/session.ts";
 import { AuthGate } from "../src/components/AuthGate.tsx";
 import { useState } from "react";
 
@@ -53,5 +53,48 @@ it("signs out without deleting account drafts or replaying a request", async () 
   expect(client.getQueryData(keys.private.diagrams("a", ""))).toBeUndefined();
   expect(localStorage.getItem("dg:cloud-draft:a:")).toBe("unsaved");
   expect(fetcher.mock.calls.filter(([path]) => path === "/auth/logout")).toHaveLength(1);
+  expect(fetcher).toHaveBeenCalledTimes(1);
   client.clear();
+});
+
+it("reuses a known anonymous session across repeated tab focus and remounts", async () => {
+  const client = createQueryClient();
+  client.setQueryData(keys.session, {kind:"cloud",user:null,google:true}, {updatedAt:Date.now()-61_000});
+  const fetcher = vi.fn(async () => Response.json({cloud:true,user:null,google:true}));
+  vi.stubGlobal("fetch", fetcher);
+  function Check(){useSessionReconciler();const state=useSessionState();return <p>{state.status}</p>;}
+  const page=render(<QueryClientProvider client={client}><Check /></QueryClientProvider>);
+  for(let i=0;i<4;i++)await act(async()=>{fireEvent.focus(window);fireEvent(document,new Event("visibilitychange"));});
+  page.unmount();
+  render(<QueryClientProvider client={client}><Check /></QueryClientProvider>);
+  expect(screen.getByText("signed-out")).toBeTruthy();
+  expect(fetcher).not.toHaveBeenCalled();client.clear();
+});
+it("refreshes an expired session on focus and deduplicates visibility events", async()=>{
+ const client=createQueryClient();client.setQueryData(keys.session,session("a"),{updatedAt:Date.now()-301_000});
+ const fetcher=vi.fn(async()=>Response.json({cloud:true,user:null,google:true}));vi.stubGlobal("fetch",fetcher);
+ function Check(){useSessionReconciler();return null;}
+ render(<QueryClientProvider client={client}><Check /></QueryClientProvider>);
+ await act(async()=>{fireEvent.focus(window);fireEvent(document,new Event("visibilitychange"));});
+ await waitFor(()=>expect(client.getQueryData(keys.session)).toMatchObject({user:null}));
+ expect(fetcher).toHaveBeenCalledTimes(1);client.clear();
+});
+it("keeps the known identity and mounted editor on a failed background check",async()=>{
+ const client=createQueryClient();client.setQueryData(keys.session,session("a"));client.setQueryDefaults(keys.session,{retryDelay:0});
+ vi.stubGlobal("fetch",vi.fn(async()=>{throw new Error("offline");}));
+ render(<QueryClientProvider client={client}><AuthGate><p>Unsaved editor</p></AuthGate></QueryClientProvider>);
+ const editor=screen.getByText("Unsaved editor");
+ await act(async()=>{await client.invalidateQueries({queryKey:keys.session});});
+ await waitFor(()=>expect(client.getQueryState(keys.session)?.status).toBe("error"));
+ expect(screen.getByText("Unsaved editor")).toBe(editor);client.clear();
+});
+it("checks a cross-tab auth change immediately and clears the former account cache",async()=>{
+ const client=createQueryClient();client.setQueryData(keys.session,session("a"));client.setQueryData(keys.private.diagrams("a",""),["private"]);
+ const fetcher=vi.fn(async()=>Response.json({cloud:true,user:null,google:true}));vi.stubGlobal("fetch",fetcher);
+ function Check(){useSessionReconciler();return null;}
+ render(<QueryClientProvider client={client}><Check /></QueryClientProvider>);
+ await act(async()=>{window.dispatchEvent(new StorageEvent("storage",{key:"dg:auth-change",newValue:"changed"}));});
+ await waitFor(()=>expect(client.getQueryData(keys.session)).toMatchObject({user:null}));
+ await waitFor(()=>expect(client.getQueryData(keys.private.diagrams("a",""))).toBeUndefined());
+ expect(fetcher).toHaveBeenCalledTimes(1);client.clear();
 });

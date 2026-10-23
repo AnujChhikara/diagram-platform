@@ -12,15 +12,26 @@ export type SessionState =
   | { status: "signed-out"; google: boolean }
   | { status: "signed-in"; user: Account; google: boolean };
 
-export function useSessionQuery() {
-  return useQuery({
-    queryKey: keys.session,
-    queryFn: ({ signal }) => fetchSession(signal),
-    staleTime: 60_000,
-    retry: 1,
-  });
+const AUTH_CHANGE_KEY = "dg:auth-change";
+const SESSION_FRESH_MS = 5 * 60_000;
+
+// The QueryClient is our in-memory session store, including signed-out answers.
+// Only a change notification is persisted; never account data or credentials.
+function notifyAuthChange(): void {
+  try { localStorage.setItem(AUTH_CHANGE_KEY, `${Date.now()}:${Math.random()}`); } catch { /* storage can be disabled */ }
 }
 
+const sessionOptions = {
+  queryKey: keys.session,
+  queryFn: ({ signal }: { signal: AbortSignal }) => fetchSession(signal),
+  staleTime: SESSION_FRESH_MS,
+  gcTime: Infinity,
+  retry: 1,
+};
+
+export function useSessionQuery() {
+  return useQuery(sessionOptions);
+}
 /**
  * One shared answer about the account, so the header, the route gates and the
  * pages never disagree and never ask the server twice.
@@ -28,11 +39,15 @@ export function useSessionQuery() {
 export function useSessionState(): SessionState {
   const query = useSessionQuery();
   return useMemo<SessionState>(() => {
-    if (query.status === "pending") return { status: "pending" };
-    if (query.status === "error") {
-      const error = query.error;
-      return { status: "error", message: error instanceof Error ? error.message : "could not check the sign-in" };
+    if (query.data === undefined) {
+      if (query.status === "error") {
+        const error = query.error;
+        return { status: "error", message: error instanceof Error ? error.message : "could not check the sign-in" };
+      }
+      return { status: "pending" };
     }
+    // A failed background refresh must not unmount a known account or editor.
+    // The server continues to authorize every private read and write.
     const session: Session = query.data;
     if (session.kind === "local") return { status: "local" };
     if (session.kind === "error") return { status: "error", message: session.message };
@@ -50,9 +65,10 @@ export function useSignOut() {
       const userId = session.status === "signed-in" ? session.user.id : undefined;
       if (userId) await queryClient.cancelQueries({ queryKey: keys.private.forUser(userId) });
       await signOut();
+      await queryClient.cancelQueries({ queryKey: keys.session });
       if (userId) queryClient.removeQueries({ queryKey: keys.private.forUser(userId) });
       queryClient.setQueryData(keys.session, (): Session => ({ kind: "cloud", user: null, google: session.status === "signed-in" && session.google }));
-      await queryClient.invalidateQueries({ queryKey: keys.session });
+      notifyAuthChange();
     },
   });
 }
@@ -81,11 +97,19 @@ export function useSessionReconciler(): void {
   useEffect(() => {
     const check = (): void => {
       if (document.visibilityState === "hidden") return;
-      void queryClient.invalidateQueries({ queryKey: keys.session });
+      // fetchQuery returns fresh cached answers and deduplicates focus + visibility.
+      void queryClient.fetchQuery(sessionOptions).catch(() => {});
     };
+    const changed = (event: StorageEvent): void => {
+      if (event.key === AUTH_CHANGE_KEY && event.newValue) {
+        void queryClient.invalidateQueries({ queryKey: keys.session });
+      }
+    };
+    window.addEventListener("storage", changed);
     window.addEventListener("focus", check);
     document.addEventListener("visibilitychange", check);
     return () => {
+      window.removeEventListener("storage", changed);
       window.removeEventListener("focus", check);
       document.removeEventListener("visibilitychange", check);
     };
@@ -98,6 +122,7 @@ export function useSessionReconciler(): void {
     if (!started.current) {
       started.current = true;
       identity.current = current;
+      if (current) notifyAuthChange();
       return;
     }
     if (identity.current === current) return;
