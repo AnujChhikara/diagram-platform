@@ -149,6 +149,11 @@ function marginOverride(options: Produce): Partial<{ top: number; right: number;
   return { top: options.margin, right: options.margin, bottom: options.margin, left: options.margin };
 }
 
+function presetSettings(preset: import("@dg/core").ExportPreset, format: ExportFormat, options: Produce, presetOptions: Parameters<typeof resolvePreset>[2]): import("@dg/core").ExportSettings {
+  if (options.transparent && !preset.supportsTransparency) throw new UsageError(`the ${preset.name} preset does not support transparent output`);
+  return resolvePreset(preset, format, presetOptions);
+}
+
 async function produce(compiled: Compiled, format: (typeof FORMATS)[number], options: Produce, presetId?: string): Promise<{ data: string | Buffer; notes: string[]; warnings: string[] }> {
   if (format === "mermaid") {
     const result = toMermaid(compiled);
@@ -176,7 +181,7 @@ async function produce(compiled: Compiled, format: (typeof FORMATS)[number], opt
   if (format === "docs") {
     const googleDocs = findPreset("google-docs")!;
     visualFormat = "png";
-    settings = resolvePreset(googleDocs, visualFormat, presetOptions);
+    settings = presetSettings(googleDocs, visualFormat, options, presetOptions);
   } else {
     const chosenPreset = presetId ? findPreset(presetId) : findPreset("raw");
     if (presetId && chosenPreset === undefined) throw new UsageError(`unknown preset ${presetId}; run dg presets`);
@@ -184,7 +189,7 @@ async function produce(compiled: Compiled, format: (typeof FORMATS)[number], opt
     if (presetId !== undefined && !isFormatSupported(chosenPreset!, visualFormat)) {
       throw new UsageError(`${visualFormat} is not supported by the ${chosenPreset!.name} preset; supported: ${chosenPreset!.formats.join(", ")}`);
     }
-    settings = resolvePreset(chosenPreset!, visualFormat, presetOptions);
+    settings = presetSettings(chosenPreset!, visualFormat, options, presetOptions);
   }
 
   const preview = qualityPreview(scene, settings);

@@ -105,6 +105,25 @@ describe("destination presets", () => {
     expect(result.err).toContain("svg is not supported by the Google Docs page width preset");
   });
 
+  it("rejects --transparent for presets without transparency as a usage error", async () => {
+    const root = folder({ "a.dg": "flow\na -> b" });
+    const docs = await dg(root, "export", "a.dg", "--format", "docs", "--transparent");
+    expect(docs.code).toBe(EXIT_USAGE);
+    expect(docs.err).toContain("the Google Docs page width preset does not support transparent output");
+    const print = await dg(root, "export", "a.dg", "--preset", "a4-portrait", "-f", "pdf", "-o", "a4.pdf", "--transparent");
+    expect(print.code).toBe(EXIT_USAGE);
+    expect(print.err).toContain("the A4 portrait preset does not support transparent output");
+    expect(existsSync(join(root, "a.docs.png"))).toBe(false);
+    expect(existsSync(join(root, "a4.pdf"))).toBe(false);
+  });
+
+  it("keeps --transparent working for presets that support it", async () => {
+    const root = folder({ "a.dg": "flow\na -> b" });
+    const result = await dg(root, "export", "a.dg", "--preset", "slides-16-9", "-f", "png", "-o", "slides.png", "--transparent");
+    expect(result.code).toBe(EXIT_OK);
+    expect(readFileSync(join(root, "slides.png")).subarray(1, 4).toString()).toBe("PNG");
+  });
+
   it("warns when the cloud raster budget forces a downscale", async () => {
     const root = folder({ "a.dg": "flow\n" + Array.from({ length: 30 }, (_, i) => `step n${i} "Node ${i}"`).join("\n") });
     const result = await dg(root, "export", "a.dg", "--preset", "slides-16-9", "-f", "png", "--scale", "6");
