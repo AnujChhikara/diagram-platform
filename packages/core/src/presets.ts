@@ -60,7 +60,7 @@ export type ExportSettings = {
 
 export type ExportQualityPreview = {
   settings: ExportSettings;
-  /** Actual raster scale that will be used (after cloud/local caps). */
+  /** Raster scale estimate; vector formats carry only a nominal estimate. */
   scale: number;
   outputWidth: number;
   outputHeight: number;
@@ -411,7 +411,8 @@ function contentBox(settings: ExportSettings): PlacementBox {
 /** Build a quality preview for the resolved export settings. */
 export function qualityPreview(scene: Scene, settings: ExportSettings): ExportQualityPreview {
   const requestedScale = effectiveScale(scene, settings);
-  const scale = settings.preset.cloudRaster
+  const isRaster = settings.format === "png" || settings.format === "jpeg";
+  const scale = isRaster && settings.preset.cloudRaster
     ? rasterBudgetScale(scene.width, scene.height, requestedScale)
     : requestedScale;
   const outputWidth = Math.ceil(scene.width * scale);

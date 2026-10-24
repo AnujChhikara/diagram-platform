@@ -6,6 +6,11 @@ import { IMPORT_FORMATS, ImportError, importDiagram, type ImportFormat, type Imp
 export const MAX_FILES = 64;
 export const MAX_SOURCE_BYTES = 256 * 1024;
 export const MAX_SCALE = 6;
+const UTF8_ENCODER = new TextEncoder();
+
+function utf8ByteLength(value: string): number {
+  return UTF8_ENCODER.encode(value).byteLength;
+}
 
 export type Theme = "auto" | "light" | "dark";
 
@@ -44,9 +49,9 @@ export function readRenderRequest(body: unknown): RenderRequest {
   if (entries.length > MAX_FILES) throw new BadRequest(`at most ${MAX_FILES} files`);
   for (const [name, source] of entries) {
     if (typeof source !== "string") throw new BadRequest(`file ${name} must be a string`);
-    if (source.length > MAX_SOURCE_BYTES) throw new BadRequest(`file ${name} is too large`);
+    if (utf8ByteLength(source) > MAX_SOURCE_BYTES) throw new BadRequest(`file ${name} is too large`);
   }
-  if (typeof entry !== "string" || !(entry in files)) throw new BadRequest("entry must name one of the files");
+  if (typeof entry !== "string" || !Object.hasOwn(files, entry)) throw new BadRequest("entry must name one of the files");
   if (theme !== undefined && theme !== "auto" && theme !== "light" && theme !== "dark") throw new BadRequest("unknown theme");
   if (background !== undefined && typeof background !== "boolean") throw new BadRequest("background must be true or false");
   if (source !== undefined && typeof source !== "boolean") throw new BadRequest("source must be true or false");
@@ -105,7 +110,7 @@ export function formatSource(body: unknown): { text?: string; diagnostics: Diagn
 export function importFromMermaid(body: unknown): MermaidImport {
   if (typeof body !== "object" || body === null) throw new BadRequest("expected a JSON object");
   const { mermaid } = body as Record<string, unknown>;
-  if (typeof mermaid !== "string" || mermaid.length > MAX_SOURCE_BYTES) throw new BadRequest("mermaid must be text under 256 KB");
+  if (typeof mermaid !== "string" || utf8ByteLength(mermaid) > MAX_SOURCE_BYTES) throw new BadRequest("mermaid must be text under 256 KB");
   try {
     return importMermaid(mermaid);
   } catch (error) {
@@ -126,10 +131,12 @@ export function mermaidFor(body: unknown): { ok: boolean; mermaid?: string; warn
 
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 
+export { ExportPreviewLimitError, previewExport, readExportPreviewRequest, type ExportPreviewFormatCapability, type ExportPreviewBase, type ExportPreviewResult, type ExportPreviewRuntime } from "./export-preview.ts";
+
 export function importAny(body: unknown): ImportResult & { format: ImportFormat } {
   if (typeof body !== "object" || body === null) throw new BadRequest("expected a JSON object");
   const { text, format } = body as Record<string, unknown>;
-  if (typeof text !== "string" || text.length > MAX_IMPORT_BYTES) throw new BadRequest("text must be under 2 MB");
+  if (typeof text !== "string" || utf8ByteLength(text) > MAX_IMPORT_BYTES) throw new BadRequest("text must be under 2 MB");
   if (format !== undefined && !(IMPORT_FORMATS as readonly unknown[]).includes(format)) throw new BadRequest(`format must be one of ${IMPORT_FORMATS.join(", ")}`);
   try {
     return importDiagram(text, format as ImportFormat | undefined);

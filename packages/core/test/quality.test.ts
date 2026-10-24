@@ -156,6 +156,14 @@ describe("quality report", () => {
     expect(qualityReport(emptyScene(10, 10), undefined, { target: "letter" }).target).toEqual({ name: "letter", width: 672, height: 912 });
   });
 
+  it("uses natural scene dimensions for the raw target without page-fitting advice", () => {
+    const scene = emptyScene(4144, 112);
+    const report = qualityReport(scene, undefined, { target: "raw" });
+
+    expect(report.target).toEqual({ name: "raw", width: scene.width, height: scene.height });
+    expect(report.findings.some((finding) => finding.category === "page-fitting")).toBe(false);
+  });
+
   it("reports a thin aspect ratio", async () => {
     const scene = await layout(compile({ "a.dg": "flow\ndirection right\n" + Array.from({ length: 20 }, (_, i) => `step s${i} "S${i}"`).join("\n") + "\n" + Array.from({ length: 19 }, (_, i) => `s${i} -> s${i + 1}`).join("\n") + "\n" }, "a.dg"));
     const report = qualityReport(scene);

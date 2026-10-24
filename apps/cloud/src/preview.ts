@@ -38,7 +38,7 @@ export async function previewChanges(env: Env, user: User, id: string, body: unk
  const after = compile(files, row.name);
  const diagnostics = after.diagnostics.map((item) => ({ ...item, fix: item.fix?.text }));
  if (!after.ok) return { ok: false as const, saved: false as const, baseRevision: sourceRevision(row), diagnostics };
- if (after.doc.nodes.length > 500) throw new HttpError(413, 'Quality preview supports at most 500 nodes. Split the diagram into smaller views.');
+ if (after.doc.nodes.length + after.used.nodes.length > 500) throw new HttpError(413, 'Quality preview source bundle exceeds 500 declared nodes (entry and imported declarations). Split the diagram into smaller views.');
  const scene = await layout(after);
  if (scene.items.length > 5000) throw new HttpError(413, 'This diagram is too complex for a bounded quality preview.');
  const settings = resolvePreset(preset, 'svg', { theme: input.theme, source: false });

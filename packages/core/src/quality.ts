@@ -18,7 +18,7 @@ export type QualityCategory =
   | "aspect-ratio"
   | "page-fitting";
 
-export type QualityTarget = "docs" | "slides" | "a4" | "letter" | "confluence" | "notion" | "github";
+export type QualityTarget = "raw" | "docs" | "slides" | "a4" | "letter" | "confluence" | "notion" | "github";
 
 export type QualityFinding = {
   severity: QualitySeverity;
@@ -60,7 +60,7 @@ export type QualityOptions = {
 const A4_CONTENT = { width: 794 - 144, height: 1123 - 144 };
 const LETTER_CONTENT = { width: 816 - 144, height: 1056 - 144 };
 
-const TARGETS: Record<QualityTarget, { width: number; height?: number }> = {
+const TARGETS: Record<Exclude<QualityTarget, "raw">, { width: number; height?: number }> = {
   docs: { width: DOCS_PAGE_WIDTH_PX },
   slides: { width: 960, height: 540 },
   a4: A4_CONTENT,
@@ -587,7 +587,7 @@ function contentBounds(scene: Scene): Bounds {
 
 export function qualityReport(scene: Scene, colors: PaletteSpec | undefined = undefined, options: QualityOptions = {}): QualityReport {
   const targetName = options.target ?? "docs";
-  const target = TARGETS[targetName];
+  const target = targetName === "raw" ? { width: scene.width, height: scene.height } : TARGETS[targetName];
   const targetWidth = options.targetWidth ?? target.width;
   const targetHeight = options.targetHeight ?? target.height;
   const minFont = options.minFont ?? MIN_FONT;

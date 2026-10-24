@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { compile, docsScale, layout, paletteOf, sourcePayload, toJpeg, toPdf, toPng } from "@dg/core";
 import type { PngRequest, RenderResponse } from "@dg/api";
 
-export { BadRequest, CONTENT_TYPES, formatSource, importAny, importFromMermaid, mermaidFor, readPngRequest, readRenderRequest, render } from "@dg/api";
+export { BadRequest, CONTENT_TYPES, ExportPreviewLimitError, formatSource, importAny, importFromMermaid, mermaidFor, previewExport, readExportPreviewRequest, readPngRequest, readRenderRequest, render } from "@dg/api";
 
 export async function renderPng(request: PngRequest): Promise<Buffer | RenderResponse> {
   const compiled = compile(request.files, request.entry);

@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BadRequest, CONTENT_TYPES, formatSource, importAny, importFromMermaid, mermaidFor, loadExamples, readPngRequest, readRenderRequest, render, renderPng } from "./api.ts";
+import { BadRequest, CONTENT_TYPES, ExportPreviewLimitError, formatSource, importAny, importFromMermaid, mermaidFor, loadExamples, previewExport, readPngRequest, readRenderRequest, render, renderPng } from "./api.ts";
 
 const HOST = process.env.DG_API_HOST ?? "127.0.0.1";
 const PORT = Number(process.env.DG_API_PORT ?? 5180);
@@ -12,6 +13,7 @@ type Handler = (body: unknown) => Promise<unknown>;
 
 const routes: Record<string, Handler> = {
   "POST /api/render": async (body) => render(readRenderRequest(body)),
+  "POST /api/export-preview": async (body) => previewExport(body, "local"),
   "POST /api/format": async (body) => formatSource(body),
   "POST /api/import-mermaid": async (body) => importFromMermaid(body),
   "POST /api/import": async (body) => importAny(body),
@@ -42,7 +44,7 @@ function send(response: ServerResponse, status: number, body: unknown): void {
   response.end(JSON.stringify(body));
 }
 
-async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
+export async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const path = new URL(request.url ?? "/", "http://local").pathname;
   const key = `${request.method} ${path}`;
   try {
@@ -62,10 +64,16 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
       send(response, 404, { error: `no route for ${key}` });
       return;
     }
-    send(response, 200, await route(await readBody(request)));
+    const result = await route(await readBody(request));
+    const status = key === "POST /api/export-preview" && typeof result === "object" && result !== null && "ok" in result && result.ok === false ? 422 : 200;
+    send(response, status, result);
   } catch (error) {
     if (error instanceof BadRequest) {
       send(response, 400, { error: error.message });
+      return;
+    }
+    if (error instanceof ExportPreviewLimitError) {
+      send(response, error.status, { error: error.message });
       return;
     }
     console.error(error);
@@ -73,10 +81,12 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
   }
 }
 
-const server = createServer((request, response) => void handle(request, response));
-server.requestTimeout = REQUEST_TIMEOUT_MS;
-server.listen(PORT, HOST, () => console.log(`dg api on http://${HOST}:${PORT}`));
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  const server = createServer((request, response) => void handle(request, response));
+  server.requestTimeout = REQUEST_TIMEOUT_MS;
+  server.listen(PORT, HOST, () => console.log(`dg api on http://${HOST}:${PORT}`));
 
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.on(signal, () => server.close(() => process.exit(0)));
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.on(signal, () => server.close(() => process.exit(0)));
+  }
 }

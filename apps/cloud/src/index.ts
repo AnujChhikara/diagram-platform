@@ -3,7 +3,7 @@ import { previewChanges } from "./preview.ts";
 import { captureSnapshot, deleteSnapshot, latestRender, listSnapshots, privateSnapshot, publicSnapshot, renderTheme } from "./render-snapshots.ts";
 import { createPublicationDraft, deletePublicationDraft, listPublicationDrafts, readPublicationDraft } from "./publications.ts";
 import { sha256 } from "./crypto.ts";
-import { BadRequest, formatSource, importAny, importFromMermaid, mermaidFor, readPngRequest, readRenderRequest, render } from "@dg/api";
+import { BadRequest, ExportPreviewLimitError, formatSource, importAny, importFromMermaid, mermaidFor, previewExport, readPngRequest, readRenderRequest, render } from "@dg/api";
 import { beginGoogle, currentUser, devLogin, finishGoogle, googleConfigured, logout, requireUser } from "./auth.ts";
 import {
   access,
@@ -73,6 +73,11 @@ async function accountUser(request: Request, env: Env) {
   return user;
 }
 
+async function enforceExportRate(request: Request, env: Env): Promise<void> {
+  const result = await env.EXPORT_RATE_LIMITER.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
+  if (!result.success) throw new HttpError(429, "too many requests; try again in a minute", 60);
+}
+
 async function publicApi(handler: (body: unknown) => unknown, request: Request): Promise<Response> {
   try {
     return json(await handler(await readJson(request)));
@@ -137,6 +142,20 @@ const routes: [string, RegExp, Route][] = [
   ["GET", /^\/api\/account$/, async (request, env) => json(await accountSummary(env, await accountUser(request, env)))],
   ["GET", /^\/api\/me$/, async (request, env) => json({ cloud: true, user: (await currentUser(request, env)) ?? null, google: googleConfigured(env), v1: v1Publishing(env) })],
   ["POST", /^\/api\/render$/, async (request) => publicApi((body) => render(readRenderRequest(body)), request)],
+  ["POST", /^\/api\/export-preview$/, async (request, env) => {
+    await enforceExportRate(request, env);
+    requireV1Publishing(env);
+    sameOrigin(request, env);
+    await accountUser(request, env);
+    let preview;
+    try { preview = await previewExport(await readJson(request), "cloud"); }
+    catch (error) {
+      if (error instanceof BadRequest) throw new HttpError(400, error.message);
+      if (error instanceof ExportPreviewLimitError) throw new HttpError(error.status, error.message);
+      throw error;
+    }
+    return json(preview, preview.ok ? 200 : 422);
+  }],
   ["POST", /^\/api\/format$/, async (request) => publicApi(formatSource, request)],
   ["POST", /^\/api\/mermaid$/, async (request) => publicApi(mermaidFor, request)],
   ["POST", /^\/api\/import$/, async (request) => publicApi(importAny, request)],

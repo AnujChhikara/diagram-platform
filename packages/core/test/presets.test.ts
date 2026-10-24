@@ -134,6 +134,15 @@ describe("raster budget and quality preview", () => {
     expect(preview.warnings.some((warning) => warning.includes("cloud raster limit"))).toBe(true);
   });
 
+  it.each(["svg", "pdf"] as const)("does not apply raster caps to %s previews", async (format) => {
+    const s = { ...(await scene()), width: 6000, height: 4000 };
+    const preset = findPreset("slides-16-9")!;
+    const preview = qualityPreview(s, resolvePreset(preset, format, { scale: 2 }));
+    expect(preview.scale).toBe(2);
+    expect(preview.downscaled).toBe(false);
+    expect(preview.warnings.some((warning) => warning.includes("cloud raster limit"))).toBe(false);
+  });
+
   it("warns when text is too small at the target width", async () => {
     const s = await scene();
     const preset = findPreset("confluence-narrow")!;
