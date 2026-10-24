@@ -9,7 +9,7 @@ Baseline: f885a2e. Existing main checkout and focused GitHub pushes remain autho
 | Phase | Status | Exit evidence |
 |---|---|---|
 | 1. Readability and deterministic optimization | Locally complete: shared optimizer, tree repair, CLI/MCP, HTTP and explicit web check/apply reviewed; production gates remain open | Unchanged semantic corpus; measured improvement without relaxed thresholds; inspected outputs; API/UI/agent access and truthful unresolved cases |
-| 2. Managed publishing/private access | In progress: capture dependency identity foundation under review; live publishing still pending | Delivery lifecycle, ACL/revocation, secure credential boundaries, retries and stale state; no draft presented as published |
+| 2. Managed publishing/private access | In progress: capture identity and token crypto reviewed; current-access policy underway; registry/viewing still pending | Delivery lifecycle, ACL/revocation, secure credential boundaries, retries and stale state; no draft presented as published |
 | 3. Destination validation/first integration | Pending | Real host samples and refresh/repair evidence; any necessary OAuth/install decisions made explicitly |
 | 4. Release review | Pending | Accessibility, performance, security, operations/restore evidence; release gates resolved |
 | 5. Deploy P0, then expansion | Pending | Reviewed migrations/rollback, successful release and production smoke; then AI/VS Code/visual editing backlog |
@@ -52,3 +52,9 @@ The web check/apply flow passed review, 1,327 tests across 103 files (23 skipped
 Core reports a resolved numeric content width for every preset, including raw (which also reports natural height). The web mirror and strict CSS placement comparison retain that contract. A proposed missing-width fallback and its synthetic tests were removed after checking the actual core implementation.
 
 An authenticated local Worker functional probe returned successful small/large graph responses and an expected 1,500-scene-item rejection. Its cold timing is not accepted: the driver retried after failing to persist the first result, and its temporary Wrangler version differed from the pinned repo version. CPU time and isolate peak memory were not collected. Production optimization remains off; pinned-runtime cold/CPU/memory evidence and the overall launch-quality gate belong to phase 4. The accepted renderer-2 corpus still records 17 severe findings and 255 warnings; matching that regression baseline does not mean every diagram passes quality.
+
+## Managed delivery foundation
+
+Phase 2 now has reviewed stable capture provenance (migration 0010) and bounded, versioned AES-GCM public-token helpers. New captures bind actual dependency IDs, original workspaces and source digests; legacy captures remain readable but have unknown publication identity. The real renderer/capture test confirms source-free SVGs while private editable bundles remain private. No live managed delivery, public token URL, provider integration or production secret is created by these helpers.
+
+Combined foundation verification: 107 files, 1,379 tests passed, 23 skipped; root/web/cloud type checks passed. The actual-renderer privacy tests were also independently rerun after final assertion/import cleanup. Current-access policy, registry/lifecycle, HTTP/viewer/dashboard and release gates remain open. See the [managed delivery plan](../superpowers/plans/2026-10-24-managed-delivery.md).
