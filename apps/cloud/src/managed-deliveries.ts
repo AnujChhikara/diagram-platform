@@ -4,7 +4,8 @@ import { access, sourceRevision, type DiagramRow } from "./diagrams.ts";
 import { readSnapshotIdentity } from "./render-snapshots.ts";
 import { readPublicationLabel } from "./publications.ts";
 import { deliveryAccess } from "./delivery-policy.ts";
-import { sha256 } from "./crypto.ts";
+import { sha256, randomToken } from "./crypto.ts";
+import { readDeliveryKeyring, encryptDeliveryToken } from "./delivery-crypto.ts";
 import { checkIdempotency, idempotencyStatements } from "./audit.ts";
 import { deliveryAuditStatement, deliveryAuditContextJson } from "./delivery-audit.ts";
 import { readSvgSource } from "@dg/export/source";
@@ -71,7 +72,8 @@ function readRequestKey(value: unknown): string | undefined {
 type CreateInput = {
   snapshotId: string;
   label: string;
-  audience: "private";
+  audience: "private" | "public";
+  acknowledgePublic?: boolean;
   expectedRevision: string;
   expiresInDays?: number;
   idempotencyKey?: string;
@@ -79,17 +81,27 @@ type CreateInput = {
 
 function readCreateInput(value: unknown): CreateInput {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new HttpError(400, "managed delivery body must be an object");
-  const allowed = ["snapshotId", "label", "audience", "expectedRevision", "expiresInDays", "idempotencyKey"];
+  const allowed = ["snapshotId", "label", "audience", "acknowledgePublic", "expectedRevision", "expiresInDays", "idempotencyKey"];
   const keys = Object.keys(value);
   if (keys.some((key) => !allowed.includes(key))) throw new HttpError(400, "managed delivery body has an unknown field");
   const input = value as Record<string, unknown>;
   const snapshotId = input.snapshotId;
   if (typeof snapshotId !== "string" || !/^[\w-]{43}$/.test(snapshotId)) throw new HttpError(400, "snapshotId must be a frozen capture id");
   const label = readPublicationLabel(input.label);
-  let audience: "private" = "private";
+  let acknowledgePublic: boolean | undefined;
+  if (input.acknowledgePublic !== undefined) {
+    if (typeof input.acknowledgePublic !== "boolean") throw new HttpError(400, "acknowledgePublic must be a boolean");
+    acknowledgePublic = input.acknowledgePublic;
+  }
+  let audience: "private" | "public" = "private";
   if (input.audience !== undefined) {
-    if (input.audience !== "private") throw new HttpError(400, "public managed delivery is not supported in this slice");
-    audience = "private";
+    if (input.audience !== "private" && input.audience !== "public") throw new HttpError(400, "audience must be private or public");
+    audience = input.audience as "private" | "public";
+  }
+  if (audience === "public") {
+    if (acknowledgePublic !== true) throw new HttpError(400, "public managed delivery requires acknowledgePublic");
+  } else if (acknowledgePublic === true) {
+    throw new HttpError(400, "acknowledgePublic is only for public managed deliveries");
   }
   const expectedRevision = input.expectedRevision;
   if (typeof expectedRevision !== "string" || expectedRevision.length === 0 || expectedRevision.length > 4096) throw new HttpError(400, "expectedRevision is required");
@@ -99,7 +111,7 @@ function readCreateInput(value: unknown): CreateInput {
     expiresInDays = input.expiresInDays;
   }
   const idempotencyKey = readRequestKey(input.idempotencyKey);
-  return { snapshotId, label, audience, expectedRevision, expiresInDays, idempotencyKey };
+  return { snapshotId, label, audience, acknowledgePublic, expectedRevision, expiresInDays, idempotencyKey };
 }
 
 type RevokeInput = {
@@ -243,6 +255,10 @@ export async function createManagedDelivery(env: Env, user: User, diagramId: str
   const snap = await env.DB.prepare("SELECT revision, renderer_version FROM render_snapshots WHERE id = ? AND diagram_id = ?").bind(input.snapshotId, diagramId).first<{ revision: string; renderer_version: string }>();
   if (!snap) throw new HttpError(409, "A fresh server-captured manifest is required.");
 
+  const parentShareHash = input.audience === "public"
+    ? (diagramRow.share_token ? await sha256(diagramRow.share_token) : null)
+    : null;
+
   // Create all dependency policy before any private capture bytes read/copy.
   const depResult = await deliveryAccess(env, {
     creatorId: user.id,
@@ -253,6 +269,7 @@ export async function createManagedDelivery(env: Env, user: User, diagramId: str
     manifest,
     audience: input.audience,
     viewer: user,
+    parentShareHash,
   });
   if (!depResult.allowed) {
     if (depResult.state === "permission-denied") throw new HttpError(403, "forbidden");
@@ -260,12 +277,18 @@ export async function createManagedDelivery(env: Env, user: User, diagramId: str
   }
 
   const now = Date.now();
-  const expiresAt = input.expiresInDays ? now + input.expiresInDays * 86400000 : null;
+  const expiryDays = input.audience === "public" ? (input.expiresInDays ?? 7) : input.expiresInDays;
+  const expiresAt = expiryDays ? now + expiryDays * 86400000 : null;
 
   const total = await totalCount(env, diagramId);
   if (total >= 200) throw new HttpError(409, "a diagram can have at most 200 managed deliveries");
   const activeCount = await activeNonexpiredCount(env, diagramId);
   if (activeCount >= 20) throw new HttpError(409, "a diagram can have at most 20 non-expired active managed deliveries");
+
+  let deliveryKeyring: Awaited<ReturnType<typeof readDeliveryKeyring>> | undefined;
+  if (input.audience === "public") {
+    deliveryKeyring = await readDeliveryKeyring(env);
+  }
 
   const { svg, bytes } = await readSnapshotSvg(env, diagramId, input.snapshotId);
   const charged = await chargedBytes(env, diagramRow.space);
@@ -275,6 +298,14 @@ export async function createManagedDelivery(env: Env, user: User, diagramId: str
   const artifactKey = `renders/${diagramId}/deliveries/${id}/${crypto.randomUUID()}.svg`;
   const artifactSha = await sha256(svg);
 
+  let publicTokenHash: string | null = null;
+  let publicTokenEnvelope: string | null = null;
+  if (input.audience === "public") {
+    const rawToken = randomToken(32);
+    const envelope = await encryptDeliveryToken(deliveryKeyring!, rawToken, { publicationId: id, diagramId });
+    publicTokenHash = await sha256(rawToken);
+    publicTokenEnvelope = JSON.stringify(envelope);
+  }
   try {
     await env.BUCKET.put(artifactKey, svg, { httpMetadata: { contentType: "image/svg+xml" } });
   } catch (error) {
@@ -285,6 +316,7 @@ export async function createManagedDelivery(env: Env, user: User, diagramId: str
   try {
     const current = await access(env, user, diagramId, "write");
     if (sourceRevision(current) !== input.expectedRevision) throw new HttpError(409, "this diagram changed somewhere else; reload it before publishing");
+    if (input.audience === "public" && current.share_token !== diagramRow.share_token) throw new HttpError(409, "this diagram changed somewhere else; reload it before publishing");
     const manifestAgain = await readSnapshotIdentity(env, diagramId, input.snapshotId);
     if (!manifestAgain) throw new HttpError(409, "A fresh server-captured manifest is required.");
     // Recheck dependency policy after heavy work.
@@ -297,6 +329,7 @@ export async function createManagedDelivery(env: Env, user: User, diagramId: str
       manifest: manifestAgain,
       audience: input.audience,
       viewer: user,
+      parentShareHash,
     });
     if (!depAgain.allowed) {
       if (depAgain.state === "permission-denied") throw new HttpError(403, "forbidden");
@@ -315,14 +348,16 @@ export async function createManagedDelivery(env: Env, user: User, diagramId: str
         (SELECT COUNT(*) FROM diagrams WHERE id = ? AND space = ?) = 1
         AND (SELECT COALESCE(source_key, 'users/' || user_id || '/diagrams/' || id || '/v' || version || '.dg') FROM diagrams WHERE id = ?) = ?
         AND EXISTS (SELECT 1 FROM render_snapshots WHERE id = ? AND diagram_id = ? AND dependency_manifest IS NOT NULL)
+        AND (? <> 'public' OR (SELECT share_token FROM diagrams WHERE id = ?) = ?)
       THEN 1 ELSE 0 END)`,
-    ).bind(guard, diagramId, diagramRow.space, diagramId, input.expectedRevision, input.snapshotId, diagramId),
+    ).bind(guard, diagramId, diagramRow.space, diagramId, input.expectedRevision, input.snapshotId, diagramId, input.audience, diagramId, diagramRow.share_token),
     env.DB.prepare(
       `INSERT INTO managed_deliveries (id, diagram_id, space, created_by, snapshot_id, snapshot_revision, renderer_version, label, audience, lifecycle, generation, created_at, updated_at, refreshed_at, expires_at, artifact_key, artifact_sha256, artifact_byte_count, token_hash, token_envelope, parent_share_hash)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 1, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       id, diagramId, diagramRow.space, user.id, input.snapshotId, snap.revision, snap.renderer_version, input.label,
       input.audience, createdAt, createdAt, createdAt, expiresAt, artifactKey, artifactSha, bytes,
+      publicTokenHash, publicTokenEnvelope, parentShareHash,
     ),
     deliveryAuditStatement(env, {
       actor: user.id,
