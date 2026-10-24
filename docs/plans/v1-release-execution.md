@@ -2,14 +2,14 @@
 
 Approved sequence: readability/optimization; managed publishing and private access; real destination validation/first integration; release checks; deployment followed by expansion.
 
-Baseline: f885a2e. Existing main checkout and focused GitHub pushes remain authorized. OpenCode free models and Go perform implementation/review; Codex coordinates, verifies, and commits. Do not touch unrelated .agents/ or .codex/.
+Baseline: f885a2e. Existing main checkout and focused GitHub pushes remain authorized. OpenCode performs implementation/review; prefer free GLM 5.3 Flash and DeepSeek V4.1 Flash until their quotas are exhausted. Both are currently capped; the explicitly free Beam model is the fallback. Paid Go is not being used. Codex coordinates, verifies, and commits. Do not touch unrelated .agents/ or .codex/.
 
 ## Execution ledger
 
 | Phase | Status | Exit evidence |
 |---|---|---|
-| 1. Readability and deterministic optimization | In progress: reviewed shared optimizer complete; tree repair accepted; CLI/local MCP reviewed; cloud/API integration reviewed; UI integration pending | Unchanged semantic corpus; measured improvement without relaxed thresholds; inspected outputs; API/UI/agent access and truthful unresolved cases |
-| 2. Managed publishing/private access | Pending | Delivery lifecycle, ACL/revocation, secure credential boundaries, retries and stale state; no draft presented as published |
+| 1. Readability and deterministic optimization | Locally complete: shared optimizer, tree repair, CLI/MCP, HTTP and explicit web check/apply reviewed; production gates remain open | Unchanged semantic corpus; measured improvement without relaxed thresholds; inspected outputs; API/UI/agent access and truthful unresolved cases |
+| 2. Managed publishing/private access | In progress: capture dependency identity foundation under review; live publishing still pending | Delivery lifecycle, ACL/revocation, secure credential boundaries, retries and stale state; no draft presented as published |
 | 3. Destination validation/first integration | Pending | Real host samples and refresh/repair evidence; any necessary OAuth/install decisions made explicitly |
 | 4. Release review | Pending | Accessibility, performance, security, operations/restore evidence; release gates resolved |
 | 5. Deploy P0, then expansion | Pending | Reviewed migrations/rollback, successful release and production smoke; then AI/VS Code/visual editing backlog |
@@ -37,10 +37,18 @@ Ruling: the optimizer preserves default layouts, but a separately reviewed tree-
 - Shared optimizer reviewed and committed (61a59aa, 6d064f4), including fixed-height/unbounded placement regressions.
 - Tree-only outline repair reviewed and committed (68dd6e0); renderer2. All four tree images inspected at exact export placement, all 104 semantic hashes unchanged; 100 non-tree SVG hashes unchanged. Reviewed baseline now 17 severe findings; optimizer recommendations can additionally clear 12 graph cases when explicitly accepted, not by default.
 - Combined verification: 97 files, 1,239 tests passed, 23 skipped; all typechecks passed. No production deployment.
-- CLI/local MCP read-only integration passed review and 86 focused tests; UI/cloud acceptance and the other four release phases remain pending.
+- CLI/local MCP read-only integration passed review and 86 focused tests. The web check/apply flow is implemented and passed focused component/integration tests plus an isolated local browser smoke; cloud API integration passed earlier review. The production flag, real Workers profiling and the other four release phases remain pending.
 
 ## Hosted optimizer review
 
 Read-only draft and saved-diagram APIs, remote MCP and explicit direction-edit schemas passed independent re-review. Hosted budgets are 100 declared nodes, 120 relations, 1,500 scene items, 500 aggregate record fields, 64 files and 256 KiB source/body. Source ACL precedes saved-request body parsing; entry/import byte budgets precede R2 text reads. Local CLI/MCP retain their core advisory limits. No source/revision/capture writes from a check. Final combined verification: 103 files, 1,314 passed, 23 skipped; all typechecks passed.
 
-Release gate remains open: profile actual Workers CPU/peak memory at the chosen budgets before production exposure. Production optimization defaults off. UI must compare immutable draft/version and actual placement to the default-preset proposal before explicit source application. Pixel density does not increase displayed font size. Manual visual review remains necessary for routing/crossings.
+Release gate remains open: profile actual Workers CPU/peak memory at the chosen budgets before production exposure. Production optimization defaults off. The web dialog now compares the immutable draft/version and actual preview placement to the default-preset proposal before an explicit source application; the editor rechecks the live source and dependencies at click time. Pixel density does not increase displayed font size. Manual visual review remains necessary for routing/crossings.
+
+## Web acceptance and Worker release limits
+
+The web check/apply flow passed review, 1,327 tests across 103 files (23 skipped), and web type checking. Root/web/cloud type checks passed before the final removal of an unnecessary defensive fallback; the final web type check passed again. A fresh Vite browser against the real local API passed explicit direction application, stale/in-flight close, custom-placement rejection, feature-off and read-only checks. Source application uses the existing editor history/autosave flow; checking alone never saves.
+
+Core reports a resolved numeric content width for every preset, including raw (which also reports natural height). The web mirror and strict CSS placement comparison retain that contract. A proposed missing-width fallback and its synthetic tests were removed after checking the actual core implementation.
+
+An authenticated local Worker functional probe returned successful small/large graph responses and an expected 1,500-scene-item rejection. Its cold timing is not accepted: the driver retried after failing to persist the first result, and its temporary Wrangler version differed from the pinned repo version. CPU time and isolate peak memory were not collected. Production optimization remains off; pinned-runtime cold/CPU/memory evidence and the overall launch-quality gate belong to phase 4. The accepted renderer-2 corpus still records 17 severe findings and 255 warnings; matching that regression baseline does not mean every diagram passes quality.

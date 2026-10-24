@@ -15,7 +15,7 @@ Final combined suite: **89 files, 1,166 passed, 23 skipped**, bounded to two wor
 
 Local Worker and fresh browser probes verified valid imports and over-limit rejection. A tiny isolated workerd100-byte-cap probe confirmed its native RangeError shape without allocating a huge bomb. Production configuration, publishing flag and migrations remain unchanged.
 
-The earlier 104-case corpus still records 18 severe Docs-width font findings and 258 warnings. Temporary visual comparisons show direction changes can improve text at the cost of height. The ER comparison forced a small scene to624px, unlike the conservative no-upscale metric, so its caption is not direct validation of that point measurement. No source fixture or baseline was changed, and no universal visual/readability guarantee is claimed.
+The 104-case corpus's historical renderer-1 record reported 18 severe Docs-width font findings and 258 warnings. The current accepted baseline (renderer 2, commit `68dd6e0`) is 17 severe findings and 255 warnings. Temporary visual comparisons show direction changes can improve text at the cost of height. The ER comparison forced a small scene to 624 px, unlike the conservative no-upscale metric, so its caption is not direct validation of that point measurement. No source fixture or baseline was changed, and no universal visual/readability guarantee is claimed.
 
 ## Next work
 

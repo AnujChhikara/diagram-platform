@@ -1,8 +1,12 @@
 # Quality corpus: severe-finding triage
 
-## Verdict
+## Status (current)
 
-The corpus is usable as a regression baseline; it does **not** prove placement readability or V1 launch readiness. The current catalog and baseline cover 104 cases across all 26 kinds; summing the baseline gives 18 severe findings and 258 warnings. All 18 severe findings are `font-size` errors under the default Docs target (624 CSS px wide, 7 pt minimum). None is a severe collision or clipped-label finding, and none is a demonstrable evaluator false positive. They are category **(b)**: the sources are intentionally dense, wide, or long-labelled, and their smallest text becomes genuinely small when each whole diagram is fitted to Docs width. They need a smaller view, an alternate direction where supported, or a larger placement—not a relaxed threshold.
+The current accepted quality-corpus baseline is renderer 2, commit `68dd6e0`: all 104 regression comparisons pass, while quality reports still contain 17 severe findings and 255 warnings. Phase 2 remains pending, production publishing remains off, and real Worker CPU/memory profiling at the hosted budgets remains a release gate.
+
+## Verdict (historical renderer-1 triage)
+
+The corpus is usable as a regression baseline; it does **not** prove placement readability or V1 launch readiness. This document records the earlier renderer-1 triage: 104 cases across all 26 kinds, summing to 18 severe findings and 258 warnings. All 18 severe findings recorded there are `font-size` errors under the default Docs target (624 CSS px wide, 7 pt minimum). None is a severe collision or clipped-label finding, and none is a demonstrable evaluator false positive. They are category **(b)**: the sources are intentionally dense, wide, or long-labelled, and their smallest text becomes genuinely small when each whole diagram is fitted to Docs width. They need a smaller view, an alternate direction where supported, or a larger placement—not a relaxed threshold. The current accepted baseline is 17 severe findings and 255 warnings (renderer 2, commit `68dd6e0`); the tree-only layout improvement changes these counts; the remaining dense cases still need attention.
 
 The finding itself is global: its bounding box is the whole scene and it has no `ids`. “Smallest scene text” below is mapped from the laid-out `TextItem` sizes/content, not an entity supplied by the quality finding. `pt` is the measured size **after fitting to 624 px**, not the source scene font size.
 

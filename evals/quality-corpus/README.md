@@ -42,9 +42,9 @@ Runs are sequential. No SVG files are written into the repo, and the SVG output 
 - A **render-only change** (the SVG hash differs) is reported as information.
 - Timing is measured and printed but never compared with the baseline.
 
-## Current baseline (renderer 1)
+## Current baseline (renderer 2)
 
-104 of 104 cases pass. Total 18 severe findings across 18 cases, one each, and 258 warnings. Those findings are kept, not suppressed:
+104 of 104 cases pass. Total 17 severe findings across 17 cases, one each, and 255 warnings. The accepted renderer-2 baseline is commit `68dd6e0`. Those findings are kept, not suppressed:
 
 - `er/baseline-orders` (from `examples/orders-schema.dg`)
 - `dfd/dense-order-processing`, `dfd/long-labels-payment`, `dfd/structure-admin-zones`
@@ -54,7 +54,6 @@ Runs are sequential. No SVG files are written into the repo, and the SVG output 
 - `git/dense-sprint-history`, `git/structure-hotfix-merges`
 - `model/dense-marketplace`, `model/long-labels-payments`, `model/structure-nested-groups`
 - `orgchart/dense-engineering-org`
-- `tree/dense-two-levels`
 - `usecase/dense-clinic-booking`, `usecase/structure-two-systems`
 - `wbs/dense-three-deliverables`
 
@@ -63,7 +62,13 @@ Known limits of these numbers:
 - The severe findings are what `qualityReport` reports today. Some are probably layout-engine weaknesses and some may be rule noise. The corpus records them without deciding which.
 - `examples/aws-orders.dg` has one severe finding but is not in the corpus. It was not needed for coverage.
 - Warnings are high on sequence and C4 (for example `sequence/baseline-place-order` and `c4/baseline-shop`). These come from the existing examples and the current rules.
-- The baseline depends on renderer version 1. A renderer change alters SVG hashes and is reported as render changes; the severe baseline still applies.
+- The baseline depends on renderer version 2. The committed `baseline.json` is renderer 2; changes to SVG hashes are reported as render changes, and the severe baseline still applies.
+
+## Unapplied optimizer recommendations
+
+The layout optimizer is advisory and does not update this corpus or the committed baseline. For **12** of the 17 severe cases, it reports an improving `down` direction with exact placement boxes and unrelaxed thresholds. These recommendations are **not applied**: the corpus still measures the default placement. The 12 are `usecase/dense-clinic-booking`, `usecase/structure-two-systems`, `dfd/long-labels-payment`, `dfd/dense-order-processing`, `dfd/structure-admin-zones`, `er/baseline-orders`, `er/long-labels-hr`, `er/dense-eight-tables`, `architecture/long-labels-journey`, `model/long-labels-payments`, `model/dense-marketplace` and `model/structure-nested-groups`.
+
+The remaining **5 specialized severe cases** get no direction proposal: `orgchart/dense-engineering-org`, `gantt/long-labels-migration`, `wbs/dense-three-deliverables`, `git/dense-sprint-history` and `git/structure-hotfix-merges`. Honest remedies are a larger placement, the raw/natural preset or manual source simplification. Raster density does not change point size. The optimizer does not provide generic all-type optimization, and no threshold, case or baseline was changed for this UI slice.
 
 ## What this does NOT prove
 

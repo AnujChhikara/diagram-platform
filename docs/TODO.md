@@ -1,6 +1,6 @@
 # TODO
 
-V1 work is tracked in [the implementation ledger](../v1/06_IMPLEMENTATION_STATUS.md). Conditional structured edits, quality reports/presets, explicit render captures, a read-only viewer and non-saving candidate previews are implemented in the repository. New publishing routes remain production-off. Next P0 work: a managed publication registry/dashboard and credential lifecycle, optimization/regression corpus, complete privacy/accessibility checks and real-host validation. These foundations do not mark the full V1 roadmap complete.
+V1 work is tracked in [the implementation ledger](../v1/06_IMPLEMENTATION_STATUS.md). Conditional structured edits, quality reports/presets, explicit render captures, a read-only viewer, non-saving candidate previews and a bounded manual layout check/apply are implemented in the repository. New publishing routes remain production-off, as does the layout optimizer's production flag. Next P0 work: a managed publication registry/dashboard and credential lifecycle, real Workers performance profiling, complete privacy/accessibility checks and real-host validation. The corpus still records 17 severe findings and five specialized cases without a direction proposal. These foundations do not mark the full V1 roadmap complete.
 
 What is planned but not built, in rough order. Shelved items wait for a decision from Anuj.
 
