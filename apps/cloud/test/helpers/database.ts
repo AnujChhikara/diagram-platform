@@ -20,6 +20,6 @@ export async function database() {
   }
   for (const user of [alice, bob]) await DB.prepare('INSERT INTO users VALUES (?,?,?,?,NULL,0,0)').bind(user.id, user.id, user.email, user.name).run();
   const limit = { limit: async () => ({ success: true }) };
-  const env = { DB, BUCKET: await mf.getR2Bucket('BUCKET'), JOBS: { send: async () => {} }, APP_URL: 'http://localhost', SESSION_SECRET: 'local-test-only', API_RATE_LIMITER: limit, WRITE_RATE_LIMITER: limit, AUTH_RATE_LIMITER: limit, EXPORT_RATE_LIMITER: limit } as unknown as Env;
+  const env = { DB, BUCKET: await mf.getR2Bucket('BUCKET'), JOBS: { send: async () => {}, sendBatch: async () => {} }, APP_URL: 'http://localhost', SESSION_SECRET: 'local-test-only', API_RATE_LIMITER: limit, WRITE_RATE_LIMITER: limit, AUTH_RATE_LIMITER: limit, EXPORT_RATE_LIMITER: limit } as unknown as Env;
   return { env, close: () => mf.dispose() };
 }

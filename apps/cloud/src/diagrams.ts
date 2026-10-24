@@ -384,7 +384,11 @@ export async function renameDiagram(env: Env, user: User, id: string, name: stri
 }
 
 export async function purgeDiagram(env: Env, row: DiagramRow): Promise<void> {
-  await env.DB.prepare("DELETE FROM diagrams WHERE id = ?").bind(row.id).run();
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE managed_deliveries SET lifecycle = 'revoked', updated_at = ? WHERE diagram_id = ?").bind(now, row.id),
+    env.DB.prepare("DELETE FROM diagrams WHERE id = ?").bind(row.id),
+  ]);
   await env.JOBS.sendBatch([{ body: { type: "purge", prefix: `users/${row.user_id}/diagrams/${row.id}/` } }, { body: { type: "purge", prefix: `renders/${row.id}/` } }]);
 }
 

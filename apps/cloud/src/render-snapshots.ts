@@ -114,6 +114,12 @@ export async function deleteSnapshot(env: Env, user: User, diagramId: string, id
  const row = await access(env, user, diagramId, 'write');
  await readSnapshot(env, row, id);
  const record = await env.DB.prepare('SELECT storage_key FROM render_snapshots WHERE diagram_id = ? AND id = ?').bind(diagramId, id).first<{storage_key: string}>();
- await env.DB.prepare('DELETE FROM render_snapshots WHERE diagram_id = ? AND id = ?').bind(diagramId, id).run();
+ try {
+   await env.DB.prepare('DELETE FROM render_snapshots WHERE diagram_id = ? AND id = ?').bind(diagramId, id).run();
+ } catch (error) {
+   const message = String(error);
+   if (message.includes('managed-delivery:snapshot-pinned')) throw new HttpError(409, 'this frozen capture is pinned by an active managed delivery');
+   throw error;
+ }
  if (record) await env.BUCKET.delete(record.storage_key);
 }
