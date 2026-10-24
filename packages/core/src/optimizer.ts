@@ -113,12 +113,17 @@ function qualityTarget(settings: ExportSettings): QualityTarget {
 
 function makePlacement(scene: Scene, settings: ExportSettings, colors?: PaletteSpec): PlacementQuality {
   const content = contentBox(scene, settings);
+  // An unbounded exact box must not fall back to the qualityReport target height.
+  // The scene's own height is a neutral limit: it never upscales or triggers page-fitting.
   const quality = qualityReport(scene, colors, {
     target: qualityTarget(settings),
     targetWidth: content.width,
-    ...(content.height === undefined ? {} : { targetHeight: content.height }),
+    targetHeight: content.height ?? scene.height,
     minFont: Math.max(7, settings.preset.minTextSize),
   });
+  if (content.height === undefined) {
+    quality.target = { name: quality.target.name, width: quality.target.width };
+  }
   const errors = quality.findings.filter((finding) => finding.severity === "error");
   const smallest = smallestTextPoints(scene, content);
   return {

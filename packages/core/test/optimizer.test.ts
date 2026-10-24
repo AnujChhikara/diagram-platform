@@ -141,6 +141,53 @@ describe("bounded shared layout optimizer", () => {
     expect(result.before.content.width).not.toBe(docs.targetWidth);
   });
 
+  it.each([
+    ["a4-portrait", "a4", 650],
+    ["letter-portrait", "letter", 672],
+  ] as const)("keeps %s findings and target aligned with unbounded exporter height", async (presetId, target, width) => {
+    const steps = Array.from({ length: 15 }, (_, index) => `step n${index} "Node ${index}"`);
+    const edges = Array.from({ length: 14 }, (_, index) => `n${index} -> n${index + 1}`);
+    const compiled = compile({ "chain.dg": ['flow "Chain"', "direction down", ...steps, ...edges, ""].join("\n") }, "chain.dg");
+    expect(compiled.ok).toBe(true);
+    const settings = resolvePreset(findPreset(presetId)!, "svg");
+    delete settings.targetHeight;
+
+    const scene = await draw.layout(compiled);
+    const plan = planPresetExport(scene, settings);
+    const result = await optimizeLayout(compiled, settings);
+    const exactBox = { width: plan.contentWidth, height: plan.contentHeight };
+
+    expect(plan.contentScale).toBe(1);
+    expect(plan.contentHeight).toBe(scene.height);
+    expect(result.before.content).toEqual({ width });
+    expect(result.before.smallestTextPoints).toBe(smallestTextPoints(scene, exactBox));
+    expect(result.before.smallestTextPoints).toBeGreaterThanOrEqual(7);
+    expect(result.before.quality.target).toEqual({ name: target, width });
+    expect(result.before.quality.target).not.toHaveProperty("height");
+    expect(result.before.quality.findings.filter((finding) => finding.category === "font-size")).toEqual([]);
+    expect(result.before.quality.findings.filter((finding) => finding.category === "page-fitting" && finding.severity !== "info")).toEqual([]);
+    expect(result.chosenDirection).toBe("down");
+  });
+
+  it("still reports shrink for a genuine fixed print height", async () => {
+    const steps = Array.from({ length: 15 }, (_, index) => `step n${index} "Node ${index}"`);
+    const edges = Array.from({ length: 14 }, (_, index) => `n${index} -> n${index + 1}`);
+    const compiled = compile({ "chain.dg": ['flow "Chain"', "direction down", ...steps, ...edges, ""].join("\n") }, "chain.dg");
+    const settings = resolvePreset(findPreset("a4-portrait")!, "svg");
+    const scene = await draw.layout(compiled);
+    const plan = planPresetExport(scene, settings);
+    const result = await optimizeLayout(compiled, settings);
+
+    expect(plan.contentScale).toBeLessThan(1);
+    expect(result.before.content).toEqual({ width: 650, height: 979 });
+    expect(result.before.quality.target).toEqual({ name: "a4", width: 650, height: 979 });
+    expect(result.before.smallestTextPoints).toBe(smallestTextPoints(scene, { width: 650, height: 979 }));
+    expect(result.before.smallestTextPoints).toBeLessThan(7);
+    expect(result.before.quality.findings.some((finding) => finding.category === "page-fitting")).toBe(true);
+    expect(result.before.quality.findings.some((finding) => finding.category === "font-size" && finding.message.includes("target 650×979px"))).toBe(true);
+    expect(result.chosenDirection).toBe("down");
+  });
+
   it("rejects invalid destination settings", async () => {
     const compiled = compile({ "simple.dg": 'flow "Simple"\nstep only "Only"\n' }, "simple.dg");
     await expect(optimizeLayout(compiled, {
