@@ -81,3 +81,29 @@ Browser references: [mobile viewer](../docs/product/references/v1-viewer-mobile.
 The local Worker uses separate test persistence under `/tmp/dg-v1-test-state` and
 is available on `http://127.0.0.1:8787`. Local developer login uses dummy credentials;
 production Google/OAuth secrets were not inspected.
+
+
+## OpenCode Go delegation — 2026-10-24
+
+At the user's request, the C1 draft-registry foundation was delegated to OpenCode
+Go **Claude Haiku 5.5**, with a bounded implementation brief and no route/UI/deploy
+access. Go DeepSeek Flash was unavailable under the current region policy; privacy
+settings were left unchanged. The free DeepSeek reviewer reached its usage limit;
+Go **GPT-6 Luna** was selected for an independent read-only review. Codex reviewed the
+code and ran verification separately.
+
+Implemented [draft registry foundation](08_PUBLICATION_REGISTRY_FOUNDATION.md):
+current diagram ACL on create/read/list/delete, latest/pinned destination drafts,
+same-diagram capture validation, deletion-to-unavailable behavior, atomic retry
+keys and a database-enforced 20-draft limit. No host URL, credential or share token
+is stored, and every draft explicitly has `published:false`. These are backend
+functions and migration 0009, not a working publishing dashboard or adapter.
+
+Codex reproduced a pinned-retry bug after snapshot deletion with a failing test;
+OpenCode corrected replay ordering without relaxing ACL or new-capture validation.
+Independent verification: **76 files passed; 998 tests passed, 23 skipped**;
+`pnpm typecheck` passed. Migration 0009 has not been applied remotely. Remaining
+C1/C2 delivery/security/dashboard gates above still apply.
+
+Final Go GPT-6 Luna review: no actionable findings; 10 focused tests and cloud
+typecheck passed. The implementation and documentation are saved in focused commits.

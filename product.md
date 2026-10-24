@@ -568,6 +568,7 @@ Writes place candidate source objects in R2 and commit their pointers/usage tran
 | `diagram_write_guards` | Temporary transaction assertions used by multi-file conflict checks |
 | `audit_log` | Redacted operation metadata for diagram changes and actor attribution |
 | `idempotency_keys` | User/key retry receipt, request hash and 24-hour expiry |
+| `publication_drafts` | Backend-only intended destination metadata, latest/pinned policy, current ACL, hashed retry keys and a 20-per-diagram cap; does not publish or connect a host |
 | `render_snapshots` | Immutable capture identity, source revision/dependency digest, renderer version/theme, optional hashed public-share audience and private R2 bundle pointer |
 
 Personal workspaces use `u:<user-id>` and team workspaces use `t:<team-id>`. There is no separate workspace table: the workspace key and membership rules establish access. `diagrams.user_id` is not, by itself, the authorization rule for a team diagram. Filenames are unique within a workspace, not globally.
@@ -620,7 +621,7 @@ The codebase includes unit/integration-style tests for language, layout, import/
 
 The implemented product covers text-based authoring, automatic rendering, local/cloud persistence, sharing, team roles and agent tooling. The following remain outside the current feature set:
 
-- **Managed publication lifecycle:** destination registry/dashboard, per-publication credentials, update history and private host authentication remain planned. Frozen capture primitives do not supply these features.
+- **Managed publication lifecycle:** a backend draft registry now records intended destinations with permissions and retry safety. HTTP/dashboard exposure, actual delivery/refresh, per-publication credentials, update history and private host authentication remain planned. Drafts and frozen captures do not supply those integrations.
 - **Layout optimization and host validation:** quality reports/presets exist, but an optimizer and complete regression corpus/real Docs, Confluence and Notion validation remain launch work.
 - **Paid plans and billing:** checkout, purchased credits, subscription lifecycle and customer billing settings.
 - **Built-in AI generation:** model selection, hosted prompt inference and model-token billing.
