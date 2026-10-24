@@ -4,8 +4,8 @@ import { access, sourceRevision, type DiagramRow } from "./diagrams.ts";
 import { readSnapshotIdentity } from "./render-snapshots.ts";
 import { readPublicationLabel } from "./publications.ts";
 import { deliveryAccess } from "./delivery-policy.ts";
-import { sha256, randomToken } from "./crypto.ts";
-import { readDeliveryKeyring, encryptDeliveryToken } from "./delivery-crypto.ts";
+import { sha256, randomToken, base64url, fromBase64url } from "./crypto.ts";
+import { readDeliveryKeyring, encryptDeliveryToken, decryptDeliveryToken } from "./delivery-crypto.ts";
 import { checkIdempotency, idempotencyStatements } from "./audit.ts";
 import { deliveryAuditStatement, deliveryAuditContextJson } from "./delivery-audit.ts";
 import { readSvgSource } from "@dg/export/source";
@@ -540,4 +540,94 @@ export async function readManagedDeliveryArtifact(env: Env, viewer: User | undef
   const object = await env.BUCKET.get(row.artifact_key);
   if (!object) throw new HttpError(410, "managed delivery unavailable");
   return { object, etag: object.etag ?? object.httpEtag ?? "" };
+}
+
+export async function getManagedDeliveryUrls(env: Env, user: User, id: string): Promise<{ viewerUrl: string; imageUrl: string; expiresAt: number; generation: number }> {
+  const row = await env.DB.prepare("SELECT * FROM managed_deliveries WHERE id = ?").bind(id).first<ManagedRow>();
+  if (!row) throw new HttpError(404, "managed delivery not found");
+
+  await access(env, user, row.diagram_id, "write");
+
+  if (row.audience !== "public") throw new HttpError(409, "managed delivery is not public");
+
+  if (row.lifecycle === "revoked") throw new HttpError(410, "managed delivery unavailable");
+  if (row.expires_at !== null && row.expires_at <= Date.now()) throw new HttpError(410, "managed delivery unavailable");
+
+  const manifest = row.snapshot_id ? await readSnapshotIdentity(env, row.diagram_id, row.snapshot_id) : null;
+  if (!manifest) throw new HttpError(404, "managed delivery not found");
+
+  const policy = await deliveryAccess(env, {
+    creatorId: row.created_by,
+    diagramId: row.diagram_id,
+    space: row.space,
+    snapshotRevision: row.snapshot_revision,
+    capturedRendererVersion: row.renderer_version,
+    manifest,
+    audience: "public",
+    parentShareHash: row.parent_share_hash,
+  });
+  if (!policy.allowed) {
+    if (policy.state === "permission-denied") throw new HttpError(403, "forbidden");
+    throw new HttpError(404, "managed delivery not found");
+  }
+
+  const keyring = await readDeliveryKeyring(env);
+
+  let envelope: unknown;
+  try {
+    envelope = JSON.parse(row.token_envelope as string);
+  } catch {
+    throw new HttpError(503, "Publication URL is unavailable. Reissue it.");
+  }
+
+  const token = await decryptDeliveryToken(keyring, envelope, { publicationId: row.id, diagramId: row.diagram_id });
+
+  const viewerUrl = `${env.APP_URL}/p/${token}`;
+  const imageUrl = `${env.APP_URL}/p/${token}.svg`;
+  return { viewerUrl, imageUrl, expiresAt: row.expires_at as number, generation: row.generation };
+}
+
+export async function readPublicManagedDeliveryArtifact(env: Env, token: string): Promise<{ object: R2ObjectBody; etag: string }> {
+  // Canonical 43-char 32-byte base64url validation before any DB/R2 access.
+  if (typeof token !== "string" || token.length !== 43 || !/^[A-Za-z0-9_-]+$/.test(token)) {
+    throw new HttpError(404, "managed delivery not found");
+  }
+  let decoded: Uint8Array;
+  try {
+    decoded = fromBase64url(token);
+  } catch {
+    throw new HttpError(404, "managed delivery not found");
+  }
+  if (decoded.length !== 32 || base64url(decoded) !== token) {
+    throw new HttpError(404, "managed delivery not found");
+  }
+
+  const tokenHash = await sha256(token);
+  const row = await env.DB.prepare("SELECT * FROM managed_deliveries WHERE token_hash = ? AND audience = 'public'").bind(tokenHash).first<ManagedRow>();
+  if (!row) throw new HttpError(404, "managed delivery not found");
+
+  if (row.lifecycle === "revoked") throw new HttpError(410, "managed delivery unavailable");
+  if (row.expires_at !== null && row.expires_at <= Date.now()) throw new HttpError(410, "managed delivery unavailable");
+
+  const manifest = row.snapshot_id ? await readSnapshotIdentity(env, row.diagram_id, row.snapshot_id) : null;
+  if (!manifest) throw new HttpError(404, "managed delivery not found");
+
+  const policy = await deliveryAccess(env, {
+    creatorId: row.created_by,
+    diagramId: row.diagram_id,
+    space: row.space,
+    snapshotRevision: row.snapshot_revision,
+    capturedRendererVersion: row.renderer_version,
+    manifest,
+    audience: "public",
+    parentShareHash: row.parent_share_hash,
+  });
+  if (!policy.allowed) throw new HttpError(404, "managed delivery not found");
+
+  if (!row.artifact_key) throw new HttpError(410, "managed delivery unavailable");
+  const object = await env.BUCKET.get(row.artifact_key);
+  if (!object) throw new HttpError(410, "managed delivery unavailable");
+
+  const etag = row.artifact_sha256 ? `"${row.artifact_sha256}"` : (object.httpEtag ?? (object.etag ? `"${object.etag}"` : ""));
+  return { object, etag };
 }
