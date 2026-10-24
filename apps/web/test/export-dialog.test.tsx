@@ -60,8 +60,16 @@ function mount(ui: React.ReactNode) {
 
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
-  HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); this.dispatchEvent(new Event("close")); };
+  HTMLDialogElement.prototype.close = function () {
+    if (!this.hasAttribute("open")) return;
+    this.removeAttribute("open");
+    setTimeout(() => this.dispatchEvent(new Event("close")), 0);
+  };
 });
+
+function loadingStatuses(): string[] {
+  return screen.getAllByRole("status").map((node) => node.textContent ?? "");
+}
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("preset export dialog", () => {
@@ -84,7 +92,7 @@ describe("preset export dialog", () => {
     fireEvent.click(screen.getByLabelText("Include editable source"));
     expect(screen.getByText(/Anyone with this file can inspect the editable diagram source and its included dependencies/)).toBeTruthy();
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    expect(screen.getByLabelText("Loading export estimate")).toBeTruthy();
+    expect(loadingStatuses()).toContain("Loading export estimate");
     expect(screen.queryByText("Estimate warning")).toBeNull();
     expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string).source).toBe(true);
 
@@ -106,7 +114,7 @@ describe("preset export dialog", () => {
     await screen.findByText("Raw diagram");
     fireEvent.change(screen.getByLabelText("Destination"), { target: { value: "github-readme-dark" } });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    expect(screen.getByLabelText("Loading export estimate")).toBeTruthy();
+    expect(loadingStatuses()).toContain("Loading export estimate");
     expect(screen.queryByText("Raw diagram")).toBeNull();
     expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string)).toMatchObject({ preset: "github-readme-dark", format: "png", source: false });
   });
@@ -120,7 +128,7 @@ describe("preset export dialog", () => {
     await screen.findByText("480 × 240 px");
     fireEvent.change(screen.getByLabelText("File format"), { target: { value: "svg" } });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    expect(screen.getByLabelText("Loading export estimate")).toBeTruthy();
+    expect(loadingStatuses()).toContain("Loading export estimate");
     expect(screen.queryByText("Estimate warning")).toBeNull();
     expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string)).toMatchObject({ format: "svg", source: false, fonts: true });
     expect(screen.getByLabelText("Embed fonts")).toBeTruthy();
@@ -196,5 +204,40 @@ describe("preset export dialog", () => {
     expect(document.querySelector(".export-diagnostics li")?.textContent).toContain("Cannot load import");
     expect(fetchMock).not.toHaveBeenCalled();
     expect((screen.getByRole("button", { name: "Download" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("calls onDismiss once and restores focus on every dismissal path while the owner stays mounted", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    const paths: Array<[string, () => void]> = [
+      ["close button", () => fireEvent.click(screen.getByRole("button", { name: "Close export dialog" }))],
+      ["cancel button", () => fireEvent.click(screen.getByRole("button", { name: "Cancel" }))],
+      ["escape", () => fireEvent(screen.getByRole("dialog", { hidden: true }), new Event("cancel", { cancelable: true }))],
+      ["backdrop", () => fireEvent.click(screen.getByRole("dialog", { hidden: true }))],
+    ];
+    for (const [, dismiss] of paths) {
+      const onDismiss = vi.fn();
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+      const { unmount } = render(<QueryClientProvider client={client}>
+        <ExportDialog snapshot={makeSnapshot()} accountId="user-a" runtime="local" returnFocus={opener} onDismiss={onDismiss} />
+      </QueryClientProvider>);
+      dismiss();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(opener);
+      unmount();
+    }
+    opener.remove();
+  });
+
+  it("still calls onDismiss once when a browser closes the dialog without firing a close event", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+    const onDismiss = vi.fn();
+    mount(<ExportDialog snapshot={makeSnapshot()} accountId="user-a" runtime="local" returnFocus={null} onDismiss={onDismiss} />);
+    fireEvent.click(screen.getByRole("button", { name: "Close export dialog" }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });

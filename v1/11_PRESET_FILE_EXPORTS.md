@@ -18,6 +18,7 @@ This ledger records what the working tree implements, what has been checked and 
 - Fresh Brave browser: dialog opens, a real SVG downloads, editable source defaults off, Escape closes and restores focus, both action buttons have equal height, and the dialog fits 390 px and 320 px widths. Reproduce with `scripts/smoke-export-dialog.cjs` against an isolated local Worker with V1 enabled. Set `DG_PLAYWRIGHT_MODULE` and `DG_CHROMIUM_PATH` when those dependencies are not on the default path.
 - Real local Node HTTP: A4 PDF returned `200` with a valid PDF header and 794 × 1,123 CSS px page dimensions converted to PDF points.
 - Real local Worker: editable source round-tripped through both SVG and PNG.
+- Free GLM review plus Go Haiku reproduction found two dialog issues: a generic loading label and duplicate close callbacks when the component stays mounted. Loading now exposes status text outside the busy preview, and dismissal is idempotent. Real Brave confirmed one callback and restored focus on close, Escape and Cancel. Focused web tests: **26 passed**.
 - Browser review found and fixed a `Buffer is not defined` crash from the portable barrel. The dialog now imports the browser-safe `@dg/core/presets` subpath, without a Buffer polyfill.
 
 ## Contract notes
@@ -36,11 +37,11 @@ This ledger records what the working tree implements, what has been checked and 
 
 ## Remaining gates
 
-- [x] Full suite: **94 files passed, 1,214 tests passed, 23 skipped** after the browser-boundary fix. Root, web and cloud TypeScript checks passed.
+- [x] Full suite: **94 files passed, 1,218 tests passed, 23 skipped** after the browser-boundary, CLI usage and dialog review fixes. Root, web and cloud TypeScript checks passed.
 - [x] Typecheck and web build for the combined working tree. The existing large editor/compiler chunk and font-module externalization warnings remain.
 - [x] Local Node `/api/export-file` live probe, including PDF.
 - [x] Browser check of **Export for…** in signed-in isolated cloud Worker.
-- [ ] Separate local Node editor browser pass (local PDF HTTP path is verified).
+- [x] Separate local Node editor browser pass, using real local API handlers and built frontend assets.
 - [ ] Real host validation: Google Docs, Slides, Confluence, Notion and GitHub.
 - [ ] Performance and accessibility checks for dialog interaction and large raster outputs.
 - [ ] Decision on CLI convergence with the canvas planner.

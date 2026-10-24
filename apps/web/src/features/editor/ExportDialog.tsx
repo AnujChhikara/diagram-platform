@@ -59,6 +59,7 @@ export function ExportDialog({ snapshot, accountId, runtime, returnFocus, onDism
   const queryClient = useQueryClient();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const downloadController = useRef<AbortController | undefined>(undefined);
+  const dismissed = useRef(false);
   const activeUrls = useRef(new Set<string>());
   const revokeTimers = useRef(new Set<number>());
   const [presetId, setPresetId] = useState(INITIAL_PRESET.id);
@@ -113,6 +114,7 @@ export function ExportDialog({ snapshot, accountId, runtime, returnFocus, onDism
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
+    dismissed.current = false;
     if (!dialog.open) {
       if (typeof dialog.showModal === "function") dialog.showModal();
       else dialog.setAttribute("open", "");
@@ -132,6 +134,8 @@ export function ExportDialog({ snapshot, accountId, runtime, returnFocus, onDism
   }, [queryClient, accountId, snapshot.id]);
 
   function dismiss(): void {
+    if (dismissed.current) return;
+    dismissed.current = true;
     if (dialogRef.current?.open) dialogRef.current.close();
     onDismiss();
     if (returnFocus?.isConnected) returnFocus.focus();
@@ -193,7 +197,7 @@ export function ExportDialog({ snapshot, accountId, runtime, returnFocus, onDism
     aria-labelledby="preset-export-title"
     aria-describedby="preset-export-description"
     onCancel={(event) => { event.preventDefault(); dismiss(); }}
-    onClose={() => { onDismiss(); if (returnFocus?.isConnected) returnFocus.focus(); }}
+    onClose={dismiss}
     onClick={(event) => { if (event.target === event.currentTarget) dismiss(); }}
   >
     <div className="export-dialog-body">
@@ -253,12 +257,15 @@ export function ExportDialog({ snapshot, accountId, runtime, returnFocus, onDism
       {unsupportedPdf ? <p className="export-notice" role="note">PDF exports are not available in the cloud runtime. Choose an available format or use local Node.</p> : null}
       {unsupportedCloudRaster ? <p className="export-notice" role="note">Raster export is disabled for this destination in the cloud runtime. Choose SVG or use local Node.</p> : null}
 
+      {snapshot.valid && preview.isPending ? <span className="visually-hidden" role="status">Loading export estimate</span> : null}
       <section className="export-preview" aria-labelledby="export-preview-title" aria-live="polite" aria-busy={preview.isFetching}>
         <h3 id="export-preview-title">Placement &amp; estimate</h3>
         {!snapshot.valid ? <div className="export-preview-message" role="status">Fix the source diagnostics below to preview this export.</div> : null}
-        {snapshot.valid && preview.isPending ? <div className="export-skeleton" aria-label="Loading export estimate">
-          <span></span><span></span><span></span>
-        </div> : null}
+        {snapshot.valid && preview.isPending ? <>
+          <div className="export-skeleton" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+        </> : null}
         {preview.isError ? <p className="export-preview-message" role="alert">{preview.error instanceof Error ? preview.error.message : "Could not load an export estimate."}</p> : null}
         {preview.data?.ok === false ? <p className="export-preview-message" role="alert">The export service could not compile this source. Review the diagnostics before trying again.</p> : null}
         {preview.data && !exactPreview ? <p className="export-preview-message" role="alert">The export service returned a preview for different settings. Change an option or retry.</p> : null}
