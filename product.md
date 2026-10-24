@@ -722,3 +722,7 @@ Known rendering limitations also remain, including some rerouted edge overlaps, 
 | Product gaps and ideas | [TODO](docs/TODO.md), [diagram expansion](docs/product/diagram-expansion.md) |
 
 When implementation and older guide text differ, check the relevant source and migrations before changing this reference. In particular, preserve the distinctions between saved files and renders, local and cloud PDF, public shares and private workspaces, and implemented free allowances and future paid credits.
+
+### Product visual theme
+
+The product now uses an original alpine mountain backdrop, snowy light surfaces and pine/slate dark surfaces. Inter Variable and IBM Plex Mono remain the application fonts. Shared theme tokens cover navigation, docs, agents, diagrams, account, teams, dialogs and loading states; editing/render surfaces remain opaque for readability. Decorative imagery does not change diagram renderer themes or diagram content. The home live renderer is preserved. Design decisions and verification limits are documented in `docs/design/mountain-theme.md` and `docs/design/mountain-theme-review.md`.

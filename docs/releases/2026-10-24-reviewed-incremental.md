@@ -59,3 +59,14 @@ Migration `0011_managed_deliveries` was applied after independent registry revie
 Live HTTP, OAuth-initiation, protected-access and disabled-feature checks passed again. Fresh 360/390/1,440px browser checks passed again with matching 46px home actions, stable headers, SPA navigation, one cached session request and no overflow/page errors. Both publishing and optimizer remain off; there is no exposed delivery creation route in this slice. The [private backend record](../../v1/13_MANAGED_PRIVATE_DELIVERIES.md) describes scope and remaining work.
 
 For a rollback of this rollout, use the checked Wrangler rollback command above with version `ee52bf40-823d-44ce-ba44-d507ac4e333c`. Keep additive schema in place. This older version predates managed-delivery-aware deletion: after future delivery creation is enabled, select a lifecycle-compatible rollback version instead of assuming a pre-registry version can handle active capture pins.
+
+## Alpine UI release — 25 October IST
+
+- Source: `70c4c5b`; deployed 24 October 2026 at 18:48:52 UTC (25 October, 00:18:52 IST).
+- Worker version `74dc157c-74b5-4202-8e9c-73ebc6e25bd3`; deployment `0d2e476a-79fb-4d4f-8919-4058f54bebb6`, confirmed 100% traffic.
+- Original WebP mountain backdrop and coordinated snow/pine/slate tokens across shared product chrome. Existing fonts and the home LiveExample implementation are unchanged. Static decorative scenery fades away from opaque workbench surfaces.
+- Validated 1463 tests, 23 existing skips, all typechecks; production build, reference build and Worker dry run succeeded. Built preview passed 79 browser checks across light/dark and phone/desktop widths. Authenticated visual checks use browser-only fixtures, not real login/save operations; publishing remains gated.
+- Migration 0012 applied successfully: unique index for non-null managed public token hashes. Public creation backend is included, but no managed-delivery HTTP routes or encryption keys were enabled. Existing v1/optimizer gates stay off.
+- Live HTTP and browser smoke passed: home/docs/agents and assets, protected endpoints, Google OAuth initiation, mobile navigation, matched 46 px CTAs, stable 64/56 px headers, SPA navigation, one cached session request, no horizontal overflow or page errors.
+- Rollback target for this release is `48185f94-4779-4d45-8094-e89509bbd8f5`. The additive index is compatible with that revision. Do not roll back to pre-registry code after managed delivery creation becomes exposed.
+- Uncommitted URL recovery/public-read work was excluded from the isolated release checkout. See `docs/design/mountain-theme-review.md` for the visual review and limits.

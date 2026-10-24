@@ -117,3 +117,9 @@ The corpus is a regression foundation, not a visual certification: 104 compile/r
 ## Reviewed incremental production releases — October 24
 
 The user explicitly requested ongoing reviewed production updates. Sources `d25e64d` then `047b2d3` were deployed from isolated clean revisions; reviewed additive migrations 0006–0011 were applied. Both publishing and optimizer production capabilities remain off. This supersedes earlier statements that those migrations/deployments were still pending, without changing the historical scope of each earlier slice. Full suite: 1,440 passed / 23 skipped, all type checks passed; live HTTP and 360/390/1,440px SPA/session/header checks passed. See [release and rollback evidence](../docs/releases/2026-10-24-reviewed-incremental.md) and [private managed-delivery backend](13_MANAGED_PRIVATE_DELIVERIES.md). Public lifecycle, HTTP/viewer/dashboard, real host integration, broader release gates and expansion remain pending.
+
+### 25 October 2026: alpine theme and public-create backend
+
+The requested mountain direction is now deployed on the production domain, with existing fonts and the working home diagram retained. Shared product surfaces use the new palette; mobile/desktop and light/dark browser checks passed. See the incremental release log and mountain theme review for exact evidence and fixture limitations.
+
+Managed public creation is accepted as an internal backend slice (explicit acknowledgement, live parent binding, encrypted tokens, bounded expiry); it is not exposed as a completed user workflow. Migration 0012 is applied. Public URL recovery/read implementation is undergoing final checks separately; refresh/reissue, routes/dashboard, actual destination integration and remaining release gates are still pending. Optimizer and v1 feature flags remain off.
