@@ -18,6 +18,8 @@ export type Env = {
   SESSION_SECRET: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  DELIVERY_TOKEN_KEYS?: string;
+  DELIVERY_TOKEN_KEY_VERSION?: string;
 };
 
 export type User = { id: string; email: string; name: string | null; avatarUrl: string | null };
