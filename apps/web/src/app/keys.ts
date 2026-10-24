@@ -32,5 +32,8 @@ export const keys = {
     members: (userId: string, teamId: string) => [scope.private, userId, "members", teamId] as const,
     invites: (userId: string, teamId: string) => [scope.private, userId, "invites", teamId] as const,
     tokens: (userId: string) => [scope.private, userId, "tokens"] as const,
+    exportPreviewOpen: (userId: string, snapshotId: string) => [scope.private, userId, "export-preview", snapshotId] as const,
+    exportPreview: (userId: string, snapshotId: string, preset: string, format: string, theme: string, background: boolean, source: boolean, fonts: boolean) =>
+      [scope.private, userId, "export-preview", snapshotId, preset, format, theme, background, source, fonts] as const,
   },
 } as const;

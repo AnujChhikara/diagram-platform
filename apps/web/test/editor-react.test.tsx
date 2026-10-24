@@ -10,8 +10,9 @@ import { EditorPage } from "../src/features/editor/EditorPage.tsx";
 import * as api from "../src/shared/api.ts";
 import * as cloud from "../src/shared/cloud.ts";
 
-const auth = vi.hoisted(() => ({ id: "", disposals: vi.fn(), schedule: vi.fn(), disconnect: vi.fn() }));
+const auth = vi.hoisted(() => ({ id: "", session: { status: "local" as string, user: undefined as { id: string } | undefined, v1: undefined as boolean | undefined }, disposals: vi.fn(), schedule: vi.fn(), disconnect: vi.fn() }));
 vi.mock("../src/components/AuthGate.tsx", () => ({ AuthGate: ({ children }: { children: (user: { id: string }) => React.ReactNode }) => children({ id: auth.id }) }));
+vi.mock("../src/app/session.ts", () => ({ useSessionState: () => auth.session }));
 vi.mock("../src/shared/api.ts", async (original) => ({ ...await original<typeof api>(), loadExamples: vi.fn(), renderDiagram: vi.fn() }));
 vi.mock("../src/shared/cloud.ts", async (original) => ({
   ...await original<typeof cloud>(), listTeams: vi.fn(), listRemote: vi.fn(),
@@ -35,7 +36,7 @@ function editor(): EditorView {
   return EditorView.findFromDOM(element)!;
 }
 beforeEach(() => {
-  vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); auth.id = "";
+  vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); auth.id = ""; auth.session = { status: "local", user: undefined, v1: undefined };
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect = auth.disconnect; });
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => setTimeout(() => callback(0), 0));
   vi.stubGlobal("cancelAnimationFrame", clearTimeout);
@@ -76,6 +77,32 @@ describe("React workbench lifecycle", () => {
     expect(editor().state.doc.toString()).toContain("saved history");
     expect(undo(editor())).toBe(true); expect(editor().state.doc.toString()).not.toContain("saved history");
     expect(redo(editor())).toBe(true); expect(editor().state.doc.toString()).toContain("saved history");
+  });
+  it("opens the lazy preset dialog from the existing export menu", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("preview unavailable")));
+    mount();
+    await screen.findByRole("button", { name: "place-order.dg" });
+    const item = document.querySelector<HTMLButtonElement>('[data-export="preset"]')!;
+    expect(item.hidden).toBe(false);
+    fireEvent.click(item);
+    expect(await screen.findByRole("dialog", { name: "Export for…" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Download" }).hasAttribute("disabled")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Close export dialog" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(document.querySelector(".export-button"));
+  });
+  it("gates the scoped export menu item to local Node or a signed-in V1 account", async () => {
+    auth.id = "alice";
+    auth.session = { status: "signed-in", user: { id: "alice" }, v1: false };
+    const disabled = mount();
+    await screen.findByRole("button", { name: "one.dg" });
+    expect(document.querySelector<HTMLButtonElement>('[data-export="preset"]')?.hidden).toBe(true);
+    disabled.unmount();
+
+    auth.session = { status: "signed-in", user: { id: "alice" }, v1: true };
+    mount();
+    await screen.findByRole("button", { name: "one.dg" });
+    expect(document.querySelector<HTMLButtonElement>('[data-export="preset"]')?.hidden).toBe(false);
   });
   it("ignores late initialization after disposal and removes global drop listeners", async () => {
     let finish!: (files: api.Files) => void;

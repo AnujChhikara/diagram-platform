@@ -1,4 +1,4 @@
-import { starterFiles } from "../shared/deps.ts";
+import { exportSourceBundle, starterFiles } from "../shared/deps.ts";
 import { autocompletion, completionKeymap, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, syntaxHighlighting } from "@codemirror/language";
@@ -38,6 +38,7 @@ import { EditorLifetime } from "../features/editor/lifetime.ts";
 import { PERSONAL, spaceSelect, workspaces } from "../shared/workspace.ts";
 import { exactTime, sizeLabel, timeAgo } from "../shared/time.ts";
 import { OPEN_IN_EDITOR_KEY, download, loadPolyfills, readStorage, toast, writeStorage } from "../shared/ui.ts";
+import type { ExportSnapshot } from "../features/editor/ExportDialog.tsx";
 
 const WORKSPACE_KEY = "dg:workspace";
 const CLOUD_ACTIVE_KEY = "dg:cloud-active";
@@ -74,6 +75,8 @@ function template(kind: string, files: Files): string {
 
 export type EditorOptions = {
   userId: string | null;
+  presetExportEnabled: boolean;
+  onPresetExport: (snapshot: Omit<ExportSnapshot, "id">, returnFocus: HTMLElement) => void;
   queryClient: QueryClient;
   navigate: (path: string) => void;
   restart: () => void;
@@ -1316,7 +1319,25 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
       if ((event as ToggleEvent).newState === "open") positionMenu();
     });
     for (const button of exportMenu.querySelectorAll<HTMLButtonElement>("[data-export]")) {
-      listen(button, "click", () => ignore(exportAs(button.dataset.export!)));
+      listen(button, "click", () => {
+        if (button.dataset.export === "preset") {
+          exportMenu.hidePopover();
+          if (!options.presetExportEnabled) return;
+          const files = Object.freeze({ ...workspace.files });
+          const entry = workspace.active;
+          ignore(exportSourceBundle(files, entry).then((bundled) => {
+            if (!lifetime.active) return;
+            options.onPresetExport({
+              files: bundled.files,
+              entry: bundled.entry,
+              diagnostics: bundled.diagnostics,
+              valid: bundled.valid,
+            }, exportButton);
+          }));
+          return;
+        }
+        ignore(exportAs(button.dataset.export!));
+      });
     }
 
     if (options.userId) {

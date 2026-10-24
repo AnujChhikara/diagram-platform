@@ -160,6 +160,9 @@ importers:
       '@codemirror/view':
         specifier: 6.43.15
         version: 6.43.15
+      '@dg/api':
+        specifier: workspace:*
+        version: link:../../packages/api
       '@dg/core':
         specifier: workspace:*
         version: link:../../packages/core

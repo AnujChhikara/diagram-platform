@@ -1,4 +1,47 @@
 import type { Files } from "./api.ts";
+import type { Diagnostic } from "@dg/dsl";
+
+export type ExportSourceBundle = {
+  files: Files;
+  entry: string;
+  diagnostics: readonly Diagnostic[];
+  valid: boolean;
+};
+
+/**
+ * Parse once against the workspace and keep only the entry plus its actual
+ * reachable imports. The DSL resolver handles paths and reports missing
+ * imports without sending unrelated workspace files to the API.
+ */
+export async function exportSourceBundle(files: Files, entry: string): Promise<ExportSourceBundle> {
+  // Keep the DSL parser out of the editor's initial bundle; this feature loads
+  // it only when the user opens the preset export flow.
+  const { parse } = await import("@dg/dsl");
+  const sources: Files = {};
+  const loading = new Set<string>();
+  const load = (path: string, from: string): ReturnType<typeof parse>["doc"] | undefined => {
+    const name = resolve(from, path);
+    if (!name || loading.has(name)) return undefined;
+    const source = files[name];
+    if (source === undefined) return undefined;
+    loading.add(name);
+    sources[name] = source;
+    const loaded = parse(source, { resolve: (inner) => load(inner, name) }).doc;
+    loading.delete(name);
+    return loaded;
+  };
+  const normalizedEntry = resolve("", entry) ?? entry;
+  const source = files[normalizedEntry] ?? "";
+  sources[normalizedEntry] = source;
+  const parsed = parse(source, { resolve: (path) => load(path, normalizedEntry) });
+  const valid = !parsed.diagnostics.some((diagnostic) => diagnostic.severity === "error");
+  return Object.freeze({
+    files: Object.freeze({ ...sources }),
+    entry: normalizedEntry,
+    diagnostics: Object.freeze([...parsed.diagnostics]),
+    valid,
+  });
+}
 
 const USE_LINE = /^\s*use\s+([^\s#]+)/;
 

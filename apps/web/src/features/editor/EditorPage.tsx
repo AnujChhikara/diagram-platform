@@ -1,37 +1,61 @@
 import { EditorLoading } from "../../components/Loading.tsx";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { usePageMeta } from "../../app/meta.ts";
+import { useSessionState } from "../../app/session.ts";
 import { AppLink } from "../../components/AppLink.tsx";
 import { AuthGate } from "../../components/AuthGate.tsx";
 import { mountEditor } from "../../pages/editor.ts";
 import { COLOR_SLOTS } from "./colors.ts";
+import type { ExportRuntime, ExportSnapshot } from "./ExportDialog.tsx";
+
+const ExportDialog = lazy(() => import("./ExportDialog.tsx").then((module) => ({ default: module.ExportDialog })));
 
 const COLOR_GROUPS = [...new Set(COLOR_SLOTS.map((slot) => slot.group))];
 
-function Workbench({ userId }: { userId: string | null }) {
+function Workbench({ userId, exportRuntime }: { userId: string | null; exportRuntime: ExportRuntime | null }) {
   const root = useRef<HTMLDivElement>(null);
   const client = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
   const [entry, restart] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [exportSnapshot, setExportSnapshot] = useState<ExportSnapshot | null>(null);
+  const [exportReturnFocus, setExportReturnFocus] = useState<HTMLElement | null>(null);
+  const exportEnabled = exportRuntime !== null;
+  const onPresetExport = useCallback((source: Omit<ExportSnapshot, "id">, returnFocus: HTMLElement) => {
+    const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    setExportSnapshot(Object.freeze({ ...source, id }));
+    setExportReturnFocus(returnFocus);
+  }, []);
+
+  useEffect(() => {
+    if (!exportEnabled) {
+      setExportSnapshot(null);
+      setExportReturnFocus(null);
+    }
+  }, [exportEnabled]);
+  useEffect(() => {
+    setExportSnapshot(null);
+    setExportReturnFocus(null);
+  }, [location.key]);
+
   useEffect(() => {
     if (!root.current) return;
     let active = true;
     setLoading(true);
-    const editor = mountEditor(root.current, { userId, queryClient: client, navigate, restart: () => restart((value) => value + 1) });
+    const editor = mountEditor(root.current, { userId, presetExportEnabled: exportEnabled, onPresetExport, queryClient: client, navigate, restart: () => restart((value) => value + 1) });
     void editor.ready.then(() => { if (active) setLoading(false); });
     return () => { active = false; editor.dispose(); };
-  }, [userId, client, navigate, entry, location.key]);
+  }, [userId, client, navigate, entry, location.key, exportEnabled, onPresetExport]);
   const command = (id: string, action: string): void => {
     const target = root.current?.querySelector<HTMLElement>(`#${id}`);
     if (action === "show-modal") (target as HTMLDialogElement)?.showModal();
     else if (action === "close") (target as HTMLDialogElement)?.close();
     else target?.togglePopover();
   };
-  return <div key={`${entry}:${location.key}`} ref={root} className="editor-workbench">
+  return <><div key={`${entry}:${location.key}`} ref={root} className="editor-workbench">
     {loading ? <EditorLoading /> : null}
     <main id="main" className="workbench" aria-busy={loading} style={{ visibility: loading ? "hidden" : undefined }}>
       <aside className="files-pane" aria-label="Files">
@@ -123,6 +147,8 @@ function Workbench({ userId }: { userId: string | null }) {
             <button type="button" data-file-action="delete" className="menu-danger">Delete…</button>
           </div>
           <div id="export-menu" className="menu" popover="auto">
+            <button type="button" data-export="preset" hidden={!exportEnabled}>Export for… <span>choose a destination</span></button>
+            <hr hidden={!exportEnabled} />
             <button type="button" data-export="png">Download PNG <span>2× · light</span></button>
             <button type="button" data-export="png-dark">Download PNG <span>2× · dark</span></button>
             <button type="button" data-export="svg">Download SVG <span>follows reader's theme</span></button>
@@ -259,11 +285,28 @@ function Workbench({ userId }: { userId: string | null }) {
         </div>
       </form>
     </dialog>
-  </div>;
+  </div>
+  {exportSnapshot && exportRuntime ? <Suspense fallback={<p className="export-lazy-status" role="status">Opening export options…</p>}>
+    <ExportDialog
+      snapshot={exportSnapshot}
+      accountId={userId ?? "local-node"}
+      runtime={exportRuntime}
+      returnFocus={exportReturnFocus}
+      onDismiss={() => { setExportSnapshot(null); setExportReturnFocus(null); }}
+    />
+  </Suspense> : null}</>;
 }
 
 export function EditorPage() {
   usePageMeta("Editor · dg");
-  return <AuthGate allowLocal>{(user) => <Workbench key={user.id || "local"} userId={user.id || null} />}</AuthGate>;
+  const session = useSessionState();
+  return <AuthGate allowLocal>{(user) => {
+    const exportRuntime: ExportRuntime | null = session.status === "local"
+      ? "local"
+      : session.status === "signed-in" && session.user.id === user.id && session.v1 === true
+        ? "cloud"
+        : null;
+    return <Workbench key={user.id || "local"} userId={user.id || null} exportRuntime={exportRuntime} />;
+  }}</AuthGate>;
 }
 export default EditorPage;
