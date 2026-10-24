@@ -1,4 +1,4 @@
-import { LIGHT } from "@dg/render";
+import { LIGHT } from "@dg/render/theme";
 import { readColors, setColors } from "@dg/dsl";
 
 export type ColorSlot = {
