@@ -35,3 +35,4 @@ export {
 } from "./preset-export.ts";
 
 export { qualityReport, type QualityReport, type QualityOptions, type QualityTarget } from "./quality.ts";
+export { LayoutOptimizationLimitError, MAX_OPTIMIZER_NODES, MAX_OPTIMIZER_SCENE_ITEMS, optimizeLayout, type LayoutCandidate, type LayoutOptimizationResult, type PlacementQuality } from "./optimizer.ts";
