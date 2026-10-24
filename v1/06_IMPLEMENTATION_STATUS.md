@@ -113,3 +113,7 @@ The corpus is a regression foundation, not a visual certification: 104 compile/r
 ## Export preview and import safety — 2026-10-24
 
 `344860f` adds the protected destination-preview API and raw/format-capability corrections. `7b1f9af` adds bounded import/metadata recovery and browser package/stream cleanup. Final local verification passed **89 files / 1,166 tests**, with 23 skipped, all typechecks, web build and Worker dry-run. Read [the detailed follow-on ledger](10_EXPORT_PREVIEW_AND_IMPORT_SAFETY.md). This milestone does not implement a destination-aware file export or managed publication. No production changes were made.
+
+## Reviewed incremental production releases — October 24
+
+The user explicitly requested ongoing reviewed production updates. Sources `d25e64d` then `047b2d3` were deployed from isolated clean revisions; reviewed additive migrations 0006–0011 were applied. Both publishing and optimizer production capabilities remain off. This supersedes earlier statements that those migrations/deployments were still pending, without changing the historical scope of each earlier slice. Full suite: 1,440 passed / 23 skipped, all type checks passed; live HTTP and 360/390/1,440px SPA/session/header checks passed. See [release and rollback evidence](../docs/releases/2026-10-24-reviewed-incremental.md) and [private managed-delivery backend](13_MANAGED_PRIVATE_DELIVERIES.md). Public lifecycle, HTTP/viewer/dashboard, real host integration, broader release gates and expansion remain pending.

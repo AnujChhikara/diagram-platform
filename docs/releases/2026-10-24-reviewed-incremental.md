@@ -48,3 +48,14 @@ Keep the additive database schema in place for a Worker rollback. A D1 restore o
 Continue with focused reviewed commits, apply only their reviewed migrations, build from a clean source revision, deploy, and verify the live site. Use `pnpm --filter @dg/cloud run deploy` explicitly: plain `pnpm ... deploy` selects pnpm's unrelated workspace deployment command.
 
 Primary operational references: [Workers deployment](https://developers.cloudflare.com/workers/wrangler/commands/#deploy), [D1 migrations](https://developers.cloudflare.com/d1/wrangler-commands/#migrations-apply), [D1 recovery](https://developers.cloudflare.com/d1/reference/time-travel/).
+
+
+## Follow-on private backend release
+
+Reviewed source `047b2d3` was deployed at 18:09:44 UTC on October 24 (23:39 IST). Active version is `48185f94-4779-4d45-8094-e89509bbd8f5` at 100%; deployment `84b229c9-c748-472e-8c7a-756d285fc8b3`. The prior version for this rollout is `ee52bf40-823d-44ce-ba44-d507ac4e333c`.
+
+Migration `0011_managed_deliveries` was applied after independent registry review and the full suite (109 files, 1,440 passed, 23 skipped), all type checks and a fresh build/dry-run. A fresh D1 bookmark was recorded locally first. Metadata-only production queries confirmed the registry and audit-context column. The in-progress public-token migration `0012` was excluded from this clean release checkout.
+
+Live HTTP, OAuth-initiation, protected-access and disabled-feature checks passed again. Fresh 360/390/1,440px browser checks passed again with matching 46px home actions, stable headers, SPA navigation, one cached session request and no overflow/page errors. Both publishing and optimizer remain off; there is no exposed delivery creation route in this slice. The [private backend record](../../v1/13_MANAGED_PRIVATE_DELIVERIES.md) describes scope and remaining work.
+
+For a rollback of this rollout, use the checked Wrangler rollback command above with version `ee52bf40-823d-44ce-ba44-d507ac4e333c`. Keep additive schema in place. This older version predates managed-delivery-aware deletion: after future delivery creation is enabled, select a lifecycle-compatible rollback version instead of assuming a pre-registry version can handle active capture pins.

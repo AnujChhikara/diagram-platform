@@ -381,6 +381,8 @@ Draft saves use a stable retry key for an unchanged request, so retrying an ambi
 
 The protected API exposes list/create at `/api/v1/diagrams/:id/publications` and read/delete at `/api/v1/publications/:id`. Snapshot choices come from `/api/diagrams/:id/snapshots`, returning at most 50 metadata records. The returned snapshot `revision` is a digest of its stored revision, not an editable source revision or a write precondition; source, storage pointers and public-share secrets are omitted. Responses use private, no-store caching, and browser mutations require the same origin.
 
+A separate managed private-delivery backend now owns pinned source-free SVG copies, current dependency/creator/viewer access checks, expiry, independent revocation and atomic retry/audit handling. It is reviewed and deployed as infrastructure, but delivery routes and dashboard controls are not wired yet and production publishing remains disabled. See [private delivery implementation](v1/13_MANAGED_PRIVATE_DELIVERIES.md) for limits and exact scope.
+
 This dashboard and its endpoints are implemented locally, behind the V1 feature flag. Production publishing remains disabled until its separate release checks and migrations are completed. Host adapters, credentials, delivery/refresh, authenticated third-party private embeds and verification inside external applications remain future work.
 
 ## 12. Export and source recovery
@@ -631,6 +633,7 @@ Writes place candidate source objects in R2 and commit their pointers/usage tran
 | `audit_log` | Redacted operation metadata for diagram changes and actor attribution |
 | `idempotency_keys` | User/key retry receipt, request hash and 24-hour expiry |
 | `publication_drafts` | Intended destination metadata used by the protected publishing dashboard/API, latest/pinned policy, current ACL, hashed retry keys and a 20-per-diagram cap; does not publish or connect a host |
+| `managed_deliveries` | Dedicated pinned source-free artifact metadata, private audience, lifecycle/expiry, generation, capture pins, quota enforcement and safe token columns reserved for follow-on public support; production publishing remains off |
 | `render_snapshots` | Immutable capture identity, source revision/dependency digest, renderer version/theme, optional hashed public-share audience and private R2 bundle pointer |
 
 Personal workspaces use `u:<user-id>` and team workspaces use `t:<team-id>`. There is no separate workspace table: the workspace key and membership rules establish access. `diagrams.user_id` is not, by itself, the authorization rule for a team diagram. Filenames are unique within a workspace, not globally.

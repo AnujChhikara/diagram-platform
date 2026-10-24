@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Prefer free GLM 5.3 Flash and DeepSeek V4.1 Flash until capped; explicitly free Beam is the current fallback. Do not use paid Go.
-- No production enablement, migrations, deployment or external-provider calls during this phase. No credential-file reads, Artifact tools, or Remote Control.
+- Latest user authorization permits separate reviewed incremental production releases and their reviewed migrations. Unfinished or ungated publishing features stay disabled; no external-provider publication follows merely from implementing code. No credential-file reads, Artifact tools, or Remote Control.
 - Keep unpublished drafts `published:false`; managed website delivery is not a Google Docs/Confluence/Notion integration.
 - Private audience is the default and works through current dg authentication. It does not promise third-party hosts can fetch private images with browser cookies.
 - Public audience requires explicit acknowledgement and an enabled current parent share token. Bind its hash at publication time; disabling/rotating parent sharing invalidates the delivery, and re-enabling never revives old URLs.
@@ -65,7 +65,7 @@
 - [ ] Add race/idempotency tests: changed request key 409, same request replay after ACL revocation denied, refresh CAS conflict, receipt/audit token absence, concurrent artifact winner cleanup.
 - [ ] Implement a pinned website vertical only. Create a dedicated SVG object from source-free capture bytes after ACL validation, never expose the private snapshot JSON. Public expiry is bounded; no successful row until artifact exists. Mutations atomically update registry, allowlisted audit context and metadata-only retry receipt; use existing account rate guards at the route boundary. Bound active records and artifact storage.
 - [ ] Revoke delivery rows before diagram cascade in the same D1 batch. Expired rows must not pin snapshots forever. Preserve existing public snapshots and unrelated share links.
-- [ ] Run integration tests, full suite, type checks and independent security review; commit only after acceptance. No migration applied to production.
+- [ ] Run integration tests, full suite, type checks and independent security review; commit only after acceptance. Apply any production migration only through a separate reviewed release.
 
 ## Task D: HTTP delivery and private/public viewing
 
@@ -78,3 +78,7 @@
 - [ ] Add React management UI with stable loading states, account-scoped query keys, explicit public warning/expiry and distinct lifecycle/delivery states. Never turn a draft into a published-success badge.
 - [ ] Run browser checks on desktop/mobile, sign-out/demotion, revoke/refresh/reissue, and cached reopen. Run full suite/types/build and review release/migration/restore instructions.
 - [ ] Commit and push accepted UI/server/docs slices. Phase 2 is complete only when this vertical works; external destination insertion remains phase 3 and production enablement remains phase 5 after phase 4 gates.
+
+## Acceptance updates — October 24
+
+Tasks A/B are accepted in focused commits: capture identity, actual-renderer SVG privacy, token crypto and current-access policy. Task C has an accepted private backend slice (`047b2d3`), 36 registry tests plus 25 policy tests, and a complete 1,440-pass suite. Its reviewed migration 0011 and backend are deployed with publishing disabled. Public creation/URL controls, refresh/reissue and all Task D integration remain pending. The initial production deferral above is superseded only for reviewed incremental releases by the latest user instruction; full feature exposure retains its release gates.

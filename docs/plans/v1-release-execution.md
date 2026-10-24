@@ -9,7 +9,7 @@ Baseline: f885a2e. Existing main checkout and focused GitHub pushes remain autho
 | Phase | Status | Exit evidence |
 |---|---|---|
 | 1. Readability and deterministic optimization | Implementation complete locally; reviewed tree rendering shipped October 24; optimizer production exposure remains gated | Unchanged semantic corpus; measured improvement without relaxed thresholds; inspected outputs; API/UI/agent access and truthful unresolved cases |
-| 2. Managed publishing/private access | In progress: capture identity, token crypto and current-access policy reviewed; private registry undergoing failure/race review; public lifecycle, HTTP/viewer/dashboard pending | Delivery lifecycle, ACL/revocation, secure credential boundaries, retries and stale state; no draft presented as published |
+| 2. Managed publishing/private access | In progress: capture identity, token crypto and current-access policy reviewed; private registry reviewed and deployed behind disabled publishing; public lifecycle, HTTP/viewer/dashboard pending | Delivery lifecycle, ACL/revocation, secure credential boundaries, retries and stale state; no draft presented as published |
 | 3. Destination validation/first integration | Pending | Real host samples and refresh/repair evidence; any necessary OAuth/install decisions made explicitly |
 | 4. Release review | Pending | Accessibility, performance, security, operations/restore evidence; release gates resolved |
 | 5. Deploy P0, then expansion | Full P0 pending; reviewed incremental release deployed October 24 with experimental features disabled | Reviewed migrations/rollback, successful release and production smoke; then AI/VS Code/visual editing backlog |
@@ -64,3 +64,5 @@ Combined foundation verification: 107 files, 1,379 tests passed, 23 skipped; roo
 The user requested ongoing production updates so reviewed changes can be seen. Incremental deployment is now authorized before the complete phase-five launch, while unfinished features and features with unresolved exposure gates remain disabled. This does not mark the full V1 scope complete.
 
 Reviewed source `d25e64d` is live at https://diagrams.madebetter.dev/ after exact-checkout tests (1,379 passed; 23 skipped), all type checks, builds, reviewed additive migrations 0006–0010, and live HTTP/browser checks. Production reports both publishing and optimizer capabilities disabled. See the [release record and rollback](../releases/2026-10-24-reviewed-incremental.md). Current-access policy was separately reviewed and committed as `65e50fe` with 25 focused tests; it is not part of that deployed source revision.
+
+Private registry acceptance: `047b2d3`, independent review passed, full suite 1,440 passed / 23 skipped and all type checks passed. The reviewed backend and migration 0011 are now deployed with publishing off; public-link work is in progress locally. See [private backend details](../../v1/13_MANAGED_PRIVATE_DELIVERIES.md).
