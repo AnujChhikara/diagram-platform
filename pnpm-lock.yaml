@@ -51,6 +51,9 @@ importers:
       '@dg/dsl':
         specifier: workspace:*
         version: link:../../packages/dsl
+      '@dg/export':
+        specifier: workspace:*
+        version: link:../../packages/export
       '@dg/importers':
         specifier: workspace:*
         version: link:../../packages/importers

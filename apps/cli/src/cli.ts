@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, extname, join, relative, resolve } from "node:path";
+import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync, type Stats } from "node:fs";
+import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import {
   InputError,
@@ -38,6 +38,7 @@ import { formatDiagnostic, print } from "@dg/dsl";
 import { MermaidError } from "@dg/mermaid";
 import { IMPORT_FORMATS, ImportError, formatForFile, importDiagram, type ImportFormat } from "@dg/importers";
 import { KINDS, type DiagramKind } from "@dg/model";
+import { EMBEDDED_FILE_MAX_BYTES } from "@dg/export/source-limits";
 
 export type Io = { cwd: string; out: (text: string) => void; err: (text: string) => void; stdin: () => string };
 
@@ -364,23 +365,133 @@ async function qualityCommand(io: Io, positionals: string[], values: Record<stri
   return reportData.ok ? EXIT_OK : EXIT_PROBLEMS;
 }
 
+const SOURCE_FILE_TOO_LARGE = "this file is larger than 32 MiB; dg only reads embedded sources from files up to 32 MiB";
+
+function checkSourceFile(stats: Stats, name: string): void {
+  if (!stats.isFile()) throw new UsageError(`${name} is not a regular file`);
+  if (stats.size > EMBEDDED_FILE_MAX_BYTES) throw new SourceError(SOURCE_FILE_TOO_LARGE);
+}
+
+// The path is stat'ed before opening so devices and FIFOs are never opened; O_NONBLOCK keeps a
+// FIFO swapped in between the two calls from blocking. The read stops at the size seen on the descriptor.
+function readSourceFile(file: string, name: string): Buffer {
+  checkSourceFile(statSync(file), name);
+  const fd = openSync(file, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const stats = fstatSync(fd);
+    checkSourceFile(stats, name);
+    const bytes = Buffer.alloc(stats.size);
+    let filled = 0;
+    while (filled < bytes.length) {
+      const count = readSync(fd, bytes, filled, bytes.length - filled, null);
+      if (count === 0) break;
+      filled += count;
+    }
+    return bytes.subarray(0, filled);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function lstatIfExists(path: string): Stats | undefined {
+  try {
+    return lstatSync(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
+// Walks from the chosen folder to the target. The folder itself may be a symlink the user chose;
+// everything beneath it must be a real folder. The final entry must be a regular file with no other
+// hard links (writing through one would change a file outside the folder), or must not exist yet.
+function checkTargetPath(folder: string, relativeName: string, name: string): void {
+  const parts = relativeName.split(sep);
+  let current = folder;
+  for (const [index, part] of parts.entries()) {
+    current = join(current, part);
+    const stats = lstatIfExists(current);
+    if (stats === undefined) return;
+    const where = relative(folder, current);
+    if (stats.isSymbolicLink()) throw new UsageError(`refusing to write ${name}: ${where} is a symbolic link`);
+    const isLast = index === parts.length - 1;
+    if (!isLast) {
+      if (!stats.isDirectory()) throw new UsageError(`refusing to write ${name}: ${where} already exists as a file`);
+      continue;
+    }
+    if (stats.isDirectory()) throw new UsageError(`refusing to write ${name}: ${where} already exists as a folder`);
+    if (!stats.isFile()) throw new UsageError(`refusing to write ${name}: ${where} is not a regular file (a pipe or device cannot be replaced)`);
+    if (stats.nlink > 1) throw new UsageError(`refusing to write ${name}: ${where} is hard-linked to another file, and writing it would change that file too`);
+  }
+}
+
+// Names that differ only by case or Unicode form are the same entry on default macOS and Windows volumes.
+// They are refused rather than renamed or silently overwritten, even where Linux could keep them apart.
+function portableKey(path: string): string {
+  return path.normalize("NFD").toUpperCase().toLowerCase();
+}
+
+function statFolder(folder: string, output: string): Stats | undefined {
+  try {
+    return statSync(folder);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT") return undefined;
+    if (code === "ENOTDIR") throw new UsageError(`${output} is not a folder; part of its path is a file`);
+    throw error;
+  }
+}
+
+// Every target is checked before anything is written, so one unsafe entry cannot leave earlier files behind.
+function planSourceExtraction(folder: string, output: string, files: Record<string, string>): { target: string; text: string }[] {
+  const existing = statFolder(folder, output);
+  if (existing !== undefined && !existing.isDirectory()) throw new UsageError(`${output} is not a folder`);
+  const plan: { target: string; text: string }[] = [];
+  const planned = new Map<string, string>();
+  const folders = new Map<string, { path: string; name: string }>();
+  for (const [name, text] of Object.entries(files)) {
+    if (name.includes("\0")) throw new UsageError("refusing to write a file name containing a NUL byte");
+    const relativeName = normalize(name);
+    if (name === "" || isAbsolute(name) || relativeName === "." || relativeName === ".." || relativeName.startsWith(`..${sep}`)) {
+      throw new UsageError(`refusing to write ${name} outside ${output}`);
+    }
+    const parts = relativeName.split(sep);
+    const key = parts.map(portableKey).join(sep);
+    const other = planned.get(key);
+    if (other !== undefined) throw new UsageError(`refusing to write ${name}: portable path collision with ${other} (names that differ only by case or Unicode form are the same file on macOS and Windows)`);
+    const claimedFolder = folders.get(key);
+    if (claimedFolder !== undefined) throw new UsageError(`refusing to write ${name}: portable path collision with ${claimedFolder.name}, which needs a folder at ${claimedFolder.path}`);
+    for (let depth = 1; depth < parts.length; depth++) {
+      const parent = parts.slice(0, depth).join(sep);
+      const parentKey = parts.slice(0, depth).map(portableKey).join(sep);
+      const parentFile = planned.get(parentKey);
+      if (parentFile !== undefined) throw new UsageError(`refusing to write ${name}: portable path collision with ${parentFile}, which needs ${parent} to be a file`);
+      const claimed = folders.get(parentKey);
+      if (claimed !== undefined && claimed.path !== parent) throw new UsageError(`refusing to write ${name}: portable path collision with ${claimed.name}, which needs the folder ${claimed.path}`);
+      if (claimed === undefined) folders.set(parentKey, { path: parent, name });
+    }
+    checkTargetPath(folder, relativeName, name);
+    planned.set(key, name);
+    plan.push({ target: join(folder, relativeName), text });
+  }
+  return plan;
+}
+
 function sourceCommand(io: Io, positionals: string[], output: string | undefined): number {
   const file = resolve(io.cwd, needFile(positionals, "source"));
   if (!existsSync(file)) throw new UsageError(`no such file: ${positionals[0]}`);
-  const embedded = readEmbeddedSource(readFileSync(file));
+  const embedded = readEmbeddedSource(readSourceFile(file, positionals[0]!));
   if (output === undefined || output === "-") {
     io.out(embedded.files[embedded.entry]!);
     const others = Object.keys(embedded.files).filter((name) => name !== embedded.entry);
     if (others.length > 0) io.err(`note: it also uses ${others.join(", ")}; pass -o <folder> to write every file\n`);
     return EXIT_OK;
   }
-  const folder = resolve(io.cwd, output);
-  for (const [name, text] of Object.entries(embedded.files)) {
-    const target = resolve(folder, name);
-    if (relative(folder, target).startsWith("..")) throw new UsageError(`refusing to write ${name} outside ${output}`);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, text);
-    io.err(`wrote ${relative(io.cwd, target)}\n`);
+  const plan = planSourceExtraction(resolve(io.cwd, output), output, embedded.files);
+  for (const item of plan) {
+    mkdirSync(dirname(item.target), { recursive: true });
+    writeFileSync(item.target, item.text);
+    io.err(`wrote ${relative(io.cwd, item.target)}\n`);
   }
   return EXIT_OK;
 }
