@@ -64,7 +64,7 @@ item root "repo" {
   it("wraps long and multiline labels without clipping and does not mutate its document", () => {
     const doc = tree(`tree
 item root "Root label with enough words to wrap across the available row width" {
-  item child "A child label that also needs to wrap because it contains many descriptive words" 
+  item child "A child label that also needs to wrap because it contains many descriptive words"
 }`);
     doc.nodes[0]!.label = "Root label\ncontinues on another line with enough words to wrap cleanly";
     const before = JSON.stringify(doc);

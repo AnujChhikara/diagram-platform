@@ -31,3 +31,10 @@ Read-only audit against C1/C2/C3 and PUB-03..05/10; identify smallest real verti
 ## Task 3: compact file-tree readability
 
 Ruling: the optimizer preserves default layouts, but a separately reviewed tree-only renderer improvement is authorized by phase1's readability goal. Use a compact outline for tree; preserve every node/parent relation/label/style and leave WBS/orgchart unchanged. Source/language semantics remain unchanged. Version the renderer output change. Before captures exist for all four tree cases under /tmp/dg-tree-before. Do not rewrite baseline files before controller visual review; then record only reviewed tree/output-version differences, never lower thresholds or remove corpus cases.
+
+## Verified phase-one progress
+
+- Shared optimizer reviewed and committed (61a59aa, 6d064f4), including fixed-height/unbounded placement regressions.
+- Tree-only outline repair reviewed and committed (68dd6e0); renderer2. All4tree images inspected at exact export placement, all104semantic hashes unchanged,100non-tree SVG hashes unchanged. Reviewed baseline now17severe findings; optimizer recommendations can additionally clear12graph cases when explicitly accepted, not by default.
+- Combined verification:97files,1239tests passed,23skipped; all typechecks passed. No production deployment.
+- CLI/local MCP read-only integration is underway; UI/cloud acceptance and the other four release phases remain pending.
