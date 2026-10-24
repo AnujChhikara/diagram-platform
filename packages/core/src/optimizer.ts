@@ -13,12 +13,61 @@ export const MAX_OPTIMIZER_RELATIONS = 500;
 
 export class LayoutOptimizationLimitError extends Error {
   readonly code: "node-limit" | "relation-limit" | "scene-item-limit";
+  readonly limit: number;
 
-  constructor(code: LayoutOptimizationLimitError["code"], message: string) {
+  constructor(code: LayoutOptimizationLimitError["code"], message: string, limit: number) {
     super(message);
     this.name = "LayoutOptimizationLimitError";
     this.code = code;
+    this.limit = limit;
   }
+}
+
+/** Optional caller-selected bounds. Each value may only tighten the MAX_OPTIMIZER_* hard bounds. */
+export type LayoutOptimizationLimits = {
+  nodes?: number | undefined;
+  relations?: number | undefined;
+  sceneItems?: number | undefined;
+};
+
+export type LayoutOptimizationOptions = {
+  limits?: LayoutOptimizationLimits | undefined;
+};
+
+type EffectiveLimits = { nodes: number; relations: number; sceneItems: number };
+
+const HARD_LIMITS: EffectiveLimits = {
+  nodes: MAX_OPTIMIZER_NODES,
+  relations: MAX_OPTIMIZER_RELATIONS,
+  sceneItems: MAX_OPTIMIZER_SCENE_ITEMS,
+};
+
+function plainRecord(value: unknown, label: string): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`${label} must be an object`);
+  return value as Record<string, unknown>;
+}
+
+function effectiveLimits(options: LayoutOptimizationOptions | undefined): EffectiveLimits {
+  if (options !== undefined) {
+    for (const key of Object.keys(plainRecord(options, "optimizer options"))) {
+      if (key !== "limits") throw new Error(`unknown optimizer option "${key}"; use limits`);
+    }
+  }
+  const requested = options === undefined || options.limits === undefined ? {} : plainRecord(options.limits, "limits");
+  for (const key of Object.keys(requested)) {
+    if (!Object.hasOwn(HARD_LIMITS, key)) throw new Error(`unknown optimizer limit "${key}"; use nodes, relations or sceneItems`);
+  }
+  const limits = { ...HARD_LIMITS };
+  for (const key of Object.keys(HARD_LIMITS) as (keyof EffectiveLimits)[]) {
+    const value = requested[key];
+    if (value === undefined) continue;
+    const hard = HARD_LIMITS[key];
+    if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1 || value > hard) {
+      throw new Error(`limits.${key} must be an integer from 1 to ${hard} (received ${String(value)})`);
+    }
+    limits[key] = value;
+  }
+  return limits;
 }
 
 export type PlacementQuality = {
@@ -222,7 +271,8 @@ function hasNoSeverityRegression(candidate: PlacementQuality, baseline: Placemen
  * against the exact destination content box. This is deterministic, bounded and
  * non-mutating: it returns a report, never writes source or changes render defaults.
  */
-export async function optimizeLayout(compiled: Compiled, settings: ExportSettings): Promise<LayoutOptimizationResult> {
+export async function optimizeLayout(compiled: Compiled, settings: ExportSettings, options?: LayoutOptimizationOptions): Promise<LayoutOptimizationResult> {
+  const limits = effectiveLimits(options);
   if (!compiled.ok) {
     const errors = compiled.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
     const detail = errors.map((diagnostic) => diagnostic.message).filter(Boolean).join("; ");
@@ -230,20 +280,20 @@ export async function optimizeLayout(compiled: Compiled, settings: ExportSetting
   }
   validateSettings(settings);
   const declaredNodes = compiled.doc.nodes.length + compiled.used.nodes.length;
-  if (declaredNodes > MAX_OPTIMIZER_NODES) {
-    throw new LayoutOptimizationLimitError("node-limit", `layout optimization is limited to ${MAX_OPTIMIZER_NODES} declared nodes across reachable models (received ${declaredNodes})`);
+  if (declaredNodes > limits.nodes) {
+    throw new LayoutOptimizationLimitError("node-limit", `layout optimization is limited to ${limits.nodes} declared nodes across reachable models (received ${declaredNodes})`, limits.nodes);
   }
   const relations = explicitRelationCount(compiled);
-  if (relations > MAX_OPTIMIZER_RELATIONS) {
-    throw new LayoutOptimizationLimitError("relation-limit", `layout optimization is limited to ${MAX_OPTIMIZER_RELATIONS} explicit relations (graph edges across reachable models plus entry sequence messages) (received ${relations})`);
+  if (relations > limits.relations) {
+    throw new LayoutOptimizationLimitError("relation-limit", `layout optimization is limited to ${limits.relations} explicit relations (graph edges across reachable models plus entry sequence messages) (received ${relations})`, limits.relations);
   }
 
   const engine = KINDS[compiled.doc.kind].layout;
   const baselineDirection = effectiveDirection(compiled);
   const baselineScene = await layout(compiled);
   if (!finitePositive(baselineScene.width) || !finitePositive(baselineScene.height)) throw new Error("baseline layout dimensions must be finite and positive");
-  if (baselineScene.items.length > MAX_OPTIMIZER_SCENE_ITEMS) {
-    throw new LayoutOptimizationLimitError("scene-item-limit", `layout optimization is limited to ${MAX_OPTIMIZER_SCENE_ITEMS} scene items (received ${baselineScene.items.length})`);
+  if (baselineScene.items.length > limits.sceneItems) {
+    throw new LayoutOptimizationLimitError("scene-item-limit", `layout optimization is limited to ${limits.sceneItems} scene items (received ${baselineScene.items.length})`, limits.sceneItems);
   }
   const before = makePlacement(baselineScene, settings, compiled.doc.colors);
   const candidates: LayoutCandidate[] = [{ direction: baselineDirection, status: "evaluated", eligible: true, placement: before }];
@@ -260,14 +310,14 @@ export async function optimizeLayout(compiled: Compiled, settings: ExportSetting
     const candidateCompiled = directionCandidate(compiled, alternate);
     const scene = await layout(candidateCompiled);
     if (!finitePositive(scene.width) || !finitePositive(scene.height)) throw new Error(`the ${alternate} candidate layout dimensions must be finite and positive`);
-    if (scene.items.length > MAX_OPTIMIZER_SCENE_ITEMS) {
+    if (scene.items.length > limits.sceneItems) {
       candidates.push({
         direction: alternate,
         status: "skipped",
         eligible: false,
-        reason: `candidate exceeds the ${MAX_OPTIMIZER_SCENE_ITEMS}-item scene bound (${scene.items.length} items)`,
+        reason: `candidate exceeds the ${limits.sceneItems}-item scene bound (${scene.items.length} items)`,
       });
-      recommendations.push(`The ${alternate} direction exceeds the ${MAX_OPTIMIZER_SCENE_ITEMS}-item scene bound; keep the original layout or simplify/split the diagram.`);
+      recommendations.push(`The ${alternate} direction exceeds the ${limits.sceneItems}-item scene bound; keep the original layout or simplify/split the diagram.`);
     } else {
       const placement = makePlacement(scene, settings, compiled.doc.colors);
       const safe = hasNoSeverityRegression(placement, before);

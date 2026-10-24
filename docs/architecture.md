@@ -35,7 +35,7 @@ text (.dg) ──parse──▶ Document (typed model) ──layout──▶ Sce
 | `layout` | one module per engine (`graph`, `sequence`, `lanes`, `mindmap`, `orgchart`, `gantt`, `timeline`, `quadrant`, `sankey`, `venn`), pins and `rank same` (`pins.ts`), the obstacle-avoiding router (`router.ts`) |
 | `render` | SVG renderer, light and dark palettes, icon glyphs |
 | `export` | PNG and JPEG (resvg, jpeg-js), PDF (pdfkit, svg-to-pdfkit), embedded source |
-| `core` | workspaces with `use`, the render entry points, structured edits, the reference builder, disk input. `core/portable` is the part that runs anywhere (no native PNG or PDF) |
+| `core` | workspaces with `use`, the render entry points, structured edits, the reference builder, disk input. `core/portable` is the part that runs anywhere (no native PNG or PDF). `core/edit` is the browser-safe structured-edit entry (`applyEdits`, `editSource`, `EditOperation`); its `set_direction` operation sets the entry direction of graph and record diagrams and rejects other kinds. `optimizeLayout` accepts optional `limits` (`nodes`, `relations`, `sceneItems`) that can only tighten the 500 / 500 / 5,000 hard bounds |
 | `api` | request validation and the render, format, Mermaid and import handlers shared by the Node server and the Worker |
 | `mermaid` | Mermaid import and export |
 | `importers` | PlantUML, draw.io and D2 import |

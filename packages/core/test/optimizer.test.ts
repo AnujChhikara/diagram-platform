@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as draw from "../src/draw.ts";
 import { compile } from "../src/workspace.ts";
 import { findPreset, resolvePreset } from "../src/presets.ts";
-import { LayoutOptimizationLimitError, MAX_OPTIMIZER_NODES, MAX_OPTIMIZER_RELATIONS, optimizeLayout } from "../src/optimizer.ts";
+import { LayoutOptimizationLimitError, MAX_OPTIMIZER_NODES, MAX_OPTIMIZER_RELATIONS, MAX_OPTIMIZER_SCENE_ITEMS, optimizeLayout } from "../src/optimizer.ts";
 import { planPresetExport } from "../src/preset-export.ts";
 import { smallestTextPoints } from "../src/text-metrics.ts";
 import { bundleFor, loadCatalog, REPO_ROOT } from "../../../scripts/quality-corpus.ts";
@@ -305,6 +305,143 @@ describe("bounded shared layout optimizer", () => {
       await expect(optimizeLayout(compiled, docs)).rejects.toMatchObject<Partial<LayoutOptimizationLimitError>>({ code: "scene-item-limit" });
     } finally {
       spy.mockRestore();
+    }
+  });
+});
+
+describe("caller-selected optimizer limits", () => {
+  const chain = (nodes: number) => Array.from({ length: nodes }, (_, index) => `step n${index} "Node ${index}"`).join("\n");
+
+  it("rejects a tighter declared-node limit before any layout call", async () => {
+    const compiled = compile({ "three.dg": `flow "Three"\n${chain(3)}\n` }, "three.dg");
+    expect(compiled.ok).toBe(true);
+    const spy = vi.spyOn(draw, "layout");
+    try {
+      const outcome = optimizeLayout(compiled, docs, { limits: { nodes: 2 } });
+      await expect(outcome).rejects.toMatchObject<Partial<LayoutOptimizationLimitError>>({ code: "node-limit", limit: 2 });
+      await expect(outcome).rejects.toThrow(/limited to 2 declared nodes/);
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("counts entry and imported edges and nested sequence messages against a tighter relation limit", async () => {
+    const edges = Array.from({ length: 3 }, () => "n0 -> n1").join("\n");
+    const flowCompiled = compile({ "edges.dg": `flow "Edges"\n${chain(2)}\n${edges}\n` }, "edges.dg");
+    const importedCompiled = compile({
+      "entry.dg": 'architecture "Imported"\nuse ./model.dg\nn0 -> n1\n',
+      "model.dg": `model imported\nservice n0 "A"\nservice n1 "B"\nn0 -> n1\nn0 -> n1\n`,
+    }, "entry.dg");
+    const sequenceCompiled = compile({ "seq.dg": "sequence\napi -> db: a\napi -> db: b\nalt ok\napi -> db: nested\nend\n" }, "seq.dg");
+    expect(flowCompiled.ok && importedCompiled.ok && sequenceCompiled.ok).toBe(true);
+    expect(importedCompiled.used.edges).toHaveLength(2);
+    const spy = vi.spyOn(draw, "layout");
+    try {
+      await expect(optimizeLayout(flowCompiled, docs, { limits: { relations: 2 } })).rejects.toMatchObject<Partial<LayoutOptimizationLimitError>>({ code: "relation-limit", limit: 2 });
+      await expect(optimizeLayout(importedCompiled, docs, { limits: { relations: 2 } })).rejects.toMatchObject<Partial<LayoutOptimizationLimitError>>({ code: "relation-limit", limit: 2 });
+      await expect(optimizeLayout(sequenceCompiled, docs, { limits: { relations: 2 } })).rejects.toMatchObject<Partial<LayoutOptimizationLimitError>>({ code: "relation-limit", limit: 2 });
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("accepts a diagram exactly at a tighter limit", async () => {
+    const compiled = compile({ "two.dg": `flow "Two"\n${chain(2)}\nn0 -> n1\n` }, "two.dg");
+    const spy = vi.spyOn(draw, "layout").mockResolvedValue({ width: 100, height: 100, items: [] } as never);
+    try {
+      await expect(optimizeLayout(compiled, docs, { limits: { nodes: 2, relations: 1 } })).resolves.toMatchObject({ chosenDirection: "down" });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("cannot raise a hard bound or accept invalid limit values", async () => {
+    const compiled = compile({ "simple.dg": 'flow "Simple"\nstep only "Only"\n' }, "simple.dg");
+    const spy = vi.spyOn(draw, "layout");
+    try {
+      const invalid: unknown[] = [
+        { nodes: MAX_OPTIMIZER_NODES + 1 },
+        { relations: MAX_OPTIMIZER_RELATIONS + 1 },
+        { sceneItems: MAX_OPTIMIZER_SCENE_ITEMS + 1 },
+        { nodes: 0 },
+        { relations: -1 },
+        { sceneItems: 1.5 },
+        { nodes: Number.NaN },
+        { nodes: Number.POSITIVE_INFINITY },
+        { nodes: "10" },
+        { nodes: null },
+        { toString: 10 },
+      ];
+      for (const limits of invalid) {
+        await expect(optimizeLayout(compiled, docs, { limits: limits as never })).rejects.toThrow(/integer from 1 to|unknown optimizer limit/);
+      }
+      await expect(optimizeLayout(compiled, docs, { limits: { nodes: 10, maxNodes: 10 } as never })).rejects.toThrow(/unknown optimizer limit "maxNodes"/);
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("rejects null and non-object options, limits and unknown option keys before layout", async () => {
+    const compiled = compile({ "simple.dg": 'flow "Simple"\nstep only "Only"\n' }, "simple.dg");
+    const spy = vi.spyOn(draw, "layout");
+    try {
+      await expect(optimizeLayout(compiled, docs, null as never)).rejects.toThrow(/optimizer options must be an object/);
+      await expect(optimizeLayout(compiled, docs, "limits" as never)).rejects.toThrow(/optimizer options must be an object/);
+      await expect(optimizeLayout(compiled, docs, [] as never)).rejects.toThrow(/optimizer options must be an object/);
+      await expect(optimizeLayout(compiled, docs, { limits: null } as never)).rejects.toThrow(/limits must be an object/);
+      await expect(optimizeLayout(compiled, docs, { limits: [] } as never)).rejects.toThrow(/limits must be an object/);
+      await expect(optimizeLayout(compiled, docs, { limits: "nodes" } as never)).rejects.toThrow(/limits must be an object/);
+      await expect(optimizeLayout(compiled, docs, { limit: { nodes: 2 } } as never)).rejects.toThrow(/unknown optimizer option "limit"/);
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("treats undefined options and limits as the default", async () => {
+    const compiled = compile({ "simple.dg": 'flow "Simple"\nstep only "Only"\n' }, "simple.dg");
+    const defaults = await optimizeLayout(compiled, docs);
+    await expect(optimizeLayout(compiled, docs, undefined)).resolves.toEqual(defaults);
+    await expect(optimizeLayout(compiled, docs, { limits: undefined })).resolves.toEqual(defaults);
+    await expect(optimizeLayout(compiled, docs, { limits: { nodes: undefined } })).resolves.toEqual(defaults);
+  });
+
+  it("keeps defaults unchanged when limits are omitted or set to the hard bounds", async () => {
+    const compiled = compile({ "simple.dg": 'flow "Simple"\nstep only "Only"\n' }, "simple.dg");
+    const defaults = await optimizeLayout(compiled, docs);
+    await expect(optimizeLayout(compiled, docs, {})).resolves.toEqual(defaults);
+    await expect(optimizeLayout(compiled, docs, { limits: {} })).resolves.toEqual(defaults);
+    await expect(optimizeLayout(compiled, docs, {
+      limits: { nodes: MAX_OPTIMIZER_NODES, relations: MAX_OPTIMIZER_RELATIONS, sceneItems: MAX_OPTIMIZER_SCENE_ITEMS },
+    })).resolves.toEqual(defaults);
+  });
+
+  it("honours a tighter scene-item limit on the baseline and on the alternate direction", async () => {
+    const compiled = compile({ "many.dg": 'flow "Many"\nstep only "Only"\n' }, "many.dg");
+    const baselineSpy = vi.spyOn(draw, "layout").mockResolvedValue({
+      width: 100,
+      height: 100,
+      items: Array.from({ length: 101 }, () => ({})),
+    } as never);
+    try {
+      await expect(optimizeLayout(compiled, docs, { limits: { sceneItems: 100 } })).rejects.toMatchObject<Partial<LayoutOptimizationLimitError>>({ code: "scene-item-limit", limit: 100 });
+    } finally {
+      baselineSpy.mockRestore();
+    }
+
+    const candidateSpy = vi.spyOn(draw, "layout")
+      .mockResolvedValueOnce({ width: 100, height: 100, items: [] } as never)
+      .mockResolvedValueOnce({ width: 100, height: 100, items: Array.from({ length: 101 }, () => ({})) } as never);
+    try {
+      const result = await optimizeLayout(compiled, docs, { limits: { sceneItems: 100 } });
+      expect(result.candidates[1]).toMatchObject({ direction: "right", status: "skipped", eligible: false });
+      expect(result.candidates[1]!.reason).toMatch(/100-item scene bound/);
+      expect(result.chosenDirection).toBe("down");
+    } finally {
+      candidateSpy.mockRestore();
     }
   });
 });

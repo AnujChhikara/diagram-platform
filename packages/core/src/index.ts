@@ -36,5 +36,5 @@ export {
   type PresetExportPlan,
 } from "./preset-export.ts";
 export { qualityReport, type QualityCategory, type QualityFinding, type QualityOptions, type QualityReport, type QualitySeverity, type QualitySummary, type QualityTarget } from "./quality.ts";
-export { LayoutOptimizationLimitError, MAX_OPTIMIZER_NODES, MAX_OPTIMIZER_SCENE_ITEMS, optimizeLayout, type LayoutCandidate, type LayoutOptimizationResult, type PlacementQuality } from "./optimizer.ts";
+export { LayoutOptimizationLimitError, MAX_OPTIMIZER_NODES, MAX_OPTIMIZER_RELATIONS, MAX_OPTIMIZER_SCENE_ITEMS, optimizeLayout, type LayoutCandidate, type LayoutOptimizationLimits, type LayoutOptimizationOptions, type LayoutOptimizationResult, type PlacementQuality } from "./optimizer.ts";
 export { dependencyDigest, renderIdentityHash, RENDERER_VERSION, type RenderIdentity } from "./render-identity.ts";
