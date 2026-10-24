@@ -4,7 +4,7 @@ import { compile, docsScale, layout, paletteOf, PresetExportLimitError, renderPr
 import { ExportPreviewLimitError, prepareExport, type ExportPreviewResult } from "@dg/api";
 import type { PngRequest, RenderResponse } from "@dg/api";
 
-export { BadRequest, CONTENT_TYPES, ExportPreviewLimitError, formatSource, importAny, importFromMermaid, mermaidFor, previewExport, readExportPreviewRequest, readPngRequest, readRenderRequest, render } from "@dg/api";
+export { BadRequest, CONTENT_TYPES, ExportPreviewLimitError, MAX_OPTIMIZE_BODY_BYTES, OptimizeLimitError, formatSource, importAny, importFromMermaid, mermaidFor, optimizeRequest, previewExport, readExportPreviewRequest, readPngRequest, readRenderRequest, render } from "@dg/api";
 
 export type LocalPresetFile = { bytes: Buffer; contentType: string; filename: string; warnings: string[] };
 export type LocalPresetFileResult = LocalPresetFile | Extract<ExportPreviewResult, { ok: false }>;

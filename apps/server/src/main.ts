@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BadRequest, CONTENT_TYPES, ExportPreviewLimitError, createLocalPresetFile, formatSource, importAny, importFromMermaid, mermaidFor, loadExamples, previewExport, readPngRequest, readRenderRequest, render, renderPng } from "./api.ts";
+import { BadRequest, CONTENT_TYPES, ExportPreviewLimitError, MAX_OPTIMIZE_BODY_BYTES, OptimizeLimitError, createLocalPresetFile, formatSource, importAny, importFromMermaid, mermaidFor, loadExamples, optimizeRequest, previewExport, readPngRequest, readRenderRequest, render, renderPng } from "./api.ts";
 
 const HOST = process.env.DG_API_HOST ?? "127.0.0.1";
 const PORT = Number(process.env.DG_API_PORT ?? 5180);
@@ -10,6 +10,10 @@ const REQUEST_TIMEOUT_MS = 30_000;
 const EXAMPLES_DIR = fileURLToPath(new URL("../../../examples", import.meta.url));
 
 type Handler = (body: unknown) => Promise<unknown>;
+
+class PayloadTooLarge extends Error {
+  readonly status = 413;
+}
 
 const routes: Record<string, Handler> = {
   "POST /api/render": async (body) => render(readRenderRequest(body)),
@@ -20,16 +24,17 @@ const routes: Record<string, Handler> = {
   "POST /api/mermaid": async (body) => mermaidFor(body),
   "GET /api/examples": async () => ({ files: loadExamples(EXAMPLES_DIR) }),
   "GET /api/health": async () => ({ ok: true }),
-  "GET /api/me": async () => ({ cloud: false, user: null, google: false }),
+  "GET /api/me": async () => ({ cloud: false, user: null, google: false, layoutOptimizer: true }),
 };
 
-async function readBody(request: IncomingMessage): Promise<unknown> {
+/** Other routes keep their legacy 400 for oversize bodies; only the optimize route, given an explicit limit, returns 413. */
+async function readBody(request: IncomingMessage, limit?: number): Promise<unknown> {
   if (request.method === "GET") return undefined;
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request) {
     size += (chunk as Buffer).length;
-    if (size > MAX_BODY_BYTES) throw new BadRequest("request body too large");
+    if (size > (limit ?? MAX_BODY_BYTES)) throw limit === undefined ? new BadRequest("request body too large") : new PayloadTooLarge("request body too large");
     chunks.push(chunk as Buffer);
   }
   try {
@@ -62,6 +67,11 @@ export async function handle(request: IncomingMessage, response: ServerResponse)
       } else send(response, 422, result);
       return;
     }
+    if (key === "POST /api/optimize") {
+      const result = await optimizeRequest(await readBody(request, MAX_OPTIMIZE_BODY_BYTES));
+      send(response, result.ok ? 200 : 422, result);
+      return;
+    }
     if (key === "POST /api/png" || key === "POST /api/file") {
       const fileRequest = readPngRequest(await readBody(request));
       const result = await renderPng(fileRequest);
@@ -86,7 +96,8 @@ export async function handle(request: IncomingMessage, response: ServerResponse)
       send(response, 400, { error: error.message });
       return;
     }
-    if (error instanceof ExportPreviewLimitError) {
+    if (error instanceof ExportPreviewLimitError || error instanceof OptimizeLimitError || error instanceof PayloadTooLarge) {
+
       send(response, error.status, { error: error.message });
       return;
     }

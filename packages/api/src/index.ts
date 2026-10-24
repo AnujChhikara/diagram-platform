@@ -131,6 +131,7 @@ export function mermaidFor(body: unknown): { ok: boolean; mermaid?: string; warn
 
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 
+export { MAX_OPTIMIZE_BODY_BYTES, MAX_OPTIMIZE_RECORD_FIELDS, MAX_OPTIMIZE_SOURCE_BYTES, OPTIMIZE_LIMITS, OptimizeLimitError, optimizeFiles, optimizeRequest, readOptimizeRequest, type OptimizeOutcome, type OptimizeQualitySummary, type OptimizeReport, type OptimizeRequest } from "./optimize.ts";
 export { ExportPreviewLimitError, prepareExport, presetExportAvailable, previewExport, readExportPreviewRequest, type PreparedExport, type ExportPreviewFormatCapability, type ExportPreviewBase, type ExportPreviewResult, type ExportPreviewRuntime } from "./export-preview.ts";
 
 export function importAny(body: unknown): ImportResult & { format: ImportFormat } {
