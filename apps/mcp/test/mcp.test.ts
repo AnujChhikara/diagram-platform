@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -44,6 +45,7 @@ describe("dg MCP server", () => {
       "list_examples",
       "list_icons",
       "list_kinds",
+      "optimize_layout",
       "quality",
       "render",
       "validate",
@@ -181,6 +183,56 @@ describe("dg MCP server", () => {
     });
     expect(result.isError).toBe(true);
     expect(result.content[0]!.text).toContain("contrast");
+  });
+});
+
+describe("optimize_layout", () => {
+  const FIXTURE = fileURLToPath(new URL("../../../evals/quality-corpus/cases/usecase/dense-clinic-booking.dg", import.meta.url));
+
+  it("is advertised as read-only with no output or write parameter", async () => {
+    const { tools } = await client.listTools();
+    const tool = tools.find((item) => item.name === "optimize_layout");
+    expect(tool?.annotations).toMatchObject({ readOnlyHint: true, idempotentHint: true, destructiveHint: false });
+    expect(Object.keys(tool?.inputSchema.properties ?? {})).not.toEqual(expect.arrayContaining(["output", "write"]));
+  });
+
+  it("proposes a direction for a severe fixture without touching the file", async () => {
+    const path = join(workdir, "clinic-optimize.dg");
+    writeFileSync(path, readFileSync(FIXTURE, "utf8"));
+    const before = readFileSync(path, "utf8");
+    const result = json(await call("optimize_layout", { path }));
+    expect(readFileSync(path, "utf8")).toBe(before);
+    expect(result).toMatchObject({ applied: false, saved: false });
+    const optimization = result.optimization as { presetId: string; chosenDirection: string; before: { severeErrors: number }; after: { severeErrors: number } };
+    expect(optimization.presetId).toBe("google-docs");
+    expect(optimization.before.severeErrors).toBe(1);
+    expect(optimization.after.severeErrors).toBe(0);
+    expect(optimization.chosenDirection).toBe("down");
+  });
+
+  it("reports specialized kinds as advice only", async () => {
+    const result = json(await call("optimize_layout", { source: "gantt\n\ntask a 2d\n" })) as { optimization: { chosenDirection: null; recommendations: string[] } };
+    expect(result.optimization.chosenDirection).toBeNull();
+    expect(result.optimization.recommendations.some((item) => item.includes("specialized"))).toBe(true);
+  });
+
+  it("returns a normal tool error for an unknown preset", async () => {
+    const result = await call("optimize_layout", { source: "flow\na -> b", preset: "nope" });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain("unknown preset nope");
+  });
+
+  it("returns the structured diagnostics for a diagram with errors", async () => {
+    const result = await call("optimize_layout", { source: "flow\nsetp a" });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain("E102");
+  });
+
+  it("refuses diagrams over the node bound with a clear message", async () => {
+    const source = `flow\n${Array.from({ length: 501 }, (_, i) => `step n${i}`).join("\n")}`;
+    const result = await call("optimize_layout", { source });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain("limited to 500 declared nodes");
   });
 });
 

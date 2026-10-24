@@ -3,6 +3,7 @@ import { basename, dirname, extname, isAbsolute, join, normalize, relative, reso
 import { parseArgs } from "node:util";
 import {
   InputError,
+  LayoutOptimizationLimitError,
   ModelError,
   SourceError,
   buildReference,
@@ -16,6 +17,7 @@ import {
   listIcons,
   listKinds,
   listPresets,
+  optimizeLayout,
   paletteOf,
   canTurn,
   layoutNotes,
@@ -32,6 +34,8 @@ import {
   toSvg,
   type Compiled,
   type ExportFormat,
+  type LayoutOptimizationResult,
+  type PlacementQuality,
   type QualityTarget,
 } from "@dg/core";
 import { formatDiagnostic, print } from "@dg/dsl";
@@ -58,6 +62,7 @@ Usage
   dg render <file.dg> [-o out.svg|.png|.jpg|.pdf] [--theme auto|light|dark] [--scale 2] [--preset id] [--transparent] [--margin n] [--no-source] [--no-fonts]
   dg export <file.dg> --format svg|png|jpeg|pdf|docs|mermaid|json [-o out|-] [--theme ...] [--scale ...] [--preset id] [--transparent] [--margin n] [--no-source] [--no-fonts]
   dg quality <file.dg> [--target docs|slides|a4|letter|confluence|notion|github] [--theme light|dark|both] [--json]
+  dg optimize <file.dg> [--preset id] [--json]
   dg presets
   dg fmt [paths...] [--check]
   dg validate [paths...] [--json]
@@ -370,6 +375,62 @@ async function qualityCommand(io: Io, positionals: string[], values: Record<stri
   return reportData.ok ? EXIT_OK : EXIT_PROBLEMS;
 }
 
+const OPTIMIZE_OPTIONS = new Set(["preset", "json"]);
+
+function describePlacement(placement: PlacementQuality): string {
+  const errors = `${placement.severeErrors} error${placement.severeErrors === 1 ? "" : "s"}`;
+  const warnings = `${placement.warnings} warning${placement.warnings === 1 ? "" : "s"}`;
+  const smallest = placement.smallestTextPoints === undefined ? "" : `, smallest text ${placement.smallestTextPoints} pt`;
+  return `${errors}, ${warnings}${smallest}`;
+}
+
+async function optimizeCommand(io: Io, positionals: string[], values: Record<string, string | boolean | undefined>): Promise<number> {
+  for (const [key, value] of Object.entries(values)) {
+    if (value === undefined || OPTIMIZE_OPTIONS.has(key)) continue;
+    if (key === "write") throw new UsageError("dg optimize never writes files; it only reports a proposal");
+    throw new UsageError(`dg optimize does not take --${key}`);
+  }
+  if (positionals.length > 1) throw new UsageError("dg optimize takes one .dg file");
+  const file = resolve(io.cwd, needFile(positionals, "optimize"));
+  if (existsSync(file) && !statSync(file).isFile()) {
+    io.err(`dg: ${positionals[0]} is not a .dg file\n`);
+    return EXIT_PROBLEMS;
+  }
+  const destination = findPreset(preset(values.preset as string | undefined) ?? "google-docs")!;
+  const compiled = compileFile(file);
+  if (!report(io, io.cwd, file, compiled)) return EXIT_PROBLEMS;
+  const settings = resolvePreset(destination, destination.formats[0]!);
+  let optimization: LayoutOptimizationResult;
+  try {
+    optimization = await optimizeLayout(compiled, settings);
+  } catch (error) {
+    if (error instanceof LayoutOptimizationLimitError) {
+      io.err(`dg: ${error.message}\n`);
+      return EXIT_PROBLEMS;
+    }
+    throw error;
+  }
+  if (values.json === true) {
+    io.out(`${JSON.stringify({ applied: false, saved: false, optimization }, null, 2)}\n`);
+  } else {
+    const label = (direction: string | null | undefined): string => direction ?? "current";
+    io.out("No files were changed and no export was made. This is a proposal to review.\n");
+    io.out(`before (${label(optimization.candidates[0]!.direction)}): ${describePlacement(optimization.before)}\n`);
+    io.out(`after (${label(optimization.chosenDirection)}): ${describePlacement(optimization.after)}\n`);
+    io.out(optimization.changed ? `recommended direction: ${optimization.chosenDirection} (not applied)\n` : "recommended direction: keep the current layout\n");
+    if (!optimization.before.quality.ok) io.out("exit 1: the current source still has errors; this proposal does not change it.\n");
+    for (const finding of optimization.after.quality.findings) {
+      if (finding.severity === "info") continue;
+      io.out(`${finding.severity}: [${finding.category}] ${finding.message}\n`);
+    }
+    if (optimization.recommendations.length > 0) {
+      io.out("recommendations:\n");
+      for (const item of optimization.recommendations) io.out(`- ${item}\n`);
+    }
+  }
+  return optimization.before.quality.ok ? EXIT_OK : EXIT_PROBLEMS;
+}
+
 const SOURCE_FILE_TOO_LARGE = "this file is larger than 32 MiB; dg only reads embedded sources from files up to 32 MiB";
 
 function checkSourceFile(stats: Stats, name: string): void {
@@ -560,6 +621,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         return await checkCommand(io, positionals, values.write === true);
       case "quality":
         return await qualityCommand(io, positionals, values);
+      case "optimize":
+        return await optimizeCommand(io, positionals, values);
       case "import":
         return importCommand(io, positionals, values.output, values.format);
       case "source":

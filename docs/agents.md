@@ -23,6 +23,7 @@ Every diagram tool takes the diagram one of three ways: `source` (the text), `mo
 | `validate` | Errors and warnings with line, column and a fix; optionally the parsed model. |
 | `format` | The canonical text. |
 | `render` | A PNG the agent can look at (or SVG markup), plus every node's position for pinning. |
+| `optimize_layout` | Read-only layout proposal at a destination preset (default `google-docs`): before/after quality and the better of `right` or `down`. Never writes or exports; `applied` and `saved` are always `false`. Specialized kinds get advice only. |
 | `edit` | Small structured changes: `add_node`, `remove`, `rename`, `set_label`, `set_attr`, `connect`, `disconnect`, `add_field`, `remove_field`, `pin`, `unpin`. Returns the new text and its validation; with `path` and `write: true` the file is updated. |
 | `import_diagram` | Mermaid, PlantUML, draw.io or D2 to dg (format detected when omitted). `import_mermaid` remains for Mermaid only. |
 | `export` | Write SVG, PNG, JPEG, PDF, a Google Docs PNG, Mermaid or JSON. `include_source` and `include_fonts` default to true. |

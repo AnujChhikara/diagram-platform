@@ -8,7 +8,7 @@ Baseline: f885a2e. Existing main checkout and focused GitHub pushes remain autho
 
 | Phase | Status | Exit evidence |
 |---|---|---|
-| 1. Readability and deterministic optimization | In progress: reviewed shared optimizer complete; tree repair under review; user-facing integration pending | Unchanged semantic corpus; measured improvement without relaxed thresholds; inspected outputs; API/UI/agent access and truthful unresolved cases |
+| 1. Readability and deterministic optimization | In progress: reviewed shared optimizer complete; tree repair accepted; CLI/local MCP reviewed; cloud/UI integration pending | Unchanged semantic corpus; measured improvement without relaxed thresholds; inspected outputs; API/UI/agent access and truthful unresolved cases |
 | 2. Managed publishing/private access | Pending | Delivery lifecycle, ACL/revocation, secure credential boundaries, retries and stale state; no draft presented as published |
 | 3. Destination validation/first integration | Pending | Real host samples and refresh/repair evidence; any necessary OAuth/install decisions made explicitly |
 | 4. Release review | Pending | Accessibility, performance, security, operations/restore evidence; release gates resolved |
@@ -35,6 +35,6 @@ Ruling: the optimizer preserves default layouts, but a separately reviewed tree-
 ## Verified phase-one progress
 
 - Shared optimizer reviewed and committed (61a59aa, 6d064f4), including fixed-height/unbounded placement regressions.
-- Tree-only outline repair reviewed and committed (68dd6e0); renderer2. All4tree images inspected at exact export placement, all104semantic hashes unchanged,100non-tree SVG hashes unchanged. Reviewed baseline now17severe findings; optimizer recommendations can additionally clear12graph cases when explicitly accepted, not by default.
-- Combined verification:97files,1239tests passed,23skipped; all typechecks passed. No production deployment.
-- CLI/local MCP read-only integration is underway; UI/cloud acceptance and the other four release phases remain pending.
+- Tree-only outline repair reviewed and committed (68dd6e0); renderer2. All four tree images inspected at exact export placement, all 104 semantic hashes unchanged; 100 non-tree SVG hashes unchanged. Reviewed baseline now 17 severe findings; optimizer recommendations can additionally clear 12 graph cases when explicitly accepted, not by default.
+- Combined verification: 97 files, 1,239 tests passed, 23 skipped; all typechecks passed. No production deployment.
+- CLI/local MCP read-only integration passed review and 86 focused tests; UI/cloud acceptance and the other four release phases remain pending.

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -288,6 +288,86 @@ colors {
     const root = folder({ "a.dg": "flow\na -> b" });
     expect((await dg(root, "quality", "a.dg", "--target", "poster")).code).toBe(EXIT_USAGE);
     expect((await dg(root, "quality", "a.dg", "--theme", "neon")).code).toBe(EXIT_USAGE);
+  });
+});
+
+describe("dg optimize", () => {
+  const FIXTURE = fileURLToPath(new URL("../../../evals/quality-corpus/cases/usecase/dense-clinic-booking.dg", import.meta.url));
+
+  it("reports a severe fixture as a proposal, exits 1 and leaves the file unchanged", async () => {
+    const text = readFileSync(FIXTURE, "utf8");
+    const root = folder({ "clinic.dg": text });
+    const result = await dg(root, "optimize", "clinic.dg");
+    expect(result.code).toBe(EXIT_PROBLEMS);
+    expect(result.out).toContain("No files were changed");
+    expect(result.out).toContain("recommended direction: down (not applied)");
+    expect(result.out).toContain("exit 1: the current source still has errors");
+    expect(readFileSync(join(root, "clinic.dg"), "utf8")).toBe(text);
+    expect(readdirSync(root)).toEqual(["clinic.dg"]);
+  });
+
+  it("prints JSON marked as unapplied, with the default google-docs preset", async () => {
+    const text = readFileSync(FIXTURE, "utf8");
+    const root = folder({ "clinic.dg": text });
+    const result = await dg(root, "optimize", "clinic.dg", "--json");
+    expect(result.code).toBe(EXIT_PROBLEMS);
+    const parsed = JSON.parse(result.out) as {
+      applied: boolean;
+      saved: boolean;
+      optimization: { presetId: string; chosenDirection: string; changed: boolean; before: { severeErrors: number; quality: { ok: boolean } }; after: { severeErrors: number } };
+    };
+    expect(parsed).toMatchObject({ applied: false, saved: false });
+    expect(parsed.optimization).toMatchObject({ presetId: "google-docs", chosenDirection: "down", changed: true });
+    expect(parsed.optimization.before).toMatchObject({ severeErrors: 1, quality: { ok: false } });
+    expect(parsed.optimization.after.severeErrors).toBe(0);
+    expect(readFileSync(join(root, "clinic.dg"), "utf8")).toBe(text);
+    expect(readdirSync(root)).toEqual(["clinic.dg"]);
+  });
+
+  it("exits 0 for a clean diagram and keeps the current layout", async () => {
+    const root = folder({ "ok.dg": "flow\na -> b" });
+    const result = await dg(root, "optimize", "ok.dg", "--preset", "slides-16-9");
+    expect(result.code).toBe(EXIT_OK);
+    expect(result.out).toContain("recommended direction: keep the current layout");
+    expect(readdirSync(root)).toEqual(["ok.dg"]);
+  });
+
+  it("explains specialized kinds instead of turning them", async () => {
+    const root = folder({ "plan.dg": "gantt\n\ntask a 2d\n" });
+    const result = await dg(root, "optimize", "plan.dg", "--json");
+    const parsed = JSON.parse(result.out) as { optimization: { chosenDirection: string | null; recommendations: string[] } };
+    expect(parsed.optimization.chosenDirection).toBeNull();
+    expect(parsed.optimization.recommendations.some((item) => item.includes("specialized"))).toBe(true);
+  });
+
+  it("uses usage exit 2 for an unknown preset and for arguments that would write or change output", async () => {
+    const root = folder({ "a.dg": "flow\na -> b" });
+    const unknown = await dg(root, "optimize", "a.dg", "--preset", "nope");
+    expect(unknown.code).toBe(EXIT_USAGE);
+    expect(unknown.err).toContain("unknown preset nope");
+    expect((await dg(root, "optimize", "a.dg", "--write")).err).toContain("never writes files");
+    expect((await dg(root, "optimize", "a.dg", "-o", "out.svg")).code).toBe(EXIT_USAGE);
+    expect((await dg(root, "optimize", "a.dg", "-f", "png")).code).toBe(EXIT_USAGE);
+    expect((await dg(root, "optimize", "a.dg", "--no-source")).code).toBe(EXIT_USAGE);
+    expect((await dg(root, "optimize", "a.dg", "b.dg")).code).toBe(EXIT_USAGE);
+    expect((await dg(root, "optimize")).code).toBe(EXIT_USAGE);
+    expect(readdirSync(root)).toEqual(["a.dg"]);
+  });
+
+  it("reports missing files, compile errors and the node bound as exit 1 without a stack trace", async () => {
+    const root = folder({ "bad.dg": "flow\nsetp a", "big.dg": `flow\n${Array.from({ length: 501 }, (_, i) => `step n${i}`).join("\n")}` });
+    const missing = await dg(root, "optimize", "nothere.dg");
+    expect(missing.code).toBe(EXIT_PROBLEMS);
+    expect(missing.err).toContain("no file at");
+    const broken = await dg(root, "optimize", "bad.dg");
+    expect(broken.code).toBe(EXIT_PROBLEMS);
+    expect(broken.out).toBe("");
+    expect(broken.err).toContain("E102");
+    const big = await dg(root, "optimize", "big.dg");
+    expect(big.code).toBe(EXIT_PROBLEMS);
+    expect(big.err).toContain("limited to 500 declared nodes");
+    for (const result of [missing, broken, big]) expect(result.err).not.toMatch(/\n\s+at /);
+    expect(readdirSync(root).sort()).toEqual(["bad.dg", "big.dg"]);
   });
 });
 

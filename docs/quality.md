@@ -12,6 +12,8 @@ dg quality file.dg --target slides --theme light --json
 
 Exit codes follow the rest of the CLI: `0` means no errors, `1` means problems were found, `2` means bad usage.
 
+`dg optimize file.dg [--preset id] [--json]` runs the same measurements at a preset's exact content size and proposes the better of the `right` or `down` layout. It is read-only: the proposal is never saved or exported, and its exit status uses the current source's quality result, so a fix that is only proposed still exits `1`. See [Command line › Layout proposals](cli.md#layout-proposals). The MCP tool `optimize_layout` returns the same report; its `applied` and `saved` fields are always `false`.
+
 ## Targets
 
 | Target | Width | Height | Use |

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { EditError, InputError, ModelError, buildReference, readWorkspace, type DiagramInput, compile, docsScale, editSource, canTurn, kindReference, layout, layoutNotes, listIcons, listKinds, paletteOf, qualityReport, sourcePayload, toJpeg, toMermaid, toPdf, toPng, toSvg, type Compiled } from "@dg/core";
+import { EditError, InputError, LayoutOptimizationLimitError, ModelError, buildReference, readWorkspace, type DiagramInput, compile, docsScale, editSource, canTurn, findPreset, kindReference, layout, layoutNotes, listIcons, listKinds, listPresets, optimizeLayout, paletteOf, qualityReport, resolvePreset, sourcePayload, toJpeg, toMermaid, toPdf, toPng, toSvg, type Compiled } from "@dg/core";
 import { ChartSeries, DIAGRAM_KINDS, KINDS } from "@dg/model";
 import type { Scene } from "@dg/layout";
 import { MermaidError, SUPPORTED_MERMAID, importMermaid } from "@dg/mermaid";
@@ -109,7 +109,7 @@ async function guarded(run: () => Promise<CallToolResult> | CallToolResult): Pro
   try {
     return await run();
   } catch (error) {
-    if (error instanceof InputError || error instanceof EditError || error instanceof ModelError || error instanceof MermaidError || error instanceof ImportError) return failure(error.message);
+    if (error instanceof InputError || error instanceof EditError || error instanceof ModelError || error instanceof MermaidError || error instanceof ImportError || error instanceof LayoutOptimizationLimitError) return failure(error.message);
     throw error;
   }
 }
@@ -268,6 +268,29 @@ export function createServer(): McpServer {
         const report = qualityReport(scene, compiled.doc.colors, { target, theme });
         if (!report.ok) return failure("quality report contains errors", report);
         return text(report);
+      }),
+  );
+
+  server.registerTool(
+    "optimize_layout",
+    {
+      title: "Optimize layout (proposal)",
+      description:
+        "Read-only: measure the diagram at a destination preset's exact content size, compare its current layout with the other layered direction (right or down) and return before/after quality, the recommended direction and remaining recommendations. Nothing is written and nothing is exported; applied is always false. Check before.quality.ok for the current source. Pins and ranks suppress alternatives; specialized kinds get advice only.",
+      inputSchema: {
+        ...sourceShape,
+        preset: z.string().max(64).default("google-docs").describe(`Destination preset id. One of: ${listPresets().map((entry) => entry.id).join(", ")}`),
+      },
+      annotations: { readOnlyHint: true, idempotentHint: true, destructiveHint: false },
+    },
+    async ({ preset, ...input }) =>
+      guarded(async () => {
+        const destination = findPreset(preset);
+        if (destination === undefined) return failure(`unknown preset ${preset}; use one of ${listPresets().map((entry) => entry.id).join(", ")}`);
+        const { compiled } = compileInput(input);
+        if (!compiled.ok) return failure("the diagram has errors; validate and fix them first", compiled.diagnostics);
+        const optimization = await optimizeLayout(compiled, resolvePreset(destination, destination.formats[0]!));
+        return text({ applied: false, saved: false, optimization });
       }),
   );
 
