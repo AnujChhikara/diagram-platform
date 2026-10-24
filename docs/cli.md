@@ -3,7 +3,7 @@
 `dg` is the whole platform from a terminal: check, format, draw, export, import and recover diagrams. It needs no server and no browser.
 
 ```bash
-ln -s /Users/anuj.chhikara/diagram-platform/bin/dg ~/.local/bin/dg   # once
+ln -s "$(pwd)/bin/dg" ~/.local/bin/dg   # once, from the repository root
 dg help
 ```
 
@@ -17,6 +17,7 @@ Exit codes: `0` fine, `1` problems found, `2` bad usage.
 dg render diagram.dg                         # diagram.svg next to it
 dg render diagram.dg -o out.png              # format from the extension: .svg .png .jpg .pdf
 dg render diagram.dg -o out.png --theme dark --scale 3
+dg render diagram.dg -o slide.pdf --preset a4-portrait   # PDF on an A4 page with 72 px margins
 dg export diagram.dg -f docs                 # diagram.docs.png, sized for a Google Docs page
 dg export diagram.dg -f mermaid -o -         # Mermaid on stdout
 dg export diagram.dg -f json -o -            # the typed model on stdout
@@ -28,8 +29,17 @@ dg export diagram.dg -f json -o -            # the typed model on stdout
 | `-f, --format` | `svg`, `png`, `jpeg`, `pdf`, `docs`, `mermaid` or `json` (`export` only) |
 | `--theme` | `auto` (SVG follows the reader), `light` or `dark`; raster and PDF use light unless `dark` |
 | `--scale` | pixel ratio for PNG and JPEG, up to 6 (default 2) |
+| `--preset` | a destination preset from `dg presets`. Without `-f`, its first format is used. A format the preset does not support is refused |
+| `--margin` | margin in CSS px on every side. It sets PDF page margins and changes the fitted raster scale, but it does not add a border to PNG, JPEG or SVG |
+| `--transparent` | no opaque background, where the chosen preset supports transparency (the default `raw` preset does) |
 | `--no-source` | leave the diagram text out of SVG and PNG, and the `.dg` attachments out of PDF |
 | `--no-fonts` | leave the embedded font subset out of SVG |
+
+### Presets and page sizes
+
+`dg presets` lists each destination preset with its formats. With `--preset`, the CLI keeps the diagram's own geometry for PNG, JPEG and SVG: the preset supplies the default density or fitted scale, and the output is not placed on a page. Only PDF uses the preset's page size and margins.
+
+The editor's **Export for…** dialog and the local `/api/export-file` place content on the full preset canvas described in the [product reference](../product.md#12-export-and-source-recovery). The CLI does not use that canvas planner, so the same preset id can produce different pixels from the CLI and from the dialog. Use the dialog when you need the exact placement a destination was designed for.
 
 ## Checking and formatting
 
@@ -40,6 +50,7 @@ dg fmt                      # rewrite files in canonical form (comments kept)
 dg fmt --check              # list files that would change, exit 1 if any
 dg check                    # fail if a committed .svg is older than its .dg
 dg check --write            # re-render the stale ones
+dg quality diagram.dg --target github --json   # readability at a destination size
 ```
 
 `dg check` looks at every `.dg` file that has an `.svg` with the same name beside it, renders it again in the same way (with or without embedded source and fonts, matching what is committed), and compares. A typical CI step:
@@ -47,6 +58,8 @@ dg check --write            # re-render the stale ones
 ```bash
 dg fmt --check && dg validate && dg check
 ```
+
+`dg quality` scores a diagram at a destination size. `--target` accepts `docs`, `slides`, `a4`, `letter`, `confluence`, `notion` or `github`, and `--theme` accepts `light`, `dark` or `both`. It exits `1` when the report is not ok.
 
 ## Importing and recovering
 
@@ -59,6 +72,26 @@ dg import - -f d2 < shop.d2           # from stdin; the format is sniffed if -f 
 dg source diagram.png                 # print the text embedded in an exported SVG or PNG
 dg source diagram.svg -o restored/    # write it and every file it uses
 ```
+
+### Recovering source safely
+
+`dg source` reads only regular files, and refuses a file larger than **32 MiB** before reading it. A folder, pipe, socket or device is refused without being opened (exit `2`). An oversized or malformed embedded source exits `1`.
+
+- Without `-o` (or with `-o -`), it prints the entry file to stdout and notes any other files it uses.
+- With `-o folder`, it writes the entry and every file it uses, keeping their relative folders and creating them as needed.
+
+When writing to a folder, every target is checked before the first file is written. Unsafe output is refused with exit `2` and nothing is written:
+
+- names that are absolute, escape the folder with `..`, or contain a NUL byte;
+- two names that resolve to the same path, or a file and a folder that need the same path;
+- names that differ only by letter case or Unicode form (for example `Café.dg` and `Cafe` followed by a combining accent), because macOS and Windows treat them as one file;
+- a symbolic link anywhere below the output folder. The output folder itself may be a symlink you chose;
+- an existing target that is a folder, a pipe or device, or a file with more than one hard link;
+- an output path that is an existing file, or whose parent is a file.
+
+An existing regular file with the same name is **overwritten**. Writes happen one file at a time after the checks pass. If the disk fails partway through, files already written stay in place.
+
+This policy covers `dg source`. Other commands, including `dg import`, read their inputs as before.
 
 ## Learning the language
 

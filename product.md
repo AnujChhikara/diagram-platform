@@ -1,6 +1,6 @@
 # dg — Product reference
 
-Last reviewed: **23 October 2026**.
+Last reviewed: **24 October 2026**.
 
 This document describes the functionality implemented in the current repository. It covers the hosted product at **https://diagrams.madebetter.dev**, the local application, command-line tools and agent integrations. Runtime differences and features that are still planned are called out explicitly.
 
@@ -18,7 +18,7 @@ The main user workflows are:
 - **Collaborate:** work in a team workspace with owner, editor and viewer permissions.
 - **Automate:** ask an external agent to generate, validate, render, edit and save diagrams through MCP or the CLI.
 
-**V1 implementation status (2026-10-23):** conditional remote edits, preview/quality tools and destination presets are implemented. The new private viewer, explicit frozen captures and public iframe surface are implemented and verified locally; publishing routes are production-off until release gates pass. See [implementation ledger](v1/06_IMPLEMENTATION_STATUS.md) for evidence and remaining work. This document describes repository behavior, not a claim that every change is deployed.
+**V1 implementation status (2026-10-24):** conditional remote edits, preview/quality tools, publication drafts and destination preset file exports are implemented. The new private viewer, explicit frozen captures and public iframe surface are implemented and verified locally; publishing routes are production-off until release gates pass. Destination preset file export (**Export for…** in the editor) is implemented locally and checked against a local Worker; it is not yet released. See [implementation ledger](v1/06_IMPLEMENTATION_STATUS.md) for evidence and remaining work, and [preset file exports](v1/11_PRESET_FILE_EXPORTS.md) for this feature's status. This document describes repository behavior, not a claim that every change is deployed.
 
 There is **no built-in AI model or prompt-to-diagram generation service**. An external agent can generate dg source, but dg itself provides the language, validation, rendering and storage tools. The free allowance counts newly saved files and saved edits, rather than AI generations or preview renders.
 
@@ -403,15 +403,34 @@ Raster scale defaults and controls allow higher-resolution images, up to a scale
 
 The Google Docs preset targets a crisp page-width image, roughly 1,872 pixels for a full-width diagram, and adjusts scale for image budgets. The cloud preset scales down to its own raster cap. This is an export preset, not a Google Docs connection or add-on.
 
-**Cloud PDF is not implemented:** the Worker returns `501` for PDF export. The local Node server, CLI and local MCP can generate it.
+**Cloud PDF is not implemented:** the Worker's file download returns `501` for PDF, and its export preview reports PDF as unavailable. The local Node server can generate PDF through `/api/export-file`; the CLI and local MCP can also generate it.
 
-### Destination export preview — local and feature-gated cloud API
+### Destination exports — Export for…, preview and preset files
 
-`POST /api/export-preview` accepts the current file bundle, entry, a known destination preset and a supported format. It uses the shared bounded request parser and returns compilation diagnostics, placement and size estimates, a quality report and underlying runtime format capability. It never saves a diagram, spends a saved-edit credit, queues work, returns the original file bundle or generates a downloadable file. Invalid diagrams return `422`; invalid options return `400`; excessive preview complexity returns `413`.
+The editor's Export menu has **Export for…**. It opens a dialog for one destination preset and one file format, and it appears only where preset export is available: the local Node editor, or a signed-in cloud account when V1 publishing is enabled. The dialog works from a snapshot of the entry file and the files it actually reaches through `use`. Your source is not changed and nothing is saved. Compile errors and missing imports appear as diagnostics, and **Download** stays unavailable until the source compiles.
 
-The local Node server exposes this preview for local work. In the cloud it requires V1 publishing, an authenticated account, the permitted origin and rate checks; responses are private/no-store. Production V1 publishing remains off. The preview is an API foundation; a React preset picker and a destination-aware file export endpoint are not implemented yet.
+Each preset lists the formats it supports. The dialog opens on the raw preset as PNG. Its options are theme (automatic, light or dark), transparent background where the preset allows it, **Include editable source** and, for SVG, **Embed fonts**. Source is **off by default**. When it is on, the dialog states that anyone with the file can inspect the diagram and its included dependencies. JPEG has no source option, and fonts apply only to SVG.
 
-Raw previews measure the scene at its natural dimensions, while destination presets use their content area and text-size target. SVG/PDF estimates do not apply raster memory caps. Raster estimates retain the existing cloud-budget policy and are labelled estimates, including when called locally; they are not a measurement of generated bytes or proof of host insertion. `formatRuntimeCapability` describes generic format rendering only, and `presetExportImplemented: false` explicitly distinguishes it from completed preset export. Cloud PDF and cloud-ineligible print raster presets are reported as unavailable.
+The dialog calls `POST /api/export-preview` for the exact settings chosen. It shows the diagram size, estimated file size, placement, margins and warnings. **Download** is enabled only when that preview matches the current settings, the preset export is implemented for the runtime and the format is renderable. It then calls `POST /api/export-file`, which returns the real file as an attachment with `Cache-Control: private, no-store`. The preview and the file use the same placement plan.
+
+`POST /api/export-preview` accepts the current file bundle, entry, a known preset and a supported format. It returns compile diagnostics, placement and size estimates, a quality report and `presetExportImplemented`. It never saves a diagram, spends a saved-edit credit, queues work, returns the original file bundle or generates a file. Invalid diagrams return `422`; invalid options return `400`; excessive complexity returns `413`. Where a format is unavailable, the preview reports it instead of failing. `POST /api/export-file` returns `501` for unavailable formats.
+
+| Runtime | Available formats | Raster budget |
+|---|---|---|
+| Local Node editor | Every format the preset lists: SVG, PNG, JPEG and PDF | 25 million pixels and 8,192 px per side, or the preset's lower pixel cap |
+| Cloud, signed in, V1 enabled | SVG where listed by the preset; PNG and JPEG where listed and cloud raster is enabled (raw, Google Docs, slides, Confluence, Notion, GitHub README); never PDF | 4 million pixels and 8,192 px per side |
+
+Cloud requests check the account, origin and rate limits, and responses are private/no-store. In the live check, a cloud PDF request was refused and the usage counters did not change. Print presets (A4 and Letter) are SVG-only in the cloud.
+
+**Canvas placement.** Raw uses the diagram's natural size, with no margins or page. Other presets draw onto a canvas of the preset's width, and of its height where the preset fixes one. A4 portrait is 794 × 1,123 CSS px and A4 landscape 1,123 × 794, both with 72 px margins on every side. Letter portrait is 816 × 1,056 and landscape 1,056 × 816, both with 72 px margins. Google Docs is 624 px wide, slides 16:9 1,920 × 1,080, Confluence 760 or 1,200 px wide, Notion 730 or 1,140 px wide and GitHub README 888 px wide; these have zero margins. Where a preset fixes no height, the canvas grows to hold the content plus its top and bottom margins. The diagram is scaled down to fit the content area, never enlarged, and centred in it. Raster output then multiplies the canvas by the preset density (Google Docs uses 3×) before the pixel limits apply. When a limit lowers that density, the preview warns. Margins that leave no usable content area are rejected.
+
+**Limits.** An SVG file is capped at 8 MiB. A raster or PDF file is capped at 32 MiB. Either limit returns `413`. The source-bundle limits described below (500 declared nodes and 5,000 scene items) also apply. Preview warnings about thin strips, small text and placement are guidance: they are not a legibility or host-insertion guarantee.
+
+**Legacy quick exports are separate.** The CLI's `dg export --preset` and `dg render --preset` use the older preset sizing: a density or fitted scale for PNG, JPEG and SVG, without placing the diagram on the canvas above. Only their PDF output uses the preset page size and margins. The CLI does not call the canvas planner, so the same preset id can produce different pixels in the CLI and in the dialog. The editor's existing Download items are unchanged.
+
+Raw previews measure the scene at its natural dimensions, while destination presets use their content area and text-size target. SVG/PDF estimates do not apply raster memory caps. Raster estimates retain the cloud-budget policy where it applies and are labelled estimates, including when called locally; they are not a measurement of generated bytes or proof of host insertion. `formatRuntimeCapability` describes generic format rendering only. `presetExportImplemented` is the value that says whether the preset file itself can be produced for that runtime.
+
+**Verification status.** A local Worker check recorded these results: Google Docs PNG 1,872 × 696 px, slides 16:9 PNG 2,666 × 1,500 px (reduced by the cloud pixel budget), A4 SVG 794 × 1,123 CSS px, GitHub README dark SVG 888 × 232 CSS px, and raw JPEG returned `200` with its estimate; the cloud PDF request was refused. That is local evidence only. It does not establish a deployed release, real Google Docs, Confluence, Notion or GitHub insertion, or a manual host-insertion pass. A fresh automated browser check also verified the dialog, download, source-off default, focus restoration and layouts at 390 px and 320 px. See [preset file exports](v1/11_PRESET_FILE_EXPORTS.md) for the ledger and remaining gates.
 
 The preview rejects source bundles containing more than **500 declared nodes across the entry and imported models**, even when a view selects a smaller subset. It also bounds scene items at **5,000** before quality evaluation. The same declared-node check applies to saved-diagram candidate previews. This conservative resource bound can require splitting a large shared model before previewing a small view. Quality errors remain visible and do not mean the source was saved or silently repaired.
 
@@ -422,6 +441,8 @@ SVG uses dg metadata; PNG uses an embedded text payload. The payload can include
 Source inclusion can be disabled by supported export options, such as CLI `--no-source` or local MCP `include_source: false`. SVG font inclusion can also be disabled where exposed. A shared diagram's public source remains available through its share experience; excluding source from a separate download does not make that shared diagram private.
 
 Recovery is bounded to **32 MiB per image file** and **8 MiB of decoded source JSON**. Compressed PNG source stops at the output limit; browser recovery counts streamed bytes and cancels on overflow. Plain PNG/SVG metadata follows the same JSON limit, and malformed chunks, unknown compression methods, invalid maps and inherited entry names are rejected. The source writer also rejects over-limit metadata instead of producing an image it cannot recover. These checks protect extraction; they do not execute or trust source-bearing files.
+
+The CLI's `dg source` applies the same 32 MiB file cap, reads only regular files and checks every output path before it writes. It refuses names that escape the chosen folder, symlinks below that folder, hard-linked or non-regular targets, and names that collide by case or Unicode form. An existing regular file with the same name is overwritten. The policy is described in the [CLI guide](docs/cli.md#recovering-source-safely).
 
 Applications such as Google Docs and chat tools may re-encode images and strip metadata. Keep the `.dg` source separately when durable editability matters. Copying an image visually and recovering its source are different capabilities.
 
@@ -513,8 +534,12 @@ The CLI operates without the web server or a cloud account. In this repository, 
 | `dg validate` | Check syntax/semantics; `--json` gives machine-readable diagnostics |
 | `dg check` | Compare generated SVGs with committed outputs; `--write` refreshes them |
 | `dg import` | Convert a supported external diagram |
-| `dg source` | Extract dg source from an SVG/PNG that contains it |
+| `dg source` | Extract dg source from an SVG/PNG that contains it, writing only to safe paths |
+| `dg quality` | Score a diagram at a destination size (`--target`, `--theme`, `--json`) |
+| `dg presets` | List destination presets and their formats |
 | `dg kinds`, `dg reference`, `dg icons` | Discover kinds, syntax and icons |
+
+`dg export --preset` and `dg render --preset` use the legacy preset sizing described in section 12; they are not the dialog's canvas placement.
 
 Examples:
 
@@ -537,6 +562,8 @@ The cloud Worker serves both the application and its HTTP interfaces. Public con
 | `POST /api/render`, `/api/format`, `/api/mermaid` | Preview/diagnostics, source formatting and Mermaid conversion |
 | `POST /api/import`, `/api/import-mermaid` | External-format conversion |
 | `POST /api/file`, `/api/png` | Binary image export, with runtime-specific format availability |
+| `POST /api/export-preview` | Destination export estimate for a known preset and format; no file, save or usage charge. Cloud requires V1 publishing |
+| `POST /api/export-file` | Destination preset file download (SVG, PNG and JPEG; PDF locally only). Cloud requires V1 publishing and returns `501` for unavailable formats |
 | `GET /api/examples` | Built example source collection |
 | `/api/diagrams` and `/api/diagrams/:id` | List/create/read/update/rename/delete account files |
 | `/api/diagrams/:id/versions`, `/versions/:version` | History listing and historical source |
@@ -674,7 +701,7 @@ Known rendering limitations also remain, including some rerouted edge overlaps, 
 | SPA and session caching | [Architecture](docs/architecture.md), [session state](apps/web/src/app/session.ts), [server page classification](apps/cloud/src/spa.ts) |
 | Accounts and quotas | [Allowance design](docs/product/account-allowances.md), [account implementation](apps/cloud/src/accounts.ts), [diagram writes](apps/cloud/src/diagrams.ts) |
 | Teams, tokens and sharing | [Teams](apps/cloud/src/teams.ts), [workspace permissions](apps/cloud/src/spaces.ts), [tokens](apps/cloud/src/tokens.ts), [sharing](apps/cloud/src/share.ts) |
-| Export/import | [Exports](docs/exports.md), [imports](docs/importing.md), [cloud image engine](apps/cloud/src/engine.ts) |
+| Export/import | [Exports](docs/exports.md), [imports](docs/importing.md), [preset planner](packages/core/src/preset-export.ts), [export preview](packages/api/src/export-preview.ts), [export dialog](apps/web/src/features/editor/ExportDialog.tsx), [cloud image engine](apps/cloud/src/engine.ts) |
 | Agents and CLI | [Agent guide](docs/agents.md), [local MCP](apps/mcp/src/server.ts), [remote MCP](apps/cloud/src/mcp.ts), [CLI guide](docs/cli.md) |
 | Cloud APIs, schema and limits | [Cloud README](apps/cloud/README.md), [Worker routes](apps/cloud/src/index.ts), [migrations](apps/cloud/migrations), [rate controls](apps/cloud/src/rate-limit.ts), [raster budget](apps/cloud/src/raster-budget.ts) |
 | V1 rendering/viewer/preview contracts | [Contracts and rollout](v1/07_RENDER_AND_PREVIEW_CONTRACTS.md), [render identity](packages/core/src/render-identity.ts), [frozen captures](apps/cloud/src/render-snapshots.ts), [candidate preview](apps/cloud/src/preview.ts), [viewer](apps/web/src/features/share/ShareViewer.tsx) |
