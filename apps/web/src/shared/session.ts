@@ -11,7 +11,7 @@ import type { Account } from "./cloud.ts";
  */
 export type Session =
   | { kind: "local"; user: null; google: false }
-  | { kind: "cloud"; user: Account | null; google: boolean; v1?: boolean }
+  | { kind: "cloud"; user: Account | null; google: boolean; v1?: boolean; layoutOptimizer?: boolean }
   | { kind: "error"; message: string };
 
 export class SessionError extends Error {}
@@ -38,11 +38,11 @@ export async function fetchSession(signal?: AbortSignal): Promise<Session> {
     throw new SessionError("the server sent an unreadable answer");
   }
   if (typeof body !== "object" || body === null) throw new SessionError("the server sent an unreadable answer");
-  const { cloud, user, google, v1 } = body as { cloud?: unknown; user?: unknown; google?: unknown; v1?: unknown };
+  const { cloud, user, google, v1, layoutOptimizer } = body as { cloud?: unknown; user?: unknown; google?: unknown; v1?: unknown; layoutOptimizer?: unknown };
   if (cloud === false) return { kind: "local", user: null, google: false };
   if (cloud !== true) throw new SessionError("the server did not say whether it has accounts");
   if (user !== null && !isAccount(user)) throw new SessionError("the server sent an unreadable account");
-  return { kind: "cloud", user: user === undefined || user === null ? null : user, google: google === true, ...(typeof v1 === "boolean" ? { v1 } : {}) };
+  return { kind: "cloud", user: user === undefined || user === null ? null : user, google: google === true, ...(typeof v1 === "boolean" ? { v1 } : {}), ...(typeof layoutOptimizer === "boolean" ? { layoutOptimizer } : {}) };
 }
 
 /** The address to come back to after signing in: path, query and hash. */
