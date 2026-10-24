@@ -78,6 +78,10 @@ const INSET = 4;
 const DENSITY_NODES_PER_10K = 5;
 const WHITESPACE_MIN = 0.3;
 const WHITESPACE_MAX = 0.9;
+const FONT_EVIDENCE_EXAMPLES = 3;
+const FONT_EVIDENCE_SAMPLE_LENGTH = 80;
+const FONT_EVIDENCE_ROLE_LENGTH = 40;
+const FONT_EVIDENCE_IDS = 5;
 
 function area(a: Bounds, b: Bounds): number {
   const width = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX);
@@ -437,17 +441,48 @@ function densityFindings(scene: Scene, handles: readonly Handle[]): QualityFindi
   return findings;
 }
 
+function truncateEvidence(value: string, maxLength: number): string {
+  return value.length <= maxLength ? value : `${value.slice(0, maxLength - 1)}…`;
+}
+
+function compareStrings(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 function fontSizeFindings(scene: Scene, box: { width: number; height?: number | undefined }, minFont: number): QualityFinding[] {
   const findings: QualityFinding[] = [];
   const atTarget = smallestTextPoints(scene, box);
   if (atTarget !== undefined && atTarget < minFont) {
+    const texts = scene.items.filter((item): item is TextItem => item.kind === "text" && item.role !== "title");
+    const smallestSize = Math.min(...texts.map((text) => text.size));
+    const examplesByKey = new Map<string, [string, string]>();
+    for (const text of texts) {
+      if (text.size !== smallestSize) continue;
+      const role = truncateEvidence(text.role, FONT_EVIDENCE_ROLE_LENGTH);
+      const sample = truncateEvidence(text.lines.join(" ").replace(/\s+/g, " ").trim(), FONT_EVIDENCE_SAMPLE_LENGTH);
+      examplesByKey.set(JSON.stringify([role, sample]), [role, sample]);
+    }
+    const examples = [...examplesByKey.values()]
+      .sort(([roleA, sampleA], [roleB, sampleB]) => compareStrings(roleA, roleB) || compareStrings(sampleA, sampleB));
+    const shownExamples = examples.slice(0, FONT_EVIDENCE_EXAMPLES);
+    const exampleText = shownExamples
+      .map(([role, sample]) => `role ${JSON.stringify(role)} sample ${JSON.stringify(sample)}`)
+      .join("; ");
+    const omittedExamples = examples.length - shownExamples.length;
+    const ids = [...new Set(texts
+      .filter((text) => text.size === smallestSize)
+      .map((text) => text.owner)
+      .filter((id): id is string => id !== undefined))]
+      .sort(compareStrings)
+      .slice(0, FONT_EVIDENCE_IDS);
     const placement = box.height === undefined ? `target width ${box.width}px` : `target ${box.width}×${box.height}px`;
     findings.push({
       severity: atTarget < 4 ? "error" : "warning",
       category: "font-size",
-      message: `smallest text is ${atTarget} pt at ${placement} (aim for ${minFont} pt or more)`,
+      message: `smallest text is ${atTarget} pt at ${placement} (aim for ${minFont} pt or more); smallest non-title examples: ${exampleText}${omittedExamples > 0 ? `; ${omittedExamples} more examples omitted` : ""}`,
       suggestion: "shorten labels, switch direction, or split the diagram",
       bbox: { x: 0, y: 0, width: scene.width, height: scene.height },
+      ...(ids.length > 0 ? { ids } : {}),
     });
   }
   return findings;

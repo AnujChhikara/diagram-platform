@@ -35,6 +35,8 @@ Each finding has:
 - `bbox`: location and size in scene coordinates, when applicable
 - `ids`: stable IDs of the nodes/edges involved, when known
 
+Font-size findings include a few bounded examples of the smallest non-title text role and label sample; `ids` lists up to five owner IDs when available. The bbox remains the whole scene because font size is measured at placement scale. Examples help locate labels to shorten, but are not exhaustive, and ownerless text (such as ER key markers) has no ID. Attribution uses only text already present in the rendered scene and does not expose source-file or storage metadata.
+
 Categories:
 
 - **collision**: node/node overlap (error), label/node overlap, label/label overlap, or edges passing through nodes (warning)
@@ -74,7 +76,7 @@ Earlier versions reported CSS px values under a pt label, which overstated text 
 }
 ```
 
-The score is `0–100`. It is reduced by existing readability penalties plus each finding (`error` = 12, `warning` = 4, `info` = 1). `ok` is `true` only when there are no `error` findings. The score is never 100 for a real diagram, so the report never falsely claims a layout is perfect.
+The score is `0–100`. It is reduced by existing readability penalties plus each finding (`error` = 12, `warning` = 4, `info` = 1). `ok` is `true` only when there are no `error` findings. A score of 100 means these heuristics found no penalty; it does not certify a perfect layout or semantic correctness.
 
 ## Library use
 

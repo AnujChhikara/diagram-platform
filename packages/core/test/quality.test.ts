@@ -58,6 +58,82 @@ describe("quality report", () => {
     expect(preview.warnings.some((warning) => warning.includes("4.5 pt"))).toBe(true);
   });
 
+  it("attributes the smallest text to its owner while excluding titles and keeping the global bbox", () => {
+    const scene: Scene = {
+      width: 1248,
+      height: 400,
+      items: [
+        { ...textAt(10, 10, ["small title"], 1), role: "title" },
+        textAt(40, 50, ["Shorten this label"], 12, "payment-service"),
+      ],
+    };
+    const report = qualityReport(scene, undefined, { target: "docs" });
+    const finding = report.findings.find((item) => item.category === "font-size");
+
+    expect(report.readability.smallestTextAtPageWidth).toBe(4.5);
+    expect(finding).toMatchObject({
+      severity: "warning",
+      bbox: { x: 0, y: 0, width: 1248, height: 400 },
+      ids: ["payment-service"],
+    });
+    expect(finding?.message).toContain("4.5 pt");
+    expect(finding?.message).toContain('role "node-label" sample "Shorten this label"');
+  });
+
+  it("reports an ownerless ER-like minimum with a role and sample but no fabricated ID", () => {
+    const scene: Scene = { width: 1248, height: 400, items: [{ ...textAt(40, 50, ["PK"], 12), role: "record-key" }] };
+    const finding = qualityReport(scene).findings.find((item) => item.category === "font-size");
+
+    expect(finding?.message).toContain('role "record-key" sample "PK"');
+    expect(finding).not.toHaveProperty("ids");
+  });
+
+  it("bounds and deterministically orders tied minimum evidence and owner IDs", () => {
+    const items = Array.from({ length: 8 }, (_, index) => ({
+      ...textAt(
+        100 + index * 1200,
+        100 + index * 80,
+        [index === 0 ? "A very long label ".repeat(8) : `sample-${String(index).padStart(2, "0")}`],
+        8,
+        `id-${String(index).padStart(2, "0")}`,
+      ),
+      role: "node-label" as const,
+    }));
+    const scene: Scene = { width: 10000, height: 1000, items };
+    const report = qualityReport(scene);
+    const reorderedReport = qualityReport({ ...scene, items: [...items].reverse() });
+    const finding = report.findings.find((item) => item.category === "font-size");
+    const reorderedFinding = reorderedReport.findings.find((item) => item.category === "font-size");
+
+    expect(finding?.severity).toBe("error");
+    expect(finding?.message).toContain("0.4 pt");
+    expect(finding?.message).toContain('role "node-label"');
+    expect(finding?.message).toContain('sample "sample-02"');
+    expect(finding?.message).not.toContain('sample "sample-03"');
+    expect(finding?.message).toContain("5 more examples omitted");
+    expect(finding?.message).toContain("…");
+    expect(finding?.message.length).toBeLessThan(600);
+    expect(finding?.ids).toEqual(["id-00", "id-01", "id-02", "id-03", "id-04"]);
+    expect(reorderedFinding?.message).toBe(finding?.message);
+    expect(reorderedFinding?.ids).toEqual(finding?.ids);
+    expect(reorderedReport.score).toBe(report.score);
+    expect(reorderedReport.summary).toEqual(report.summary);
+  });
+
+  it("does not mutate the scene while producing font-size evidence", () => {
+    const scene: Scene = {
+      width: 1248,
+      height: 400,
+      items: [textAt(40, 50, ["leave this label alone"], 12, "unchanged")],
+      handles: [{ id: "unchanged", label: "Unchanged", x: 20, y: 20, width: 100, height: 60, group: false, pinned: false }],
+    };
+    const before = JSON.stringify(scene);
+
+    qualityReport(scene);
+
+    expect(JSON.stringify(scene)).toBe(before);
+  });
+
   it("includes the target height when fitting text size", () => {
     const scene: Scene = { width: 400, height: 1000, items: [textAt(10, 10, ["label"], 12)] };
     const fitted = qualityReport(scene, undefined, { targetWidth: 1000, targetHeight: 500, minFont: 5 });
@@ -66,10 +142,13 @@ describe("quality report", () => {
     expect(width.findings.some((f) => f.category === "font-size")).toBe(false);
   });
 
-  it("does not report font size for a scene without text", () => {
+  it("does not report font size for scenes without non-title text", () => {
     const report = qualityReport(emptyScene(1248, 400), undefined, { target: "docs" });
+    const titleOnly = qualityReport({ width: 1248, height: 400, items: [{ ...textAt(10, 10, ["title"], 1), role: "title" }] });
     expect(report.findings.some((f) => f.category === "font-size")).toBe(false);
     expect(report.readability.smallestTextAtPageWidth).toBe(99);
+    expect(titleOnly.findings.some((f) => f.category === "font-size")).toBe(false);
+    expect(titleOnly.readability.smallestTextAtPageWidth).toBe(99);
   });
 
   it("uses the portrait print content area for the a4 and letter targets", () => {
