@@ -98,18 +98,31 @@ html {
 
 /* The hero: one soft, static wash behind the words. No motion, no beams,
    nothing behind the drawing itself. */
-.intro-copy {
+.intro {
   position: relative;
   isolation: isolate;
 }
 
-.intro-copy::before {
+.intro::before {
   content: "";
   position: absolute;
-  inset: -40px -48px -8px;
+  inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(120% 90% at 50% 0%, light-dark(#f2f3f6, #131417) 0%, transparent 72%);
+  background: linear-gradient(180deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 78%, transparent) 30%, transparent 58%);
+}
+
+.intro::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: clamp(800px, 85vh, 1000px);
+  z-index: -2;
+  pointer-events: none;
+  background: url("/images/alpine-panorama.webp") center top / cover no-repeat;
+  filter: var(--intro-mountain-filter);
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 62%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 0%, black 62%, transparent 100%);
 }
 
 /* Where it goes: one card per destination. */
@@ -183,10 +196,6 @@ html {
   .destinations {
     grid-template-columns: 1fr;
   }
-
-  .intro-copy::before {
-    inset-inline: -16px;
-  }
 }
 
 /* The shared header remains mounted above the route-owned workbench. */
@@ -196,6 +205,7 @@ html {
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   overflow: hidden;
+  background: var(--bg);
 }
 
 @media (max-width: 760px) {
