@@ -41,8 +41,8 @@ export type PageRoute =
   | { kind: "asset" };
 
 function normalize(pathname: string): string {
-  if (pathname.length > 1 && pathname.endsWith("/")) return pathname.replace(/\/+$/, "") || "/";
-  return pathname;
+  const segments = pathname.split("/").filter(Boolean);
+  return segments.length ? `/${segments.join("/")}` : "/";
 }
 
 /**
@@ -59,13 +59,14 @@ export function decodePath(pathname: string): string {
 
 export function pageRoute(pathname: string): PageRoute {
   const path = normalize(decodePath(pathname));
-  if (PROTECTED_ROUTES.includes(path) || PROTECTED_ROUTES.some((route) => route !== "/" && path.startsWith(`${route}/`))) {
+  const routePath = path.toLowerCase();
+  if (PROTECTED_ROUTES.includes(routePath) || PROTECTED_ROUTES.some((route) => route !== "/" && routePath.startsWith(`${route}/`))) {
     return { kind: "shell", path, protected: true };
   }
-  if (PUBLIC_ROUTES.includes(path)) return { kind: "shell", path, protected: false };
-  const protectedAlias = PROTECTED_ALIASES[path];
+  if (PUBLIC_ROUTES.includes(routePath)) return { kind: "shell", path, protected: false };
+  const protectedAlias = PROTECTED_ALIASES[routePath];
   if (protectedAlias) return { kind: "redirect", path: protectedAlias, protected: true };
-  const publicAlias = PUBLIC_ALIASES[path];
+  const publicAlias = PUBLIC_ALIASES[routePath];
   if (publicAlias) return { kind: "redirect", path: publicAlias, protected: false };
   return { kind: "asset" };
 }

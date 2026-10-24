@@ -1,7 +1,7 @@
 import { safeReturnPath } from "./spa.ts";
 import { base64url, fromBase64url, randomToken, sha256, sign, unsign } from "./crypto.ts";
 import type { Env, User } from "./env.ts";
-import { HttpError, cookie, isLocal, readBody, readCookie, redirect } from "./http.ts";
+import { HttpError, cookie, isLocal, readBody, readCookie, redirect, sameOrigin } from "./http.ts";
 
 const SESSION_COOKIE = "dg_session";
 const STATE_COOKIE = "dg_oauth";
@@ -149,6 +149,7 @@ export async function finishGoogle(request: Request, env: Env): Promise<Response
 
 export async function devLogin(request: Request, env: Env): Promise<Response> {
   if (!devLoginAllowed(env, new URL(request.url))) throw new HttpError(404, "not found");
+  sameOrigin(request, env);
   const form = new URLSearchParams(new TextDecoder().decode(await readBody(request, 16 * 1024)));
   const userId = await upsertUser(env, { sub: DEV_SUBJECT, email: DEV_EMAIL, name: "Local developer", picture: null });
   return redirect(safeReturn(String(form.get("return") ?? "")), [await startSession(env, userId)]);

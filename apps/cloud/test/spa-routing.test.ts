@@ -66,7 +66,7 @@ const call = (request: Request, env: Env): Promise<Response> =>
   (worker.fetch as unknown as (request: Request, env: Env) => Promise<Response>)(request, env);
 
 function get(path: string, init: RequestInit = {}): Request {
-  return new Request(new URL(path, APP), init);
+  return new Request(new URL(`${APP}${path}`), init);
 }
 
 function signedIn(init: RequestInit = {}): RequestInit {
@@ -121,6 +121,14 @@ describe("page routes", () => {
     expect(decodePath("/%65ditor")).toBe("/editor");
     expect(pageRoute("/%65ditor")).toMatchObject({ kind: "shell", protected: true });
     expect(pageRoute("/docs%2Ehtml")).toMatchObject({ kind: "redirect", path: "/docs" });
+  });
+
+  it("matches protected page names case-insensitively and collapses repeated slashes", () => {
+    for (const path of ["/Editor", "//editor", "///EDITOR//", "/Diagrams//shared", "//Teams/"]) {
+      expect(pageRoute(path)).toMatchObject({ protected: true });
+    }
+    expect(pageRoute("/editor;x")).toMatchObject({ kind: "asset" });
+    expect(pageRoute("/editor%20")).toMatchObject({ kind: "asset" });
   });
 });
 
@@ -229,6 +237,50 @@ describe("page entries", () => {
         expect(assets).toEqual([]);
       }
     }
+  });
+
+  it("gates uppercase and repeated-slash protected entries for GET and HEAD", async () => {
+    for (const path of ["/Editor", "//editor", "///DIAGRAMS//"]) {
+      for (const method of ["GET", "HEAD"]) {
+        const { env, assets } = createEnv();
+        const anonymous = await call(get(path, { method }), env);
+        expect(anonymous.status).toBe(302);
+        expect(anonymous.headers.get("cache-control")).toBe("no-store");
+        expect(assets).toEqual([]);
+
+        const signed = await call(get(path, signedIn({ method })), env);
+        expect(signed.status).toBe(200);
+        expect(signed.headers.get("cache-control")).toBe("no-store");
+        expect(assets).toEqual(["/index.html"]);
+      }
+    }
+  });
+
+  it("requires a same-origin request for local developer login but keeps production disabled", async () => {
+    const { env } = createEnv();
+    env.APP_URL = "http://localhost:5173";
+    const missingOrigin = await call(new Request("http://localhost:5173/auth/dev", { method: "POST" }), env);
+    expect(missingOrigin.status).toBe(403);
+    const crossOrigin = await call(new Request("http://localhost:5173/auth/dev", {
+      method: "POST",
+      headers: { origin: "https://attacker.test" },
+    }), env);
+    expect(crossOrigin.status).toBe(403);
+
+    env.APP_URL = APP;
+    for (const headers of [{}, { origin: "https://attacker.test" }]) {
+      const production = await call(new Request("https://diagrams.test/auth/dev", { method: "POST", headers }), env);
+      expect(production.status).toBe(404);
+    }
+
+    env.APP_URL = "http://localhost:5173";
+    env.GOOGLE_CLIENT_ID = "test-client-id";
+    env.GOOGLE_CLIENT_SECRET = "test-client-secret";
+    const googleConfigured = await call(new Request("http://localhost:5173/auth/dev", {
+      method: "POST",
+      headers: { origin: "http://localhost:5173" },
+    }), env);
+    expect(googleConfigured.status).toBe(404);
   });
 
   it("rejects writes to pages and aliases", async () => {

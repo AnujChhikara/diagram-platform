@@ -1,6 +1,7 @@
 import { requireV1Publishing, v1Publishing } from "./features.ts";
 import { previewChanges } from "./preview.ts";
-import { captureSnapshot, deleteSnapshot, latestRender, privateSnapshot, publicSnapshot, renderTheme } from "./render-snapshots.ts";
+import { captureSnapshot, deleteSnapshot, latestRender, listSnapshots, privateSnapshot, publicSnapshot, renderTheme } from "./render-snapshots.ts";
+import { createPublicationDraft, deletePublicationDraft, listPublicationDrafts, readPublicationDraft } from "./publications.ts";
 import { sha256 } from "./crypto.ts";
 import { BadRequest, formatSource, importAny, importFromMermaid, mermaidFor, readPngRequest, readRenderRequest, render } from "@dg/api";
 import { beginGoogle, currentUser, devLogin, finishGoogle, googleConfigured, logout, requireUser } from "./auth.ts";
@@ -45,7 +46,7 @@ import {
 } from "./teams.ts";
 import { renderRaster, themeSvgFor, viewerPng } from "./engine.ts";
 import type { Env, Job } from "./env.ts";
-import { HttpError, isLocal, json, readBody, readJson } from "./http.ts";
+import { HttpError, isLocal, json, readBody, readJson, sameOrigin } from "./http.ts";
 import { renderStored, runJob } from "./jobs.ts";
 import { copyShared, sharePage, sharedInfo } from "./share.ts";
 import { canonicalRedirect, pageRoute, shellResponse, signInRedirect } from "./spa.ts";
@@ -64,18 +65,6 @@ const THUMB_CACHE = "private, max-age=300";
 function record(body: unknown): Record<string, unknown> {
   if (typeof body !== "object" || body === null || Array.isArray(body)) throw new HttpError(400, "expected a JSON object");
   return body as Record<string, unknown>;
-}
-
-function localTwin(origin: URL): string {
-  return `${origin.protocol}//${origin.hostname === "localhost" ? "127.0.0.1" : "localhost"}:${origin.port}`;
-}
-
-function sameOrigin(request: Request, env: Env): void {
-  const origin = request.headers.get("origin");
-  const app = new URL(env.APP_URL);
-  const allowed = new Set([app.origin, new URL(request.url).origin]);
-  if (isLocal(app)) allowed.add(localTwin(app));
-  if (!origin || !allowed.has(origin)) throw new HttpError(403, "request blocked: it did not come from this site");
 }
 
 async function accountUser(request: Request, env: Env) {
@@ -207,10 +196,35 @@ const routes: [string, RegExp, Route][] = [
     if (body.public !== undefined && typeof body.public !== "boolean") throw new HttpError(400, "public must be a boolean.");
     return json(await captureSnapshot(env, user, id!, body.theme, body.public === true), 201);
   }],
+  ["GET", new RegExp(`^/api/diagrams/${DIAGRAM}/snapshots$`), async (request, env, [id]) => {
+    requireV1Publishing(env);
+    return json({ snapshots: await listSnapshots(env, await accountUser(request, env), id!) });
+  }],
   ["DELETE", new RegExp(`^/api/diagrams/${DIAGRAM}/snapshots/([\\w-]{43})$`), async (request, env, [id, snapshot]) => {
     requireV1Publishing(env);
     sameOrigin(request, env);
     await deleteSnapshot(env, await accountUser(request, env), id!, snapshot!);
+    return new Response(null, { status: 204 });
+  }],
+  ["GET", new RegExp(`^/api/v1/diagrams/${DIAGRAM}/publications$`), async (request, env, [id]) => {
+    requireV1Publishing(env);
+    const user = await accountUser(request, env);
+    const row = await access(env, user, id!, "read");
+    return json({ drafts: await listPublicationDrafts(env, user, id!), diagram: { id: row.id, name: row.name, title: row.title, role: row.role } });
+  }],
+  ["POST", new RegExp(`^/api/v1/diagrams/${DIAGRAM}/publications$`), async (request, env, [id]) => {
+    requireV1Publishing(env);
+    sameOrigin(request, env);
+    return json({ draft: await createPublicationDraft(env, await accountUser(request, env), id!, await readJson(request)) }, 201);
+  }],
+  ["GET", new RegExp(`^/api/v1/publications/${DIAGRAM}$`), async (request, env, [id]) => {
+    requireV1Publishing(env);
+    return json({ draft: await readPublicationDraft(env, await accountUser(request, env), id!) });
+  }],
+  ["DELETE", new RegExp(`^/api/v1/publications/${DIAGRAM}$`), async (request, env, [id]) => {
+    requireV1Publishing(env);
+    sameOrigin(request, env);
+    await deletePublicationDraft(env, await accountUser(request, env), id!);
     return new Response(null, { status: 204 });
   }],
   ["GET", new RegExp(`^/api/diagrams/${DIAGRAM}/viewer$`), async (request, env, [id]) => {
@@ -495,4 +509,3 @@ export default {
     }
   },
 } satisfies ExportedHandler<Env, Job>;
-

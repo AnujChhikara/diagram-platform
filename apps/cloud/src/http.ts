@@ -75,3 +75,16 @@ export function cookie(name: string, value: string, options: { maxAge: number; s
 export function isLocal(url: URL): boolean {
   return url.hostname === "localhost" || url.hostname === "127.0.0.1";
 }
+
+function localTwin(origin: URL): string {
+  return `${origin.protocol}//${origin.hostname === "localhost" ? "127.0.0.1" : "localhost"}:${origin.port}`;
+}
+
+/** Require a browser request to come from this app, including its localhost twin in development. */
+export function sameOrigin(request: Request, env: { APP_URL: string }): void {
+  const origin = request.headers.get("origin");
+  const app = new URL(env.APP_URL);
+  const allowed = new Set([app.origin, new URL(request.url).origin]);
+  if (isLocal(app)) allowed.add(localTwin(app));
+  if (!origin || !allowed.has(origin)) throw new HttpError(403, "request blocked: it did not come from this site");
+}

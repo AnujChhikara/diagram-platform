@@ -81,6 +81,13 @@ export async function readSnapshot(env: Env, row: DiagramRow, id: string, shareT
  return { id, ...data, createdAt: record.created_at };
 }
 
+/** Metadata only: the stored revision is an R2 source key, so only its hash leaves the server. */
+export async function listSnapshots(env: Env, user: User, diagramId: string) {
+  const row = await access(env, user, diagramId, 'read');
+  const { results } = await env.DB.prepare('SELECT id, revision, theme, created_at FROM render_snapshots WHERE diagram_id = ? ORDER BY created_at DESC, id ASC LIMIT 50').bind(row.id).all<Pick<SnapshotRow, 'id' | 'revision' | 'theme' | 'created_at'>>();
+  return Promise.all(results.map(async (record) => ({ id: record.id, revision: await sha256(record.revision), theme: record.theme, createdAt: record.created_at })));
+}
+
 export async function privateSnapshot(env: Env, user: User, diagramId: string, id: string) {
  return readSnapshot(env, await access(env, user, diagramId, 'read'), id);
 }

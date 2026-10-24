@@ -10,7 +10,7 @@ const fs = require('node:fs');
   const context=await browser.newContext({baseURL:base,viewport:{width:1280,height:850},colorScheme:'dark'});
   const page=await context.newPage(); const errors=[];page.on('pageerror',error=>errors.push(error.message));
   const request=context.request;
-  const headers={origin:base};
+  const headers={origin:target.origin};
  const visibleDiagram=async(surface)=>{
    const image=surface.locator('.viewer-image');await image.waitFor();
    const box=await image.evaluate(async image=>{
@@ -20,7 +20,7 @@ const fs = require('node:fs');
    });
    assert(box.decoded&&box.width>=200&&box.height>=200&&box.intersects,JSON.stringify(box));
  };
-  await request.post('/auth/dev',{form:{return:'/editor'}});
+  await request.post('/auth/dev',{form:{return:'/editor'},headers});
   const session=await (await request.get('/api/me')).json();assert(session.user);assert.equal(session.v1,true);
   const tag=Date.now();
   const modelName=`smoke-system-${tag}.dg`, viewName=`smoke-view-${tag}.dg`;

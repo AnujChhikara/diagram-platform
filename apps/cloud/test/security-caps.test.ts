@@ -41,7 +41,18 @@ afterAll(async () => runtime?.dispose());
 
 describe("security cardinality limits on real D1", () => {
   it("rejects oversized developer login forms before reading all input", async () => {
-    await expect(devLogin(new Request("http://localhost:5173/auth/dev", { method: "POST", body: new URLSearchParams({ return: "x".repeat(17000) }) }), env)).rejects.toMatchObject({ status: 413 });
+    await expect(devLogin(new Request("http://localhost:5173/auth/dev", { method: "POST", headers: { origin: "http://localhost:5173" }, body: new URLSearchParams({ return: "x".repeat(17000) }) }), env)).rejects.toMatchObject({ status: 413 });
+  });
+  it("blocks cross-site developer login and accepts the localhost twin origin", async () => {
+    const request = (origin: string) => new Request("http://localhost:5173/auth/dev", {
+      method: "POST",
+      headers: { origin },
+      body: new URLSearchParams({ return: "/editor" }),
+    });
+    await expect(devLogin(request("https://attacker.test"), env)).rejects.toMatchObject({ status: 403 });
+    const response = await devLogin(request("http://127.0.0.1:5173"), env);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/editor");
   });
   it("enforces token caps even when creates race", async () => {
     const owner = await seed("tokens");
@@ -98,7 +109,7 @@ describe("security cardinality limits on real D1", () => {
   });
 
   it("expires old login sessions and keeps at most twenty usable sessions", async () => {
-    const login = () => devLogin(new Request("http://localhost:5173/auth/dev", { method: "POST", body: new URLSearchParams({ return: "/" }) }), env);
+    const login = () => devLogin(new Request("http://localhost:5173/auth/dev", { method: "POST", headers: { origin: "http://localhost:5173" }, body: new URLSearchParams({ return: "/" }) }), env);
     await login();
     const dev = await env.DB.prepare("SELECT id FROM users WHERE google_sub = 'dev:local'").first<{ id: string }>();
     await env.DB.prepare("INSERT INTO sessions VALUES (?,?,0,0)").bind(await sha256("expired"), dev!.id).run();
