@@ -17,8 +17,9 @@ vi.mock("../src/shared/ui.ts", () => ({ readStorage: (key: string, fallback: str
 
 const diagram: cloud.RemoteDiagram = { id: "d1", name: "one.dg", title: "One", kind: "flow", version: 1, size: 10, shared: false, updatedAt: 100 };
 const team: cloud.Team = { id: "t1", space: "team-space", name: "Team", role: "owner", members: 2 };
-function mount(path = "/diagrams") {
+function mount(path = "/diagrams", session?: { kind: "cloud"; user: cloud.Account; google: boolean; v1?: boolean }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  if (session) client.setQueryData(keys.session, session);
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><DiagramsPage /></MemoryRouter></QueryClientProvider>);
   return client;
 }
@@ -125,5 +126,12 @@ describe("diagram library", () => {
     mount("/diagrams?space=team-space");
     await screen.findByText("No diagrams yet");
     expect(screen.getAllByRole("link", { name: "New diagram" }).every((link) => link.getAttribute("href") === "/editor?new=1&space=team-space")).toBe(true);
+  });
+  it("shows the publishing action beside View only when v1 is enabled", async () => {
+    const user = { id: "user-a", email: "a@example.test", name: "A", avatarUrl: null };
+    mount("/diagrams", { kind: "cloud", user, google: true, v1: true });
+    await screen.findByText("One");
+    expect(screen.getByRole("link", { name: "View" }).getAttribute("href")).toBe("/view/d1");
+    expect(screen.getByRole("link", { name: "Publishing" }).getAttribute("href")).toBe("/diagrams/d1/publishing");
   });
 });

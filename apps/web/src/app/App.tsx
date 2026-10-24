@@ -16,6 +16,7 @@ const TeamsPage = lazy(() => import("../features/teams/TeamsPage.tsx").then((m) 
 const SharePage = lazy(() => import("../features/share/SharePage.tsx").then((m) => ({ default: m.SharePage })));
 const EmbedPage = lazy(() => import("../features/share/EmbedPage.tsx").then((m) => ({ default: m.EmbedPage })));
 const PrivateViewPage = lazy(() => import("../features/share/PrivateViewPage.tsx").then((m) => ({ default: m.PrivateViewPage })));
+const PublishingPage = lazy(() => import("../features/publishing/PublishingPage.tsx").then((m) => ({ default: m.PublishingPage })));
 const EditorPage = lazy(() => import("../features/editor/EditorPage.tsx").then((m) => ({ default: m.EditorPage })));
 const NotFoundPage = lazy(() => import("../features/misc/NotFoundPage.tsx").then((m) => ({ default: m.NotFoundPage })));
 
@@ -69,6 +70,7 @@ export function App() {
           <Route path={paths.docs} element={<DocsPage />} />
           <Route path={paths.agents} element={<AgentsPage />} />
           <Route path={paths.diagrams} element={<DiagramsPage />} />
+          <Route path="/diagrams/:id/publishing" element={<PublishingPage />} />
           <Route path={paths.account} element={<AccountPage />} />
           <Route path={paths.teams} element={<TeamsPage />} />
           <Route path="/embed/:token" element={<EmbedPage />} />

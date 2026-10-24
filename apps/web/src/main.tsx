@@ -13,6 +13,7 @@ import "./styles/home.css";
 import "./styles/docs.css";
 import "./styles/agents.css";
 import "./styles/diagrams.css";
+import "./styles/publishing.css";
 import "./styles/teams.css";
 import "./styles/share.css";
 import "./styles/editor.css";

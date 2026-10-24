@@ -349,7 +349,7 @@ function Diagrams({ userId }: { userId: string }) {
               </div>
             </AppLink>
             <div className="card-actions">
-              {"v1" in viewerSession && viewerSession.v1 ? <AppLink className="btn btn-ghost" href={`/view/${diagram.id}`}>View</AppLink> : null}
+              {"v1" in viewerSession && viewerSession.v1 ? <><AppLink className="btn btn-ghost" href={`/view/${diagram.id}`}>View</AppLink><AppLink className="btn btn-ghost" href={`/diagrams/${encodeURIComponent(diagram.id)}/publishing`}>Publishing</AppLink></> : null}
               {canEdit ? (
                 <>
                   <button className="icon-btn card-action" type="button" title={`Share ${diagram.name}`} onClick={() => share.mutate(diagram.id)}>
