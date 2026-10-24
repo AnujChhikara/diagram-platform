@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./portable": "./src/portable.ts",
+    "./presets": "./src/presets.ts",
     "./moves": "./src/moves.ts"
   },
   "dependencies": {

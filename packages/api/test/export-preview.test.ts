@@ -53,7 +53,7 @@ describe("bounded export estimates", () => {
     const secret = "PRIVATE-DIAGRAM-SOURCE-42";
     const input = { files: { "diagram.dg": `flow\n# ${secret}\nstep a \"A\"\n` }, entry: "diagram.dg", preset: "google-docs", format: "png" };
     const result = await previewExport(input, "local");
-    expect(result).toMatchObject({ ok: true, compiled: true, saved: false, presetExportImplemented: false, preset: { id: "google-docs" }, formatRuntimeCapability: { runtime: "local", scope: "generic-format-rendering", renderable: true } });
+    expect(result).toMatchObject({ ok: true, compiled: true, saved: false, presetExportImplemented: true, preset: { id: "google-docs" }, formatRuntimeCapability: { runtime: "local", scope: "generic-format-rendering", renderable: true } });
     if (!result.ok) throw new Error("expected compiled preview");
     expect([result.dimensions.diagram.width, result.dimensions.diagram.height, result.dimensions.estimated.width, result.dimensions.estimated.height].every(Number.isFinite)).toBe(true);
     expect(result.placement).toMatchObject({ targetWidth: 624, contentWidth: 624 });
@@ -113,15 +113,19 @@ describe("bounded export estimates", () => {
     const input = { ...simple, preset: "a4-portrait", format: "pdf" };
     const [local, cloud] = await Promise.all([previewExport(input, "local"), previewExport(input, "cloud")]);
     expect(Object.keys(local).sort()).toEqual(Object.keys(cloud).sort());
-    expect(local).toMatchObject({ presetExportImplemented: false, formatRuntimeCapability: { runtime: "local", format: "pdf", scope: "generic-format-rendering", renderable: true } });
+    expect(local).toMatchObject({ presetExportImplemented: true, formatRuntimeCapability: { runtime: "local", format: "pdf", scope: "generic-format-rendering", renderable: true } });
     expect(cloud).toMatchObject({ presetExportImplemented: false, formatRuntimeCapability: { runtime: "cloud", format: "pdf", scope: "generic-format-rendering", renderable: false, httpStatus: 501 } });
 
     const printRaster = await previewExport({ ...simple, preset: "a4-portrait", format: "png" }, "cloud");
     expect(printRaster.formatRuntimeCapability).toMatchObject({ runtime: "cloud", format: "png", renderable: true });
+    expect(printRaster.presetExportImplemented).toBe(false);
+    expect(printRaster.ok && printRaster.exportPreview.warnings.join(" ")).toContain("disabled by the preset cloudRaster policy");
     const vector = await previewExport({ ...simple, preset: "a4-portrait", format: "svg" }, "cloud");
     expect(vector.formatRuntimeCapability.renderable).toBe(true);
+    expect(vector.presetExportImplemented).toBe(true);
     expect(vector.estimateScope).toBe("vector");
-    expect(vector.estimateNote).toContain("Preset-aware export is not implemented");
+    const cloudJpeg = await previewExport({ ...simple, preset: "raw", format: "jpeg" }, "cloud");
+    expect(cloudJpeg.presetExportImplemented).toBe(true);
   });
 });
 

@@ -131,7 +131,7 @@ export function mermaidFor(body: unknown): { ok: boolean; mermaid?: string; warn
 
 export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 
-export { ExportPreviewLimitError, previewExport, readExportPreviewRequest, type ExportPreviewFormatCapability, type ExportPreviewBase, type ExportPreviewResult, type ExportPreviewRuntime } from "./export-preview.ts";
+export { ExportPreviewLimitError, prepareExport, presetExportAvailable, previewExport, readExportPreviewRequest, type PreparedExport, type ExportPreviewFormatCapability, type ExportPreviewBase, type ExportPreviewResult, type ExportPreviewRuntime } from "./export-preview.ts";
 
 export function importAny(body: unknown): ImportResult & { format: ImportFormat } {
   if (typeof body !== "object" || body === null) throw new BadRequest("expected a JSON object");

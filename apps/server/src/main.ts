@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BadRequest, CONTENT_TYPES, ExportPreviewLimitError, formatSource, importAny, importFromMermaid, mermaidFor, loadExamples, previewExport, readPngRequest, readRenderRequest, render, renderPng } from "./api.ts";
+import { BadRequest, CONTENT_TYPES, ExportPreviewLimitError, createLocalPresetFile, formatSource, importAny, importFromMermaid, mermaidFor, loadExamples, previewExport, readPngRequest, readRenderRequest, render, renderPng } from "./api.ts";
 
 const HOST = process.env.DG_API_HOST ?? "127.0.0.1";
 const PORT = Number(process.env.DG_API_PORT ?? 5180);
@@ -48,6 +48,20 @@ export async function handle(request: IncomingMessage, response: ServerResponse)
   const path = new URL(request.url ?? "/", "http://local").pathname;
   const key = `${request.method} ${path}`;
   try {
+    if (key === "POST /api/export-file") {
+      const result = await createLocalPresetFile(await readBody(request));
+      if ("bytes" in result) {
+        response.writeHead(200, {
+          "content-type": result.contentType,
+          "content-disposition": `attachment; filename="${result.filename}"`,
+          "cache-control": "private, no-store",
+          "x-content-type-options": "nosniff",
+          "x-dg-export-warnings": encodeURIComponent(result.warnings.join("; ")),
+        });
+        response.end(result.bytes);
+      } else send(response, 422, result);
+      return;
+    }
     if (key === "POST /api/png" || key === "POST /api/file") {
       const fileRequest = readPngRequest(await readBody(request));
       const result = await renderPng(fileRequest);

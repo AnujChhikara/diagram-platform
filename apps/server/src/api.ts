@@ -1,9 +1,31 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { compile, docsScale, layout, paletteOf, sourcePayload, toJpeg, toPdf, toPng } from "@dg/core";
+import { compile, docsScale, layout, paletteOf, PresetExportLimitError, renderPresetFile, sourcePayload, toJpeg, toPdf, toPng } from "@dg/core";
+import { ExportPreviewLimitError, prepareExport, type ExportPreviewResult } from "@dg/api";
 import type { PngRequest, RenderResponse } from "@dg/api";
 
 export { BadRequest, CONTENT_TYPES, ExportPreviewLimitError, formatSource, importAny, importFromMermaid, mermaidFor, previewExport, readExportPreviewRequest, readPngRequest, readRenderRequest, render } from "@dg/api";
+
+export type LocalPresetFile = { bytes: Buffer; contentType: string; filename: string; warnings: string[] };
+export type LocalPresetFileResult = LocalPresetFile | Extract<ExportPreviewResult, { ok: false }>;
+
+function attachmentName(entry: string, extension: string): string {
+  const leaf = entry.split(/[\\/]/).at(-1) ?? "diagram";
+  const stem = leaf.replace(/\.dg$/i, "").normalize("NFKD").replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 72) || "diagram";
+  return `${stem}.${extension}`;
+}
+
+export async function createLocalPresetFile(body: unknown): Promise<LocalPresetFileResult> {
+  const prepared = await prepareExport(body, "local");
+  if (!prepared.ok) return prepared.response;
+  try {
+    const file = await renderPresetFile(prepared.compiled, prepared.scene, prepared.request.settings, prepared.plan);
+    return { bytes: file.bytes, contentType: file.contentType, filename: attachmentName(prepared.request.entry, file.extension), warnings: file.warnings };
+  } catch (error) {
+    if (error instanceof PresetExportLimitError) throw new ExportPreviewLimitError(error.message);
+    throw error;
+  }
+}
 
 export async function renderPng(request: PngRequest): Promise<Buffer | RenderResponse> {
   const compiled = compile(request.files, request.entry);

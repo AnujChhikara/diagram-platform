@@ -69,7 +69,7 @@ it("returns a private cloud estimate without source, storage, usage, or queue wr
     ok: true,
     compiled: true,
     saved: false,
-    presetExportImplemented: false,
+    presetExportImplemented: true,
     formatRuntimeCapability: { runtime: "cloud", format: "png", scope: "generic-format-rendering", renderable: true },
   });
   expect((await accountSummary(enabled, alice)).usage).toEqual(before.usage);
@@ -90,7 +90,7 @@ it("reports generic cloud format capability without claiming preset-aware downlo
   for (const [preset, format, renderable] of [["a4-portrait", "pdf", false], ["a4-portrait", "png", true]] as const) {
     const response = await post({ origin: APP, body: { files: { "x.dg": "flow" }, entry: "x.dg", preset, format } });
     expect(response.status).toBe(200);
-    const result = await response.json() as { presetExportImplemented: false; formatRuntimeCapability: { format: string; scope: string; renderable: boolean; httpStatus?: number; reason?: string } };
+    const result = await response.json() as { presetExportImplemented: boolean; formatRuntimeCapability: { format: string; scope: string; renderable: boolean; httpStatus?: number; reason?: string } };
     expect(result.presetExportImplemented).toBe(false);
     expect(result.formatRuntimeCapability).toMatchObject({ format, scope: "generic-format-rendering", renderable });
     if (!renderable) expect(result.formatRuntimeCapability).toMatchObject({ httpStatus: 501, reason: expect.any(String) });

@@ -3,7 +3,7 @@ import { previewChanges } from "./preview.ts";
 import { captureSnapshot, deleteSnapshot, latestRender, listSnapshots, privateSnapshot, publicSnapshot, renderTheme } from "./render-snapshots.ts";
 import { createPublicationDraft, deletePublicationDraft, listPublicationDrafts, readPublicationDraft } from "./publications.ts";
 import { sha256 } from "./crypto.ts";
-import { BadRequest, ExportPreviewLimitError, formatSource, importAny, importFromMermaid, mermaidFor, previewExport, readPngRequest, readRenderRequest, render } from "@dg/api";
+import { BadRequest, ExportPreviewLimitError, formatSource, importAny, importFromMermaid, mermaidFor, prepareExport, presetExportAvailable, previewExport, readExportPreviewRequest, readPngRequest, readRenderRequest, render } from "@dg/api";
 import { beginGoogle, currentUser, devLogin, finishGoogle, googleConfigured, logout, requireUser } from "./auth.ts";
 import {
   access,
@@ -44,7 +44,7 @@ import {
   revokeInvite,
   setMemberRole,
 } from "./teams.ts";
-import { renderRaster, themeSvgFor, viewerPng } from "./engine.ts";
+import { renderPresetFile as renderCloudPresetFile, renderRaster, themeSvgFor, viewerPng } from "./engine.ts";
 import type { Env, Job } from "./env.ts";
 import { HttpError, isLocal, json, readBody, readJson, sameOrigin } from "./http.ts";
 import { renderStored, runJob } from "./jobs.ts";
@@ -98,6 +98,48 @@ async function rasterResponse(request: Request): Promise<Response> {
   const result = await renderRaster(fileRequest);
   if ("bytes" in result) return new Response(result.bytes, { headers: { "content-type": result.contentType, "cache-control": "no-store" } });
   return json(result, 422);
+}
+
+function exportFilename(entry: string, extension: string): string {
+  const leaf = entry.split(/[\\/]/).at(-1) ?? "diagram";
+  const stem = leaf.replace(/\.dg$/i, "").normalize("NFKD").replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 72) || "diagram";
+  return `${stem}.${extension}`;
+}
+
+async function presetFileResponse(request: Request, env: Env): Promise<Response> {
+  await enforceExportRate(request, env);
+  requireV1Publishing(env);
+  sameOrigin(request, env);
+  await accountUser(request, env);
+
+  const body = await readJson(request);
+  let parsed: ReturnType<typeof readExportPreviewRequest>;
+  try { parsed = readExportPreviewRequest(body); }
+  catch (error) {
+    if (error instanceof BadRequest) throw new HttpError(400, error.message);
+    throw error;
+  }
+  if (parsed.format === "pdf") throw new HttpError(501, "PDF export isn't available in the cloud runtime; use a local export");
+  if (!presetExportAvailable(parsed.preset, parsed.format, "cloud")) {
+    throw new HttpError(501, "This preset's raster export is not available in the cloud runtime; use a local export or choose a cloud-enabled preset");
+  }
+
+  let prepared: Awaited<ReturnType<typeof prepareExport>>;
+  try { prepared = await prepareExport(body, "cloud"); }
+  catch (error) {
+    if (error instanceof BadRequest) throw new HttpError(400, error.message);
+    if (error instanceof ExportPreviewLimitError) throw new HttpError(error.status, error.message);
+    throw error;
+  }
+  if (!prepared.ok) return json(prepared.response, 422);
+  const file = await renderCloudPresetFile(prepared.compiled, prepared.scene, prepared.request.settings, prepared.plan);
+  return new Response(file.bytes, { headers: {
+    "content-type": file.contentType,
+    "content-disposition": `attachment; filename="${exportFilename(prepared.request.entry, file.extension)}"`,
+    "cache-control": "private, no-store",
+    "x-content-type-options": "nosniff",
+    "x-dg-export-warnings": encodeURIComponent(file.warnings.join("; ")),
+  } });
 }
 
 async function examples(request: Request, env: Env): Promise<Response> {
@@ -156,6 +198,7 @@ const routes: [string, RegExp, Route][] = [
     }
     return json(preview, preview.ok ? 200 : 422);
   }],
+  ["POST", /^\/api\/export-file$/, async (request, env) => presetFileResponse(request, env)],
   ["POST", /^\/api\/format$/, async (request) => publicApi(formatSource, request)],
   ["POST", /^\/api\/mermaid$/, async (request) => publicApi(mermaidFor, request)],
   ["POST", /^\/api\/import$/, async (request) => publicApi(importAny, request)],

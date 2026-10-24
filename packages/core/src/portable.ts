@@ -23,5 +23,15 @@ export {
   type PresetMargins,
   type PresetOverrides,
 } from "./presets.ts";
+export {
+  LOCAL_EXPORT_MAX_PIXELS,
+  LOCAL_EXPORT_MAX_SIDE,
+  PRESET_SVG_MAX_BYTES,
+  PresetExportLimitError,
+  planPresetExport,
+  presetPlanSvg,
+  type PresetExportBudget,
+  type PresetExportPlan,
+} from "./preset-export.ts";
 
 export { qualityReport, type QualityReport, type QualityOptions, type QualityTarget } from "./quality.ts";
