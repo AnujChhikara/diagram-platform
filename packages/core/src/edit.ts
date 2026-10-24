@@ -1,8 +1,9 @@
 import { ARROWS, matchClassRelation, matchErRelation, parse, print } from "@dg/dsl";
-import { ChartSeries, familyIssues, KINDS, NODE_TYPES, isRecordType, nextEdgeId, nodeTypeAllowed, type Document, type Edge, type Node, type NodeType, type Step } from "@dg/model";
+import { ChartSeries, DIRECTIONS, familyIssues, KINDS, NODE_TYPES, isRecordType, nextEdgeId, nodeTypeAllowed, type Direction, type Document, type Edge, type Node, type NodeType, type Step } from "@dg/model";
 
 export type EditOperation =
   | { op: "set_series"; series: import("@dg/model").ChartSeries }
+  | { op: "set_direction"; direction: Direction }
   | { op: "add_node"; id: string; type: string; label?: string | undefined; parent?: string | undefined; attrs?: Record<string, string> | undefined }
   | { op: "remove"; id: string }
   | { op: "rename"; id: string; to: string }
@@ -213,6 +214,16 @@ function addField(doc: Document, id: string, field: string): void {
   node.fields = [...(node.fields ?? []), ...(parsed.doc.nodes[0]?.fields ?? [])];
 }
 
+function setDirection(doc: Document, direction: string): void {
+  const spec = KINDS[doc.kind];
+  if (spec.layout !== "layered") {
+    throw new EditError(`a ${spec.name.toLowerCase()} is laid out automatically and has no direction; set_direction works on graph and record diagrams`);
+  }
+  if (!(DIRECTIONS as readonly string[]).includes(direction)) throw new EditError(`direction must be one of ${DIRECTIONS.join(", ")}`);
+  doc.view ??= {};
+  doc.view.direction = direction as Direction;
+}
+
 function pin(doc: Document, id: string, x: number, y: number): void {
   if (KINDS[doc.kind].layout !== "layered") throw new EditError(`a ${KINDS[doc.kind].name.toLowerCase()} is laid out automatically; pins only move nodes in graph diagrams`);
   if (doc.uses.length === 0) find(doc, id);
@@ -243,6 +254,8 @@ export function applyEdits(doc: Document, operations: readonly EditOperation[]):
           if(i<0)next.chart.series.push(series);else next.chart.series[i]=series;
           return;
         }
+        case "set_direction":
+          return setDirection(next, operation.direction);
         case "add_node":
           return addNode(next, operation);
         case "remove":
@@ -285,5 +298,11 @@ export function applyEdits(doc: Document, operations: readonly EditOperation[]):
 }
 
 export function editSource(source: string, operations: readonly EditOperation[]): string {
-  return print(applyEdits(parse(source).doc, operations));
+  const parsed = parse(source);
+  const directionIndex = operations.findIndex((operation) => operation.op === "set_direction");
+  const problem = parsed.diagnostics.find((item) => item.severity === "error");
+  if (directionIndex >= 0 && problem) {
+    throw new EditError(`operation ${directionIndex + 1} (set_direction): the source must parse without errors before its direction can be set: ${problem.message}`);
+  }
+  return print(applyEdits(parsed.doc, operations));
 }

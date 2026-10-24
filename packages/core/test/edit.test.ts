@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parse } from "@dg/dsl";
-import { EditError, editSource } from "../src/index.ts";
+import { EditError, applyEdits, compile, editSource, layout } from "../src/index.ts";
 
 describe("edit operations", () => {
   it("adds nodes into groups and connects them", () => {
@@ -59,5 +59,76 @@ describe("pin edits", () => {
   it("refuses pins in kinds that are laid out automatically", () => {
     expect(() => editSource("sequence\na -> b: hi", [{ op: "pin", id: "a", x: 0, y: 0 }])).toThrow(/laid out automatically/);
     expect(() => editSource("flow\na -> b", [{ op: "pin", id: "zz", x: 0, y: 0 }])).toThrow(/no node "zz"/);
+  });
+});
+
+describe("direction edits", () => {
+  const flow = 'flow "Flow"\n# first step\nstep a "A"\nstep b "B"\na -> b "go"\n';
+
+  it("sets the entry direction, compiles it and keeps entities and comments", async () => {
+    const before = compile({ "flow.dg": flow }, "flow.dg");
+    const source = editSource(flow, [{ op: "set_direction", direction: "right" }]);
+    const after = compile({ "flow.dg": source }, "flow.dg");
+    expect(after.ok).toBe(true);
+    expect(after.doc.view?.direction).toBe("right");
+    expect(source).toContain("direction right\n");
+    expect(source).toContain("# first step\nstep a");
+    expect(after.doc.nodes).toEqual(before.doc.nodes);
+    expect(after.doc.edges.map(({ from, to, label }) => ({ from, to, label }))).toEqual([{ from: "a", to: "b", label: "go" }]);
+
+    const down = await layout(before);
+    const right = await layout(after);
+    expect(down.height).toBeGreaterThan(down.width);
+    expect(right.width).toBeGreaterThan(right.height);
+
+    const reverted = editSource(source, [{ op: "set_direction", direction: "down" }]);
+    expect(compile({ "flow.dg": reverted }, "flow.dg").doc.view?.direction).toBe("down");
+  });
+
+  it("supports record diagrams and keeps import paths and imported entities", async () => {
+    const table = editSource("er\n\ntable users {\n  id uuid pk\n}\n", [{ op: "set_direction", direction: "down" }]);
+    expect(table).toContain("direction down\n");
+    expect(parse(table).diagnostics.filter((item) => item.severity === "error")).toEqual([]);
+
+    const files = {
+      "view.dg": 'architecture "Imported"\nuse ./system.dg\n# the view\n',
+      "system.dg": "model shop\nservice api \"API\"\nstore db \"Database\"\napi -> db\n",
+    };
+    const source = editSource(files["view.dg"], [{ op: "set_direction", direction: "down" }]);
+    expect(source).toContain("use ./system.dg\n");
+    expect(source).toContain("direction down\n");
+    const compiled = compile({ ...files, "view.dg": source }, "view.dg");
+    expect(compiled.ok).toBe(true);
+    expect(compiled.doc.view?.direction).toBe("down");
+    expect(compiled.used.nodes.map((node) => node.id)).toEqual(["api", "db"]);
+  });
+
+  it("refuses kinds that are laid out automatically, invalid directions and failed batches", () => {
+    expect(() => editSource("sequence\na -> b: hi", [{ op: "set_direction", direction: "right" }])).toThrow(/laid out automatically/);
+    expect(() => editSource("mindmap\n\nroot\n  a\n", [{ op: "set_direction", direction: "down" }])).toThrow(/laid out automatically/);
+    expect(() => editSource(flow, [{ op: "set_direction", direction: "left" as "right" }])).toThrow(/direction must be one of right, down/);
+    expect(() => editSource(flow, [{ op: "set_direction", direction: "up" as "right" }])).toThrow(EditError);
+
+    const doc = parse(flow).doc;
+    const snapshot = structuredClone(doc);
+    expect(() => applyEdits(doc, [
+      { op: "set_direction", direction: "right" },
+      { op: "set_direction", direction: "diagonal" as "right" },
+    ])).toThrow(/operation 2 \(set_direction\)/);
+    expect(doc).toEqual(snapshot);
+  });
+
+  it("refuses set_direction when the source has no header or a parse error", () => {
+    const headerless = "use ./system.dg\n# the view\n";
+    expect(() => editSource(headerless, [{ op: "set_direction", direction: "down" }])).toThrow(/operation 1 \(set_direction\): the source must parse without errors/);
+    expect(() => editSource("flwo\nstep a\n", [{ op: "set_direction", direction: "down" }])).toThrow(/operation 1 \(set_direction\): the source must parse without errors/);
+    expect(() => editSource(headerless, [{ op: "set_label", id: "missing", label: "x" }])).toThrow(/no node "missing"/);
+  });
+
+  it("exposes the edit engine through the browser-safe subpath", async () => {
+    const subpath = await import("@dg/core/edit");
+    expect(subpath.editSource(flow, [{ op: "set_direction", direction: "right" }])).toBe(editSource(flow, [{ op: "set_direction", direction: "right" }]));
+    expect(subpath.EditError).toBe(EditError);
+    expect(subpath.applyEdits).toBe(applyEdits);
   });
 });
