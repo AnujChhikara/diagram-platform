@@ -418,6 +418,13 @@ export async function readCurrent(env: Env, row: DiagramRow): Promise<string> {
   return readObject(env, row.source_key ?? sourceKey(row, row.version));
 }
 
+/** The stored object without reading its body, so callers can check size metadata before text(). */
+export async function currentObject(env: Env, row: DiagramRow): Promise<R2ObjectBody> {
+  const object = await env.BUCKET.get(row.source_key ?? sourceKey(row, row.version));
+  if (!object) throw new HttpError(500, "the stored diagram is missing");
+  return object;
+}
+
 export async function thumbnail(env: Env, user: User, id: string): Promise<R2ObjectBody> {
   const row = await access(env, user, id, "read");
   const object = await env.BUCKET.get(thumbKey(id));

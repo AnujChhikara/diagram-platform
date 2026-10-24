@@ -190,6 +190,10 @@ Production migrations 0004/0005 applied; Worker version `03ea6bb4-0a9c-4e53-bf22
 
 The new publishing surfaces default **on for localhost, off for production**. `V1_PUBLISHING_ENABLED="true"` explicitly enables them; `"false"` disables them locally too. `/api/me` exposes a boolean `v1` so the UI can hide unavailable actions. No production rollout is implied by the implementation below. Apply additive migrations 0007/0008 before enabling these surfaces.
 
+Layout optimization (`POST /api/optimize`, `POST /api/v1/diagrams/:id/optimize`, remote `optimize_layout`) has its own `LAYOUT_OPTIMIZER_ENABLED` flag with the same rules: on for localhost, off in production unless set to `"true"`. `/api/me` reports it as `layoutOptimizer`. It only proposes; nothing is saved.
+
+Hosted budgets are server-owned: 100 declared nodes, 120 explicit relations, 1,500 scene items and 500 record fields across the entry and reachable imports, with a 256 KiB body and a 256 KiB aggregate source limit (413 when exceeded). The relation budget is provisional; CPU and memory must be profiled in a real Worker runtime before the flag is enabled in production. Node timing does not prove Worker limits. Top-level `ok` means the source compiled; read `currentSource.qualityOk` for the current quality. The saved route checks read access before parsing the body. Remote `optimize_layout` measures the current revision when `expectedRevision` is omitted; use the result's `baseRevision` for a later edit CAS.
+
 | Route | Access and behavior |
 |---|---|
 | `GET /view/:id` | Signed-in private viewer shell |

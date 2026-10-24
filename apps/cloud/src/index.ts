@@ -1,9 +1,10 @@
-import { requireV1Publishing, v1Publishing } from "./features.ts";
+import { layoutOptimizerEnabled, requireLayoutOptimizer, requireV1Publishing, v1Publishing } from "./features.ts";
+import { optimizeSaved } from "./optimize.ts";
 import { previewChanges } from "./preview.ts";
 import { captureSnapshot, deleteSnapshot, latestRender, listSnapshots, privateSnapshot, publicSnapshot, renderTheme } from "./render-snapshots.ts";
 import { createPublicationDraft, deletePublicationDraft, listPublicationDrafts, readPublicationDraft } from "./publications.ts";
 import { sha256 } from "./crypto.ts";
-import { BadRequest, ExportPreviewLimitError, formatSource, importAny, importFromMermaid, mermaidFor, prepareExport, presetExportAvailable, previewExport, readExportPreviewRequest, readPngRequest, readRenderRequest, render } from "@dg/api";
+import { BadRequest, ExportPreviewLimitError, MAX_OPTIMIZE_BODY_BYTES, OptimizeLimitError, formatSource, importAny, importFromMermaid, mermaidFor, optimizeRequest, type OptimizeOutcome, prepareExport, presetExportAvailable, previewExport, readExportPreviewRequest, readPngRequest, readRenderRequest, render } from "@dg/api";
 import { beginGoogle, currentUser, devLogin, finishGoogle, googleConfigured, logout, requireUser } from "./auth.ts";
 import {
   access,
@@ -142,6 +143,17 @@ async function presetFileResponse(request: Request, env: Env): Promise<Response>
   } });
 }
 
+async function optimizeResponse(run: () => Promise<OptimizeOutcome>): Promise<Response> {
+  let outcome: OptimizeOutcome;
+  try { outcome = await run(); }
+  catch (error) {
+    if (error instanceof BadRequest) throw new HttpError(400, error.message);
+    if (error instanceof OptimizeLimitError) throw new HttpError(error.status, error.message);
+    throw error;
+  }
+  return json(outcome, outcome.ok ? 200 : 422);
+}
+
 async function examples(request: Request, env: Env): Promise<Response> {
   const response = await env.ASSETS.fetch(new URL("/examples.json", request.url));
   if (!response.ok) throw new HttpError(503, "examples are not built; run pnpm build:reference");
@@ -182,7 +194,7 @@ async function sharedPng(env: Env, token: string, request: Request): Promise<Res
 const routes: [string, RegExp, Route][] = [
   ["GET", /^\/api\/health$/, async (_request, env) => json({ ok: true, cloud: true, google: googleConfigured(env) })],
   ["GET", /^\/api\/account$/, async (request, env) => json(await accountSummary(env, await accountUser(request, env)))],
-  ["GET", /^\/api\/me$/, async (request, env) => json({ cloud: true, user: (await currentUser(request, env)) ?? null, google: googleConfigured(env), v1: v1Publishing(env) })],
+  ["GET", /^\/api\/me$/, async (request, env) => json({ cloud: true, user: (await currentUser(request, env)) ?? null, google: googleConfigured(env), v1: v1Publishing(env), layoutOptimizer: layoutOptimizerEnabled(env) })],
   ["POST", /^\/api\/render$/, async (request) => publicApi((body) => render(readRenderRequest(body)), request)],
   ["POST", /^\/api\/export-preview$/, async (request, env) => {
     await enforceExportRate(request, env);
@@ -199,6 +211,20 @@ const routes: [string, RegExp, Route][] = [
     return json(preview, preview.ok ? 200 : 422);
   }],
   ["POST", /^\/api\/export-file$/, async (request, env) => presetFileResponse(request, env)],
+  ["POST", /^\/api\/optimize$/, async (request, env) => {
+    requireLayoutOptimizer(env);
+    await enforceExportRate(request, env);
+    sameOrigin(request, env);
+    await accountUser(request, env);
+    return optimizeResponse(async () => optimizeRequest(await readJson(request, MAX_OPTIMIZE_BODY_BYTES)));
+  }],
+  ["POST", new RegExp(`^/api/v1/diagrams/${DIAGRAM}/optimize$`), async (request, env, [id]) => {
+    requireLayoutOptimizer(env);
+    await enforceExportRate(request, env);
+    sameOrigin(request, env);
+    const user = await accountUser(request, env);
+    return optimizeResponse(async () => optimizeSaved(env, user, id!, () => readJson(request, MAX_OPTIMIZE_BODY_BYTES)));
+  }],
   ["POST", /^\/api\/format$/, async (request) => publicApi(formatSource, request)],
   ["POST", /^\/api\/mermaid$/, async (request) => publicApi(mermaidFor, request)],
   ["POST", /^\/api\/import$/, async (request) => publicApi(importAny, request)],

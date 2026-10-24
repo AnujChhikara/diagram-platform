@@ -245,3 +245,17 @@ it('discovers and edits the new chart family through the real MCP transport',asy
  const image=await call('render',{source:json(edited).source,format:'png',scale:1});
  expect(image.isError).not.toBe(true);expect(image.content.some(c=>c.type==='image'&&c.mimeType==='image/png')).toBe(true);
 });
+
+describe("edit set_direction", () => {
+  it("applies a layered direction through the edit tool", async () => {
+    const result = json(await call("edit", { source: 'flow\nstep a "A"\nstep b "B"\na -> b\n', operations: [{ op: "set_direction", direction: "down" }] }));
+    expect(result).toMatchObject({ ok: true });
+    expect(result.source).toContain("direction down\n");
+  });
+
+  it("refuses set_direction on a sequence diagram with the existing edit error", async () => {
+    const result = await call("edit", { source: "sequence\na -> b: hi\n", operations: [{ op: "set_direction", direction: "right" }] });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain("laid out automatically");
+  });
+});

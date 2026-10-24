@@ -1,4 +1,6 @@
 import { previewChanges, previewSchema } from "./preview.ts";
+import { optimizeSaved } from "./optimize.ts";
+import { layoutOptimizerEnabled } from "./features.ts";
 import { operationSchema } from "./edit-contract.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -109,10 +111,12 @@ function kindEditCapabilities(kind: (typeof DIAGRAM_KINDS)[number]) {
   const supportsConnect = spec.relations !== "none";
   const supportsFields = spec.syntax === "records";
   const supportsPins = spec.layout === "layered";
+  const supportsDirection = spec.layout === "layered";
   const supportedOperations: string[] = ["add_node", "remove", "rename", "set_label", "set_attr"];
   if (supportsConnect) supportedOperations.push("connect", "disconnect");
   if (supportsFields) supportedOperations.push("add_field", "remove_field");
   if (supportsPins) supportedOperations.push("pin", "unpin");
+  if (supportsDirection) supportedOperations.push("set_direction");
   if (kind === "chart") supportedOperations.push("set_series");
   return {
     nodeTypes: spec.nodeTypes,
@@ -120,6 +124,7 @@ function kindEditCapabilities(kind: (typeof DIAGRAM_KINDS)[number]) {
     supportsConnect,
     supportsFields,
     supportsPins,
+    supportsDirection,
     relations: spec.relations,
     layout: spec.layout,
   };
@@ -127,7 +132,8 @@ function kindEditCapabilities(kind: (typeof DIAGRAM_KINDS)[number]) {
 
 function editCapabilities() {
   return {
-    operations: ["add_node", "remove", "rename", "set_label", "set_attr", "connect", "disconnect", "add_field", "remove_field", "set_series", "pin", "unpin"],
+    operations: ["add_node", "remove", "rename", "set_label", "set_attr", "connect", "disconnect", "add_field", "remove_field", "set_series", "pin", "unpin", "set_direction"],
+    operationRestrictions: { set_direction: "Layered kinds only. The top-level operations list is a union across kinds; each kinds[kind].supportedOperations list is authoritative for that kind." },
     globalRestrictions: { maxOperationsPerEdit: 100, maxPreviewFiles: 64, maxPreviewNodes: 500 },
     preview: { tool: "preview_changes", revisionRequired: true, saves: false, formats: ["png", "svg"] },
     kinds: Object.fromEntries(DIAGRAM_KINDS.map((kind) => [kind, kindEditCapabilities(kind)])),
@@ -340,6 +346,30 @@ export function createCloudServer(env: Env, user: User): McpServer {
       return text({ baseRevision: result.baseRevision, renderIdentity: result.renderIdentity, qualityReport: result.qualityReport, exportPreview: result.exportPreview, diagnostics: result.diagnostics });
     }),
   );
+
+  if (layoutOptimizerEnabled(env)) {
+    server.registerTool(
+      "optimize_layout",
+      {
+        title: "Propose a layout optimization",
+        description:
+          "Read-only: for a saved diagram, measure its current layout at a destination preset's content size, compare it with the other layered direction (right or down) and return before/after quality, the proposed direction and recommendations. Nothing is saved, versioned or captured; applied is always false. Apply a proposal with edit_diagram set_direction and the revision you read. Pinned or ranked diagrams get no alternate, and specialized kinds get advice only.",
+        inputSchema: {
+          diagramId: z.string().max(80).describe("The diagram ID from list_diagrams or read_diagram"),
+          preset: z.string().max(80).default("google-docs").describe("Destination preset id, such as google-docs or a4-portrait"),
+          expectedRevision: z.string().max(200).optional().describe("The revision from read_diagram. If omitted, the proposal is measured against the current revision, which may differ from the one you read. Use the result's baseRevision for a later edit_diagram expectedRevision."),
+        },
+        annotations: { readOnlyHint: true, idempotentHint: true, destructiveHint: false },
+      },
+      async ({ diagramId, preset, expectedRevision }) =>
+        guarded(async () => {
+          const row = await access(env, user, diagramId, "read");
+          const outcome = await optimizeSaved(env, user, diagramId, () => ({ expectedRevision: expectedRevision ?? sourceRevision(row), preset }));
+          if (!outcome.ok) return failure("the diagram has errors; validate and fix them first", outcome.diagnostics);
+          return text(outcome);
+        }),
+    );
+  }
 
   server.registerTool(
     "edit_diagram",

@@ -77,6 +77,7 @@ const operationSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("remove_field"), id: z.string(), name: z.string() }),
   z.object({ op: z.literal("pin"), id: z.string(), x: z.number(), y: z.number() }).describe("Fix a node's top-left corner (or a group's) at x, y in layout units; graph kinds only. render returns each node's current position"),
   z.object({ op: z.literal("unpin"), id: z.string().optional().describe("Omit to remove every pin") }),
+  z.object({ op: z.literal("set_direction"), direction: z.enum(["right", "down"]).describe("Flow direction for layered kinds; other kinds refuse it") }),
 ]);
 
 function text(value: unknown): CallToolResult {
@@ -299,7 +300,7 @@ export function createServer(): McpServer {
     {
       title: "Edit a diagram",
       description:
-        "Apply small operations (add_node, remove, rename, set_label, set_attr, connect, disconnect, add_field, remove_field, set_series, pin, unpin) and get the new canonical text back with its validation. With path and write=true the file is updated in place.",
+        "Apply small operations (add_node, remove, rename, set_label, set_attr, connect, disconnect, add_field, remove_field, set_series, pin, unpin, set_direction) and get the new canonical text back with its validation. With path and write=true the file is updated in place.",
       inputSchema: {
         ...sourceShape,
         operations: z.array(operationSchema).min(1).max(100),

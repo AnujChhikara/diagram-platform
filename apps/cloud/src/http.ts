@@ -49,8 +49,8 @@ export async function readBody(request: Request, maxBytes = MAX_BODY_BYTES): Pro
   return body;
 }
 
-export async function readJson(request: Request): Promise<unknown> {
-  const text = new TextDecoder().decode(await readBody(request));
+export async function readJson(request: Request, maxBytes = MAX_BODY_BYTES): Promise<unknown> {
+  const text = new TextDecoder().decode(await readBody(request, maxBytes));
   try {
     return JSON.parse(text);
   } catch {

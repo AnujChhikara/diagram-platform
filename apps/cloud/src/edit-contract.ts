@@ -26,4 +26,5 @@ export const operationSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("remove_field"), id: z.string(), name: z.string() }),
   z.object({ op: z.literal("pin"), id: z.string(), x: z.number(), y: z.number() }).describe("Fix a node's top-left corner (or a group's) at x, y in layout units; graph kinds only. render_diagram returns each node's current position"),
   z.object({ op: z.literal("unpin"), id: z.string().optional().describe("Omit to remove every pin") }),
+  z.object({ op: z.literal("set_direction"), direction: z.enum(["right", "down"]).describe("Flow direction for layered kinds; other kinds refuse it") }),
 ]);
