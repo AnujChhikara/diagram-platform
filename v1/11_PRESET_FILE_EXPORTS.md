@@ -19,6 +19,8 @@ This ledger records what the working tree implements, what has been checked and 
 - Real local Node HTTP: A4 PDF returned `200` with a valid PDF header and 794 × 1,123 CSS px page dimensions converted to PDF points.
 - Real local Worker: editable source round-tripped through both SVG and PNG.
 - Free GLM review plus Go Haiku reproduction found two dialog issues: a generic loading label and duplicate close callbacks when the component stays mounted. Loading now exposes status text outside the busy preview, and dismissal is idempotent. Real Brave confirmed one callback and restored focus on close, Escape and Cancel. Focused web tests: **26 passed**.
+- Reproduce the isolated Vite/local-API browser check with `node apps/web/scripts/vite-dev-smoke.mjs` from the repository root. It uses the same `DG_PLAYWRIGHT_MODULE` / `DG_CHROMIUM_PATH` settings as the export smoke, creates its own API and Vite instances, disables mock cloud for the check, and closes them afterward.
+- Development-mode follow-up (`8137374`): editor colour controls now import `@dg/render/theme`, which avoids loading SVG/font code in the browser. A fresh Vite server with mock cloud explicitly disabled passed the real local-API editor/export smoke, including 390 px and 320 px layouts and an actual SVG download.
 - Browser review found and fixed a `Buffer is not defined` crash from the portable barrel. The dialog now imports the browser-safe `@dg/core/presets` subpath, without a Buffer polyfill.
 
 ## Contract notes
@@ -38,7 +40,7 @@ This ledger records what the working tree implements, what has been checked and 
 ## Remaining gates
 
 - [x] Full suite: **94 files passed, 1,218 tests passed, 23 skipped** after the browser-boundary, CLI usage and dialog review fixes. Root, web and cloud TypeScript checks passed.
-- [x] Typecheck and web build for the combined working tree. The existing large editor/compiler chunk and font-module externalization warnings remain.
+- [x] Typecheck and web build for the combined working tree. The follow-up browser-boundary fix removed the large editor chunk and font-module externalization warnings from the current build. Editor JavaScript fell from about 1,558 kB (484 kB gzip) to 126 kB (41 kB gzip); the largest remaining chunk is about 285 kB. These bundle measurements do not replace host performance testing.
 - [x] Local Node `/api/export-file` live probe, including PDF.
 - [x] Browser check of **Export for…** in signed-in isolated cloud Worker.
 - [x] Separate local Node editor browser pass, using real local API handlers and built frontend assets.
