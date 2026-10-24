@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as draw from "../src/draw.ts";
 import { compile } from "../src/workspace.ts";
 import { findPreset, resolvePreset } from "../src/presets.ts";
-import { LayoutOptimizationLimitError, MAX_OPTIMIZER_NODES, optimizeLayout } from "../src/optimizer.ts";
+import { LayoutOptimizationLimitError, MAX_OPTIMIZER_NODES, MAX_OPTIMIZER_RELATIONS, optimizeLayout } from "../src/optimizer.ts";
 import { planPresetExport } from "../src/preset-export.ts";
 import { smallestTextPoints } from "../src/text-metrics.ts";
 import { bundleFor, loadCatalog, REPO_ROOT } from "../../../scripts/quality-corpus.ts";
@@ -214,6 +214,84 @@ describe("bounded shared layout optimizer", () => {
     expect(compiled.ok).toBe(true);
     expect(compiled.used.nodes).toHaveLength(MAX_OPTIMIZER_NODES + 1);
     await expect(optimizeLayout(compiled, docs)).rejects.toMatchObject<Partial<LayoutOptimizationLimitError>>({ code: "node-limit" });
+  });
+
+  it("accepts entry relations exactly at the bound without running real layout", async () => {
+    const nodes = Array.from({ length: 10 }, (_, index) => `step n${index} "Node ${index}"`).join("\n");
+    const edges = Array.from({ length: MAX_OPTIMIZER_RELATIONS }, () => "n0 -> n1").join("\n");
+    const compiled = compile({ "edges.dg": `flow "Edges"\n${nodes}\n${edges}\n` }, "edges.dg");
+    expect(compiled.ok).toBe(true);
+    expect(compiled.doc.edges).toHaveLength(MAX_OPTIMIZER_RELATIONS);
+    const spy = vi.spyOn(draw, "layout").mockResolvedValue({ width: 100, height: 100, items: [] } as never);
+    try {
+      await expect(optimizeLayout(compiled, docs)).resolves.toMatchObject({ chosenDirection: "down" });
+      expect(spy).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("rejects entry relations above the bound before any layout call", async () => {
+    const nodes = Array.from({ length: 10 }, (_, index) => `step n${index} "Node ${index}"`).join("\n");
+    const edges = Array.from({ length: MAX_OPTIMIZER_RELATIONS + 1 }, () => "n0 -> n1").join("\n");
+    const compiled = compile({ "edges.dg": `flow "Edges"\n${nodes}\n${edges}\n` }, "edges.dg");
+    expect(compiled.ok).toBe(true);
+    const spy = vi.spyOn(draw, "layout");
+    try {
+      await expect(optimizeLayout(compiled, docs)).rejects.toMatchObject<Partial<LayoutOptimizationLimitError>>({ code: "relation-limit" });
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("counts edges from imported models toward the relation bound before any layout call", async () => {
+    const nodes = Array.from({ length: 10 }, (_, index) => `service n${index} "Node ${index}"`).join("\n");
+    const entryEdges = Array.from({ length: 250 }, () => "n0 -> n1").join("\n");
+    const importedEdges = Array.from({ length: 251 }, () => "n0 -> n1").join("\n");
+    const compiled = compile({
+      "entry.dg": `architecture "Imported relations"\nuse ./model.dg\n${entryEdges}\n`,
+      "model.dg": `model imported\n${nodes}\n${importedEdges}\n`,
+    }, "entry.dg");
+    expect(compiled.ok).toBe(true);
+    expect(compiled.used.edges).toHaveLength(251);
+    const spy = vi.spyOn(draw, "layout");
+    try {
+      await expect(optimizeLayout(compiled, docs)).rejects.toMatchObject<Partial<LayoutOptimizationLimitError>>({ code: "relation-limit" });
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("counts nested sequence messages toward the relation bound before any layout call", async () => {
+    const messages = Array.from({ length: MAX_OPTIMIZER_RELATIONS }, (_, index) => `api -> db: m${index}`).join("\n");
+    const compiled = compile({ "seq.dg": `sequence\n${messages}\nalt ok\napi -> db: nested\nend\n` }, "seq.dg");
+    expect(compiled.ok).toBe(true);
+    const spy = vi.spyOn(draw, "layout");
+    try {
+      await expect(optimizeLayout(compiled, docs)).rejects.toMatchObject<Partial<LayoutOptimizationLimitError>>({ code: "relation-limit" });
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("keeps every catalog fixture below the relation bound", async () => {
+    const spy = vi.spyOn(draw, "layout").mockRejectedValue(new Error("reached layout"));
+    try {
+      for (const entry of loadCatalog().cases) {
+        const { files, problems } = bundleFor(REPO_ROOT, entry.source);
+        if (problems.length > 0) continue;
+        const compiled = compile(files, entry.source);
+        if (!compiled.ok) continue;
+        const outcome = await optimizeLayout(compiled, docs).then(() => "ok", (error: unknown) => error);
+        expect(outcome, entry.id).toBeInstanceOf(Error);
+        expect((outcome as Error).message, entry.id).not.toMatch(/explicit relations/);
+      }
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("rejects a baseline scene above the scene-item bound", async () => {

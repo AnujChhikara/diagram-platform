@@ -1,5 +1,5 @@
 import { parse } from "@dg/dsl";
-import { KINDS, type Direction, type PaletteSpec } from "@dg/model";
+import { KINDS, type Direction, type PaletteSpec, type Step } from "@dg/model";
 import type { Scene } from "@dg/layout";
 import { layout } from "./draw.ts";
 import { qualityReport, type QualityCategory, type QualityReport, type QualityTarget } from "./quality.ts";
@@ -9,9 +9,10 @@ import type { Compiled } from "./workspace.ts";
 
 export const MAX_OPTIMIZER_NODES = 500;
 export const MAX_OPTIMIZER_SCENE_ITEMS = 5_000;
+export const MAX_OPTIMIZER_RELATIONS = 500;
 
 export class LayoutOptimizationLimitError extends Error {
-  readonly code: "node-limit" | "scene-item-limit";
+  readonly code: "node-limit" | "relation-limit" | "scene-item-limit";
 
   constructor(code: LayoutOptimizationLimitError["code"], message: string) {
     super(message);
@@ -138,6 +139,21 @@ function makePlacement(scene: Scene, settings: ExportSettings, colors?: PaletteS
   };
 }
 
+function messageCount(steps: readonly Step[] | undefined): number {
+  let count = 0;
+  for (const step of steps ?? []) {
+    if (step.kind === "message") count += 1;
+    else if (step.kind === "fragment") for (const branch of step.branches) count += messageCount(branch.steps);
+  }
+  return count;
+}
+
+// Graph edges mirror the node guard: entry edges plus edges from reachable imports.
+// Sequence messages count only the entry steps, because imported steps are not laid out.
+function explicitRelationCount(compiled: Compiled): number {
+  return compiled.doc.edges.length + compiled.used.edges.length + messageCount(compiled.doc.steps);
+}
+
 function hasReachablePinsOrRanks(compiled: Compiled): boolean {
   // Imported source constraints are inspected as well as the entry document. They
   // are not merged into Compiled.doc, but must still prevent unsafe turn attempts.
@@ -216,6 +232,10 @@ export async function optimizeLayout(compiled: Compiled, settings: ExportSetting
   const declaredNodes = compiled.doc.nodes.length + compiled.used.nodes.length;
   if (declaredNodes > MAX_OPTIMIZER_NODES) {
     throw new LayoutOptimizationLimitError("node-limit", `layout optimization is limited to ${MAX_OPTIMIZER_NODES} declared nodes across reachable models (received ${declaredNodes})`);
+  }
+  const relations = explicitRelationCount(compiled);
+  if (relations > MAX_OPTIMIZER_RELATIONS) {
+    throw new LayoutOptimizationLimitError("relation-limit", `layout optimization is limited to ${MAX_OPTIMIZER_RELATIONS} explicit relations (graph edges across reachable models plus entry sequence messages) (received ${relations})`);
   }
 
   const engine = KINDS[compiled.doc.kind].layout;
