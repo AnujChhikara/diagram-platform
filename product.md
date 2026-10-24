@@ -369,6 +369,20 @@ The same viewer powers public share pages and `/embed/:token`. Controls provide 
 
 Private images omit embedded source and use `Cache-Control: private, no-store`. Private and normal share pages deny framing. Only a successfully resolved public `/embed/:token` page permits HTTPS framing; localhost HTTP framing is additionally allowed during local development. The embed exposes viewing controls and attribution, with no editing, account or copy controls. **Copy embed** produces a responsive iframe snippet on enabled public share pages. This is a public iframe, not a private Confluence/Notion integration or a publication registry.
 
+### Publishing drafts — `/diagrams/:id/publishing`
+
+When V1 publishing is enabled, the library’s **Publishing** action opens an authenticated dashboard for the selected diagram. It lists intended destination drafts, their destination and label, latest or pinned policy, and whether their capture is still available. A draft is planning metadata: every API result says `published: false`. Saving it does not upload an image to GitHub, Google Docs, Notion or another host, create a public link, connect an account, or grant access to anyone.
+
+Owners and editors can save and delete drafts. Viewers can read the list but cannot create drafts or captures. The server checks current workspace access for every request. Browser query keys include both user and diagram; changing accounts or diagrams separates cached data, and an access failure takes precedence over cached private results. Skeletons reserve loading space, and errors provide retry or corrective guidance without displaying unexpected server messages.
+
+A **latest** draft follows the diagram’s current render intent. A **pinned** draft must reference an existing capture of the same diagram. The form can create an explicitly private light or dark capture before saving a pinned draft; existing captures can also be selected. Creating a private capture does not turn public sharing on. If a pinned capture is deleted later, the draft becomes unavailable; it never silently falls back to the latest diagram.
+
+Draft saves use a stable retry key for an unchanged request, so retrying an ambiguous response does not create a second record. Changing the request creates a new key. Form controls are locked while a save or capture is pending to preserve the submitted choice. The server stores hashed retry keys and enforces **20 draft records per diagram** independently of the daily new-diagram allowance. At present, change a draft by deleting it and saving another; there is no update or delivery-history workflow.
+
+The protected API exposes list/create at `/api/v1/diagrams/:id/publications` and read/delete at `/api/v1/publications/:id`. Snapshot choices come from `/api/diagrams/:id/snapshots`, returning at most 50 metadata records. The returned snapshot `revision` is a digest of its stored revision, not an editable source revision or a write precondition; source, storage pointers and public-share secrets are omitted. Responses use private, no-store caching, and browser mutations require the same origin.
+
+This dashboard and its endpoints are implemented locally, behind the V1 feature flag. Production publishing remains disabled until its separate release checks and migrations are completed. Host adapters, credentials, delivery/refresh, authenticated third-party private embeds and verification inside external applications remain future work.
+
 ## 12. Export and source recovery
 
 ### Output formats
@@ -568,7 +582,7 @@ Writes place candidate source objects in R2 and commit their pointers/usage tran
 | `diagram_write_guards` | Temporary transaction assertions used by multi-file conflict checks |
 | `audit_log` | Redacted operation metadata for diagram changes and actor attribution |
 | `idempotency_keys` | User/key retry receipt, request hash and 24-hour expiry |
-| `publication_drafts` | Backend-only intended destination metadata, latest/pinned policy, current ACL, hashed retry keys and a 20-per-diagram cap; does not publish or connect a host |
+| `publication_drafts` | Intended destination metadata used by the protected publishing dashboard/API, latest/pinned policy, current ACL, hashed retry keys and a 20-per-diagram cap; does not publish or connect a host |
 | `render_snapshots` | Immutable capture identity, source revision/dependency digest, renderer version/theme, optional hashed public-share audience and private R2 bundle pointer |
 
 Personal workspaces use `u:<user-id>` and team workspaces use `t:<team-id>`. There is no separate workspace table: the workspace key and membership rules establish access. `diagrams.user_id` is not, by itself, the authorization rule for a team diagram. Filenames are unique within a workspace, not globally.

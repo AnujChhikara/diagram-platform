@@ -31,7 +31,7 @@ The website is one React app: the build writes a single `index.html`, and the cl
 | Request | Answer |
 |---|---|
 | `/`, `/docs`, `/agents` | the app shell |
-| `/editor`, `/diagrams`, `/teams` | the account is checked **on the server**: a signed-in visitor gets the shell, an anonymous one is sent to `/auth/google?return=<the page they wanted>` |
+| `/editor`, `/diagrams`, `/teams`, `/account`, `/view/:id`, `/diagrams/:id/publishing` | the account is checked **on the server**: a signed-in visitor gets the shell, an anonymous one is sent to `/auth/google?return=<the page they wanted>` |
 | `/editor.html`, `/diagrams.html`, `/teams.html` | the same protection first, then a permanent redirect to the clean route, query string kept; redirects use `no-store` |
 | `/index.html`, `/docs.html`, `/agents.html` | a permanent redirect to the clean route, query string kept; redirects use `no-store` |
 | `/s/<token>` | the shell with the link's Open Graph tags, or 404 with *Link not found* |
@@ -44,6 +44,24 @@ The website is one React app: the build writes a single `index.html`, and the cl
 - The shell is served `no-store` for the signed-in pages and `no-cache` for the public ones. The shared page is `no-store` too, because its metadata depends on the link.
 - An unknown `/api`, `/auth` or `/s` path still answers with a JSON 404; it never falls back to the app.
 - The sign-in flow is unchanged: `/auth/google` starts Google OAuth (or the local developer sign-in on localhost), and the account cookie is still an HttpOnly, SameSite=Lax session.
+
+## V1 publishing drafts (feature gated)
+
+The lazy React dashboard at `/diagrams/:id/publishing` plans destinations; it never claims a successful publication. V1 publishing is enabled for isolated local testing and remains off in production. Apply migration `0009_publications.sql` before enabling its API in a target environment; this delivery applied it only to isolated local D1, not remotely.
+
+| Request | Answer |
+|---|---|
+| `GET /api/v1/diagrams/:id/publications` | Current-access diagram metadata/role plus draft list |
+| `POST /api/v1/diagrams/:id/publications` | Create latest/pinned draft with retry protection; owners/editors only |
+| `GET /api/v1/publications/:id` | Read draft after checking current diagram access |
+| `DELETE /api/v1/publications/:id` | Delete draft; owners/editors only |
+| `GET /api/diagrams/:id/snapshots` | Up to 50 capture metadata records; no source, R2 key or share hash |
+
+Every draft has `published:false`; there are no host connections, delivery jobs or credentials in this workflow. Twenty draft records per diagram are enforced in D1. A pinned record cannot point at another diagram, and deleting its capture makes it unavailable instead of switching to latest. Snapshot metadata `revision` is a digest for display/identity and is not a source write precondition. Browser mutations require a same-origin request; responses are private/no-store. Account limits and current workspace roles also apply.
+
+Protected page classification is case-insensitive and normalizes repeated slashes for matching, while asset lookup preserves its original path. It follows actual client routes rather than treating arbitrary similar prefixes as private routes. Local developer sign-in also requires an allowed origin after checking that local login is eligible; Google-configured and production environments still return 404 for `/auth/dev`.
+
+An isolated-browser smoke script is available at `scripts/smoke-publishing.cjs`. It refuses non-local HTTP targets and checks drafts, a private capture, deleted-pin behavior, 390px overflow and anonymous guards. Set `DG_PLAYWRIGHT_MODULE` and `DG_CHROMIUM_PATH` to installed local runtimes when they are not on the normal module/browser paths. It creates synthetic local data and writes reference screenshots; it is not a production OAuth check.
 
 ## Agents (remote MCP)
 

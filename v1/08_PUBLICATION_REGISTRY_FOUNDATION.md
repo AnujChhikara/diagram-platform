@@ -103,3 +103,7 @@ Migration 0009 is additive. Apply it before any future route uses these function
 older code can continue with the table/triggers present. Roll back future exposure
 through feature gating rather than dropping draft data. No HTTP surface or external
 publication was enabled in this slice, and no production migration/deploy occurred.
+
+## Follow-on delivery — 2026-10-24
+
+The backend-only scope above records the original foundation milestone. Protected HTTP routes, snapshot metadata listing and a responsive React draft dashboard are now implemented in `dc6bdf8` and `063217b`. See [delivery progress](09_PUBLISHING_DELIVERY_PROGRESS.md) and the [product reference](../product.md). The foundation’s no-publication/no-host-credentials constraints still apply: these are drafts, not completed external deliveries. Migration 0009 has only been applied locally in this delivery; production publishing remains off.

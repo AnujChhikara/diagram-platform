@@ -63,15 +63,11 @@ Browser references: [mobile viewer](../docs/product/references/v1-viewer-mobile.
 
 ## Remaining V1 launch gates / next work
 
-- C1/C2: a destination publication registry/dashboard, latest/pinned publication
-  records, credential/origin policies, access modes, deletion/expiry lifecycle and
-  generalized orphan reconciliation. Capture primitives do not complete these tickets.
-- A2/A3: deterministic optimization choices, a representative 100-diagram corpus,
-  performance baselines and real destination insertion/readability tests. Quality
-  evaluator/preset foundations exist; they are not proof of these acceptance gates.
+- C1/C2: a draft registry/dashboard and latest/pinned planning records are now implemented (see the follow-on delivery below). Actual host delivery, credential/origin policies, access modes, expiry and generalized orphan reconciliation remain. A saved draft does not complete publication.
+- A2/A3: the representative regression corpus now has 104 distinct diagrams across all 26 kinds. Deterministic optimization choices, performance baselines and real destination insertion/readability tests remain. Eighteen initial severe findings are small text at Docs placement, not hidden successes; quality evaluator/preset foundations do not prove all placement gates.
 - C3/A4: full privacy/accessibility review, actual touch/mobile-browser coverage and
   browser-matrix behavior. Current tests provide focused evidence, not certification.
-- Production: apply migrations 0007/0008, deploy, then explicitly enable publishing
+- Production: apply migrations 0007–0009, deploy, then explicitly enable publishing
   only after the applicable gates. **No production deploy or migration was made in
   this slice.** Existing production publishing availability is unchanged.
 - P1/P2 integrations: Google Docs add-on, Confluence macro, Notion-specific managed
@@ -107,3 +103,9 @@ C1/C2 delivery/security/dashboard gates above still apply.
 
 Final Go GPT-6 Luna review: no actionable findings; 10 focused tests and cloud
 typecheck passed. The implementation and documentation are saved in focused commits.
+
+## Publishing dashboard and quality follow-on — 2026-10-24
+
+Commits `b5c564c`, `dc6bdf8` and `063217b` add correct physical pt measurements, protected draft/snapshot metadata endpoints, local auth/routing hardening, and a responsive React publishing dashboard. Drafts explicitly remain unpublished; production publishing remains off. Current role checks, private cache keys, deleted-pin behavior and pending-form safety are covered by tests and a local browser smoke. See the [delivery ledger](09_PUBLISHING_DELIVERY_PROGRESS.md) for final verification and the [security follow-up](../docs/security/2026-10-24-prelaunch-review.md) for scoped findings and unresolved production checks.
+
+The corpus is a regression foundation, not a visual certification: 104 compile/render cases, four scenarios per kind, with a recorded initial 18 severe findings and 258 warnings. All severe findings are below-4pt text after fitting the full view to Docs width. Geometry-only direction probes improve the twelve layered-graph cases but do not prove a visual fix; original fixtures and thresholds remain unchanged. Read [corpus usage](../evals/quality-corpus/README.md) and [triage](../docs/quality-corpus-triage.md).

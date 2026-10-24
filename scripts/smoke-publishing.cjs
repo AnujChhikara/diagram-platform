@@ -1,0 +1,47 @@
+const { chromium }=require(process.env.DG_PLAYWRIGHT_MODULE || 'playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({headless:true,executablePath:process.env.DG_CHROMIUM_PATH});
+ try{
+  const base=process.env.DG_SMOKE_URL || 'http://127.0.0.1:8787';
+  const target=new URL(base);assert(target.protocol==='http:' && ['127.0.0.1','localhost'].includes(target.hostname) && target.pathname==='/', 'Use an isolated local Worker for this smoke test.');
+  const context=await browser.newContext({baseURL:base,viewport:{width:1280,height:900},colorScheme:'light'});
+  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await context.request.post('/auth/dev',{headers:{origin:base},form:{return:'/diagrams'}});
+  const r=await context.request.post('/api/diagrams',{headers:{origin:base},data:{name:`publishing-smoke-${Date.now()}.dg`,source:'flow "Publishing demo"\nstep a "Create"\nstep b "Review"\na -> b'}});assert(r.ok(),await r.text());
+  const diagram=await r.json(),path=`/diagrams/${diagram.id}/publishing`;
+  await page.goto(path);await page.getByRole('heading',{name:'Publishing demo',exact:true}).waitFor();
+  await page.getByRole('combobox',{name:'Destination',exact:true}).selectOption('github');
+  await page.getByRole('textbox',{name:/^Label/}).fill('Release guide');
+  await page.getByRole('button',{name:'Save draft',exact:true}).click();
+  await page.getByRole('heading',{name:'Release guide',exact:true}).waitFor();
+  await page.getByRole('textbox',{name:/^Label/}).fill('Frozen architecture');
+  await page.getByRole('radio',{name:/Frozen capture/}).check();
+  await page.getByRole('combobox',{name:'New capture theme',exact:true}).selectOption('dark');
+  await page.getByRole('button',{name:'Create private capture',exact:true}).click();
+  await page.getByRole('button',{name:'Save draft',exact:true}).waitFor();
+  await page.waitForFunction(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent==='Save draft');return b&&!b.disabled;});
+  await page.getByRole('button',{name:'Save draft',exact:true}).click();
+  await page.getByRole('heading',{name:'Frozen architecture',exact:true}).waitFor();
+  const body=await(await context.request.get(`/api/v1/diagrams/${diagram.id}/publications`)).json();assert.equal(body.drafts.length,2);assert(body.drafts.every(d=>d.published===false));
+  const frozen=body.drafts.find(d=>d.revisionPolicy==='pinned');assert(frozen.snapshotId);
+  const source=await(await context.request.get(`/api/diagrams/${diagram.id}`)).json();assert.equal(source.shared,false);
+  const out=require('node:path').resolve(__dirname,'../docs/product/references');
+  await page.screenshot({path:`${out}/publishing-desktop.png`,fullPage:true});
+  await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
+  await page.screenshot({path:`${out}/publishing-mobile.png`,fullPage:true});
+  const deletion=await context.request.delete(`/api/diagrams/${diagram.id}/snapshots/${frozen.snapshotId}`,{headers:{origin:base}});assert.equal(deletion.status(),204);
+  await page.reload();await page.getByText('Capture unavailable',{exact:true}).waitFor();
+  const card=page.locator('.publication-card').filter({has:page.getByRole('heading',{name:'Frozen architecture',exact:true})});
+  assert.equal(await card.getByRole('link',{name:'View diagram',exact:true}).count(),0);
+  await page.getByRole('button',{name:'Delete Release guide',exact:true}).click();
+  await page.getByRole('alertdialog').getByRole('button',{name:'Delete',exact:true}).click();
+  await page.getByRole('heading',{name:'Release guide',exact:true}).waitFor({state:'detached'});
+  const anonymous=await browser.newContext({baseURL:base});assert.equal((await anonymous.request.get(`/api/v1/diagrams/${diagram.id}/publications`)).status(),401);
+  assert.equal((await anonymous.request.get('/Editor',{maxRedirects:0})).status(),302);
+  assert.equal((await anonymous.request.get(`${base}//editor`,{maxRedirects:0})).status(),302);
+  assert.equal((await anonymous.request.post('/auth/dev',{headers:{origin:'https://attacker.test'},form:{return:'/editor'}})).status(),403);
+  assert.deepEqual(errors,[]);
+  console.log(JSON.stringify({passed:true,checks:['real authenticated dashboard','latest draft','private dark capture and pinned draft','no public sharing','390px overflow','deleted capture unavailable without latest fallback','accessible delete confirmation','anonymous API denial','private route spelling gates','cross-origin developer login blocked','no browser exceptions']}));
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
