@@ -1,4 +1,5 @@
 import { itemBounds, type BandItem, type Bounds, type LineItem, type Point, type Scene, type ShapeItem, type TextItem } from "@dg/layout";
+import { smallestTextPoints } from "./text-metrics.ts";
 
 export type Readability = {
   overlappingNodes: number;
@@ -8,6 +9,7 @@ export type Readability = {
   edgesThroughNodes: number;
   crossings: number;
   overlappingText: number;
+  /** Smallest non-title text in pt at Google Docs page width; 99 when the scene has no text. */
   smallestTextAtPageWidth: number;
   aspect: number;
   penalty: number;
@@ -16,6 +18,7 @@ export type Readability = {
 const BOX_ROLES = new Set(["node", "record", "c4", "member", "topic", "participant"]);
 const EDGE_ROLES = new Set(["edge"]);
 const DOCS_PAGE_WIDTH = 624;
+const NO_TEXT_POINTS = 99;
 export const READABLE_POINTS = 7;
 export const MAX_ASPECT = 5;
 const INSET = 4;
@@ -180,8 +183,8 @@ export function readability(scene: Scene): Readability {
   let overlappingText = 0;
   for (let i = 0; i < textBounds.length; i++) for (let j = i + 1; j < textBounds.length; j++) if (area(textBounds[i]!, textBounds[j]!) > TEXT_OVERLAP_AREA) overlappingText++;
 
-  const smallest = Math.min(...texts.map((text) => text.size), 99);
-  const smallestTextAtPageWidth = Math.round(smallest * Math.min(1, DOCS_PAGE_WIDTH / scene.width) * 10) / 10;
+  const smallestText = smallestTextPoints(scene, { width: DOCS_PAGE_WIDTH });
+  const smallestTextAtPageWidth = smallestText ?? NO_TEXT_POINTS;
   const aspect = Math.round((Math.max(scene.width, scene.height) / Math.max(1, Math.min(scene.width, scene.height))) * 10) / 10;
 
   const penalty =

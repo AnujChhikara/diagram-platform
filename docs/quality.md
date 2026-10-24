@@ -18,8 +18,8 @@ Exit codes follow the rest of the CLI: `0` means no errors, `1` means problems w
 |---|---|---|---|
 | `docs` | 624 px | — | Google Docs page content width |
 | `slides` | 960 px | 540 px | 16:9 presentation slide |
-| `a4` | 595 px | 842 px | A4 print/page |
-| `letter` | 612 px | 792 px | US Letter print/page |
+| `a4` | 650 px | 979 px | A4 portrait content area (794×1123 px page less 72 px margins) |
+| `letter` | 672 px | 912 px | US Letter portrait content area (816×1056 px page less 72 px margins) |
 | `confluence` | 760 px | — | Confluence full-width column |
 | `notion` | 708 px | — | Notion full-width page |
 | `github` | 860 px | — | GitHub README content width |
@@ -41,11 +41,23 @@ Categories:
 - **clipped-label**: text that extends past the scene edge (error)
 - **crossing**: edge/edge crossings
 - **whitespace**: very sparse or very dense use of the scene area
-- **font-size**: text that would be too small when scaled to the target width
+- **font-size**: text that would be too small when placed at the target size (see below)
 - **density**: many nodes in a small area
 - **contrast**: custom colours that fall below WCAG AA contrast under the chosen theme
 - **aspect-ratio**: diagrams that are very long and thin
 - **page-fitting**: diagrams wider or taller than the target page
+
+## Text size
+
+Text sizes are reported in points (pt) at the size they are placed on the destination. Scene text sizes are CSS px, so they convert with 1 pt = 4/3 CSS px (1 px = 0.75 pt, per [CSS absolute lengths](https://www.w3.org/TR/css-values-4/#absolute-lengths)). Examples: 12 px text at 1:1 is 9 pt; the same text in a diagram placed at half width is 4.5 pt.
+
+- The measurement ignores raster density. A 3× PNG does not make text larger on the page.
+- Diagrams are never upscaled. A scene smaller than the target keeps its natural size.
+- When a target has a height, the scene is also constrained by that height, so a tall diagram is measured at the scale that fits it.
+- Presets with margins are measured against the content area (page size less margins), not the page.
+- A scene without text (other than titles) produces no font-size finding or preview warning.
+
+Earlier versions reported CSS px values under a pt label, which overstated text size by 4/3. Scores and warnings for diagrams with small text can therefore drop after this correction; that is the corrected physical measurement, not a stricter threshold. Historical eval results are not rewritten.
 
 ## JSON output
 
@@ -58,7 +70,7 @@ Categories:
   "findings": [],
   "summary": { "errors": 0, "warnings": 0, "info": 0 },
   "target": { "name": "docs", "width": 624 },
-  "readability": { "smallestTextAtPageWidth": 14, "aspect": 1.2 }
+  "readability": { "smallestTextAtPageWidth": 10.5, "aspect": 1.2 }
 }
 ```
 

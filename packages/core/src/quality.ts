@@ -3,6 +3,7 @@ import { applyPalette, DARK, LIGHT, type Palette } from "@dg/render";
 import type { PaletteSpec } from "@dg/model";
 import { DOCS_PAGE_WIDTH_PX } from "./draw.ts";
 import { readability, READABILITY_POINTS } from "./readability.ts";
+import { smallestTextPoints } from "./text-metrics.ts";
 
 export type QualitySeverity = "error" | "warning" | "info";
 
@@ -55,11 +56,15 @@ export type QualityOptions = {
   theme?: "light" | "dark" | "both";
 };
 
+// Content area of the portrait print presets in presets.ts: page CSS px less 72px margins on each side.
+const A4_CONTENT = { width: 794 - 144, height: 1123 - 144 };
+const LETTER_CONTENT = { width: 816 - 144, height: 1056 - 144 };
+
 const TARGETS: Record<QualityTarget, { width: number; height?: number }> = {
   docs: { width: DOCS_PAGE_WIDTH_PX },
   slides: { width: 960, height: 540 },
-  a4: { width: 595, height: 842 },
-  letter: { width: 612, height: 792 },
+  a4: A4_CONTENT,
+  letter: LETTER_CONTENT,
   confluence: { width: 760 },
   notion: { width: 708 },
   github: { width: 860 },
@@ -432,17 +437,15 @@ function densityFindings(scene: Scene, handles: readonly Handle[]): QualityFindi
   return findings;
 }
 
-function fontSizeFindings(scene: Scene, targetWidth: number, minFont: number): QualityFinding[] {
+function fontSizeFindings(scene: Scene, box: { width: number; height?: number | undefined }, minFont: number): QualityFinding[] {
   const findings: QualityFinding[] = [];
-  const texts = scene.items.filter((item): item is TextItem => item.kind === "text" && item.role !== "title");
-  if (texts.length === 0) return findings;
-  const smallest = Math.min(...texts.map((text) => text.size));
-  const atTarget = Math.round(smallest * Math.min(1, targetWidth / scene.width) * 10) / 10;
-  if (atTarget < minFont) {
+  const atTarget = smallestTextPoints(scene, box);
+  if (atTarget !== undefined && atTarget < minFont) {
+    const placement = box.height === undefined ? `target width ${box.width}px` : `target ${box.width}×${box.height}px`;
     findings.push({
       severity: atTarget < 4 ? "error" : "warning",
       category: "font-size",
-      message: `smallest text is ${atTarget} pt at target width ${targetWidth}px (aim for ${minFont} pt or more)`,
+      message: `smallest text is ${atTarget} pt at ${placement} (aim for ${minFont} pt or more)`,
       suggestion: "shorten labels, switch direction, or split the diagram",
       bbox: { x: 0, y: 0, width: scene.width, height: scene.height },
     });
@@ -564,7 +567,7 @@ export function qualityReport(scene: Scene, colors: PaletteSpec | undefined = un
     ...edgeThroughNodeFindings(scene, handles),
     ...whitespaceFindings(scene, contentBounds(scene)),
     ...densityFindings(scene, handles),
-    ...fontSizeFindings(scene, targetWidth, minFont),
+    ...fontSizeFindings(scene, { width: targetWidth, height: targetHeight }, minFont),
     ...aspectRatioFindings(scene, maxAspect),
     ...pageFittingFindings(scene, targetWidth, targetHeight),
     ...contrastFindings(colors, theme),

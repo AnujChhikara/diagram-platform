@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compile, layout, qualityReport } from "../src/index.ts";
+import { findPreset, qualityPreview, resolvePreset } from "../src/presets.ts";
 import type { Scene, ShapeItem, TextItem } from "@dg/layout";
 
 const SIMPLE_FLOW = "flow\na -> b\n";
@@ -46,6 +47,34 @@ describe("quality report", () => {
     const report = qualityReport(scene);
     expect(report.readability.smallestTextAtPageWidth).toBeLessThan(7);
     expect(report.findings.some((f) => f.category === "font-size")).toBe(true);
+  });
+
+  it("reports font size in points at the target width and agrees with the export preview", async () => {
+    const scene: Scene = { width: 1248, height: 400, items: [textAt(10, 10, ["label"], 12)] };
+    const report = qualityReport(scene, undefined, { target: "docs" });
+    expect(report.readability.smallestTextAtPageWidth).toBe(4.5);
+    expect(report.findings.some((f) => f.category === "font-size" && f.message.includes("4.5 pt"))).toBe(true);
+    const preview = qualityPreview(scene, resolvePreset(findPreset("google-docs")!, "png"));
+    expect(preview.warnings.some((warning) => warning.includes("4.5 pt"))).toBe(true);
+  });
+
+  it("includes the target height when fitting text size", () => {
+    const scene: Scene = { width: 400, height: 1000, items: [textAt(10, 10, ["label"], 12)] };
+    const fitted = qualityReport(scene, undefined, { targetWidth: 1000, targetHeight: 500, minFont: 5 });
+    expect(fitted.findings.some((f) => f.category === "font-size" && f.message.includes("4.5 pt"))).toBe(true);
+    const width = qualityReport(scene, undefined, { targetWidth: 1000, minFont: 5 });
+    expect(width.findings.some((f) => f.category === "font-size")).toBe(false);
+  });
+
+  it("does not report font size for a scene without text", () => {
+    const report = qualityReport(emptyScene(1248, 400), undefined, { target: "docs" });
+    expect(report.findings.some((f) => f.category === "font-size")).toBe(false);
+    expect(report.readability.smallestTextAtPageWidth).toBe(99);
+  });
+
+  it("uses the portrait print content area for the a4 and letter targets", () => {
+    expect(qualityReport(emptyScene(10, 10), undefined, { target: "a4" }).target).toEqual({ name: "a4", width: 650, height: 979 });
+    expect(qualityReport(emptyScene(10, 10), undefined, { target: "letter" }).target).toEqual({ name: "letter", width: 672, height: 912 });
   });
 
   it("reports a thin aspect ratio", async () => {

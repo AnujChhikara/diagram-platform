@@ -142,6 +142,27 @@ describe("raster budget and quality preview", () => {
     expect(preview.warnings.some((warning) => warning.includes("smallest text"))).toBe(true);
   });
 
+  it("measures text in points, so 12 px at 1:1 is 9 pt rather than 12 pt", async () => {
+    const s = { ...(await scene()), width: 600, height: 400, items: [{ kind: "text" as const, role: "node-label" as const, x: 0, y: 0, lines: ["x"], size: 12, weight: "regular" as const, anchor: "start" as const }] };
+    const preview = qualityPreview(s, resolvePreset(findPreset("slides-16-9")!, "png", { scale: 1 }));
+    expect(preview.warnings.some((warning) => warning.includes("smallest text is 9 pt"))).toBe(true);
+  });
+
+  it("measures text against the print content area, not the page", async () => {
+    const s = { ...(await scene()), width: 800, height: 400, items: [{ kind: "text" as const, role: "node-label" as const, x: 0, y: 0, lines: ["x"], size: 14, weight: "regular" as const, anchor: "start" as const }] };
+    const preview = qualityPreview(s, resolvePreset(findPreset("a4-portrait")!, "pdf"));
+    expect(preview.warnings.some((warning) => warning.includes("smallest text is 8.5 pt"))).toBe(true);
+    const fullPage = resolvePreset(findPreset("a4-portrait")!, "pdf", { margins: { top: 0, right: 0, bottom: 0, left: 0 } });
+    const page = qualityPreview(s, fullPage);
+    expect(page.warnings.some((warning) => warning.includes("smallest text"))).toBe(false);
+  });
+
+  it("does not warn about text size for a scene without text", async () => {
+    const s = { ...(await scene()), width: 4000, height: 800, items: [] };
+    const preview = qualityPreview(s, resolvePreset(findPreset("confluence-narrow")!, "png"));
+    expect(preview.warnings.some((warning) => warning.includes("smallest text"))).toBe(false);
+  });
+
   it("warns about extreme aspect ratios", async () => {
     const s = await scene();
     const preset = findPreset("raw")!;

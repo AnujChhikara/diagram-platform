@@ -1,5 +1,6 @@
 import type { Scene } from "@dg/layout";
 import type { Theme } from "@dg/render";
+import { smallestTextPoints, type PlacementBox } from "./text-metrics.ts";
 
 export type ExportFormat = "svg" | "png" | "jpeg" | "pdf";
 
@@ -398,6 +399,15 @@ export function effectiveScale(scene: Scene, settings: ExportSettings): number {
   return Math.max(preset.minScale, Math.min(base, preset.maxScale));
 }
 
+/** The area content is placed into: the page size less margins. */
+function contentBox(settings: ExportSettings): PlacementBox {
+  const { margins } = settings;
+  return {
+    ...(settings.targetWidth === undefined ? {} : { width: settings.targetWidth - margins.left - margins.right }),
+    ...(settings.targetHeight === undefined ? {} : { height: settings.targetHeight - margins.top - margins.bottom }),
+  };
+}
+
 /** Build a quality preview for the resolved export settings. */
 export function qualityPreview(scene: Scene, settings: ExportSettings): ExportQualityPreview {
   const requestedScale = effectiveScale(scene, settings);
@@ -415,13 +425,11 @@ export function qualityPreview(scene: Scene, settings: ExportSettings): ExportQu
     );
   }
 
-  const texts = scene.items.filter((item): item is import("@dg/layout").TextItem => item.kind === "text" && item.role !== "title");
-  const smallest = texts.length > 0 ? Math.min(...texts.map((text) => text.size)) : 12;
-  const targetWidth = settings.targetWidth ?? scene.width;
-  const smallestAtTarget = Math.round(smallest * Math.min(1, targetWidth / scene.width) * 10) / 10;
-  if (smallestAtTarget < settings.preset.minTextSize) {
+  const box = contentBox(settings);
+  const smallestAtTarget = smallestTextPoints(scene, box);
+  if (smallestAtTarget !== undefined && smallestAtTarget < settings.preset.minTextSize) {
     warnings.push(
-      `smallest text is ${smallestAtTarget} pt at ${settings.preset.name} width (aim for ${settings.preset.minTextSize} pt or more)`,
+      `smallest text is ${smallestAtTarget} pt at ${settings.preset.name} content width (aim for ${settings.preset.minTextSize} pt or more)`,
     );
   }
 
@@ -430,8 +438,8 @@ export function qualityPreview(scene: Scene, settings: ExportSettings): ExportQu
     warnings.push(`diagram is ${aspect.toFixed(1)}:1, a thin strip on a page; consider splitting it`);
   }
 
-  if (settings.targetWidth !== undefined && scene.width > settings.targetWidth) {
-    warnings.push(`diagram width (${scene.width}px) exceeds ${settings.preset.name} target width (${settings.targetWidth}px)`);
+  if (box.width !== undefined && scene.width > box.width) {
+    warnings.push(`diagram width (${scene.width}px) exceeds ${settings.preset.name} content width (${box.width}px)`);
   }
 
   return {
