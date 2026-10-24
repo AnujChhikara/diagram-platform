@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./source": "./src/source.ts"
+    "./source": "./src/source.ts",
+    "./source-limits": "./src/source-limits.ts"
   },
   "dependencies": {
     "@dg/fonts": "workspace:*",

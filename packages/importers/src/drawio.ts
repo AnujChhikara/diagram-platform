@@ -16,11 +16,19 @@ type Cell = {
 };
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const DRAWIO_MAX_BYTES = 2 * 1024 * 1024;
+const DRAWIO_TOO_LARGE = "the draw.io diagram is larger than 2 MiB; split it into smaller pages";
 
 function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (match, code: string) => {
-    if (code.startsWith("#x") || code.startsWith("#X")) return String.fromCodePoint(Number.parseInt(code.slice(2), 16));
-    if (code.startsWith("#")) return String.fromCodePoint(Number(code.slice(1)));
+    if (code.startsWith("#x") || code.startsWith("#X")) {
+      const value = Number.parseInt(code.slice(2), 16);
+      return value <= 0x10ffff ? String.fromCodePoint(value) : match;
+    }
+    if (code.startsWith("#")) {
+      const value = Number(code.slice(1));
+      return value <= 0x10ffff ? String.fromCodePoint(value) : match;
+    }
     return ENTITIES[code.toLowerCase()] ?? match;
   });
 }
@@ -56,10 +64,24 @@ function parseStyle(style: string): { map: Map<string, string>; shape: string } 
   return { map, shape: map.get("shape") ?? shape };
 }
 
+function isInflateLimit(error: unknown): boolean {
+  if ((error as { code?: string }).code === "ERR_BUFFER_TOO_LARGE") return true;
+  // workerd reports the maxOutputLength cap as a RangeError with no code
+  return error instanceof RangeError && (error as { code?: string }).code === undefined && error.message === "Memory limit exceeded";
+}
+
 function decompress(text: string): string {
   const bytes = Buffer.from(text.trim(), "base64");
+  let encoded: string;
   try {
-    return decodeURIComponent(inflateRawSync(bytes).toString("latin1"));
+    // draw.io percent-encodes the XML, which can take three bytes per decoded byte
+    encoded = inflateRawSync(bytes, { maxOutputLength: DRAWIO_MAX_BYTES * 3 }).toString("latin1");
+  } catch (error) {
+    if (isInflateLimit(error)) throw new ImportError(DRAWIO_TOO_LARGE);
+    throw new ImportError("could not decompress this draw.io diagram");
+  }
+  try {
+    return decodeURIComponent(encoded);
   } catch {
     throw new ImportError("could not decompress this draw.io diagram");
   }
@@ -184,6 +206,7 @@ export type DrawioOptions = { keepPositions?: boolean };
 export function importDrawio(xml: string, options: DrawioOptions = {}): ImportResult {
   const notes = new Notes();
   const model = graphModel(xml, notes);
+  if (Buffer.byteLength(model, "utf8") > DRAWIO_MAX_BYTES) throw new ImportError(DRAWIO_TOO_LARGE);
   const all = cells(model);
   const byId = new Map(all.map((cell) => [cell.id, cell]));
   const roots = new Set(all.filter((cell) => !cell.vertex && !cell.edge).map((cell) => cell.id));
