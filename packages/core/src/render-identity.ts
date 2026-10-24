@@ -9,7 +9,7 @@ const encoder = new TextEncoder();
  * render identity, so old cached renders are not reused across renderer
  * revisions.
  */
-export const RENDERER_VERSION = "1";
+export const RENDERER_VERSION = "2";
 
 export type RenderIdentity = {
   /** Diagram identifier; omitted for ad-hoc /api/render requests. */

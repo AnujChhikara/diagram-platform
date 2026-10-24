@@ -8,7 +8,7 @@ Baseline: f885a2e. Existing main checkout and focused GitHub pushes remain autho
 
 | Phase | Status | Exit evidence |
 |---|---|---|
-| 1. Readability and deterministic optimization | In progress: bounded shared optimizer | Unchanged semantic corpus; measured improvement without relaxed thresholds; inspected outputs; API/UI/agent access and truthful unresolved cases |
+| 1. Readability and deterministic optimization | In progress: reviewed shared optimizer complete; tree repair under review; user-facing integration pending | Unchanged semantic corpus; measured improvement without relaxed thresholds; inspected outputs; API/UI/agent access and truthful unresolved cases |
 | 2. Managed publishing/private access | Pending | Delivery lifecycle, ACL/revocation, secure credential boundaries, retries and stale state; no draft presented as published |
 | 3. Destination validation/first integration | Pending | Real host samples and refresh/repair evidence; any necessary OAuth/install decisions made explicitly |
 | 4. Release review | Pending | Accessibility, performance, security, operations/restore evidence; release gates resolved |
@@ -27,3 +27,7 @@ Implement a bounded core API that evaluates baseline plus eligible alternate gra
 ## Task 2: publishing gap assessment
 
 Read-only audit against C1/C2/C3 and PUB-03..05/10; identify smallest real vertical delivery slice, safe private-host auth and revocation design, unresolved provider prerequisites, and exact tests/schema work. Recommendations are not implementation or completion evidence.
+
+## Task 3: compact file-tree readability
+
+Ruling: the optimizer preserves default layouts, but a separately reviewed tree-only renderer improvement is authorized by phase1's readability goal. Use a compact outline for tree; preserve every node/parent relation/label/style and leave WBS/orgchart unchanged. Source/language semantics remain unchanged. Version the renderer output change. Before captures exist for all four tree cases under /tmp/dg-tree-before. Do not rewrite baseline files before controller visual review; then record only reviewed tree/output-version differences, never lower thresholds or remove corpus cases.

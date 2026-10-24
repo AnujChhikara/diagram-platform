@@ -1,6 +1,6 @@
 {
   "schema": "dg.quality-corpus-baseline/1",
-  "rendererVersion": "1",
+  "rendererVersion": "2",
   "cases": {
     "architecture/baseline-order-path": {
       "severe": 0,
@@ -621,30 +621,30 @@
     "tree/baseline-project": {
       "severe": 0,
       "warnings": 0,
-      "score": 100,
+      "score": 99,
       "semanticHash": "5a6e43d5fb0fc973bac45742ec77dfed5da76c280922626cdcdb4a3bbea4d76b",
-      "svgHash": "844252d0cd280b7096035ea0217d2b2b69a62dd0a153cfbe2767d5313f6effd5"
+      "svgHash": "c3e9111f852e2b24c617da43c5488f2c16ea1e12b9020ffe831efd17f03bc80c"
     },
     "tree/dense-two-levels": {
-      "severe": 1,
-      "warnings": 2,
-      "score": 71,
+      "severe": 0,
+      "warnings": 1,
+      "score": 92,
       "semanticHash": "40674a09da88b1e0830820f733b92043451decc2e9b0ae50cce781db3d47907d",
-      "svgHash": "e1c41ffea107c732ab428dfc2051e481464866e18417cd93182d6d69ed77a795"
+      "svgHash": "3ff9fe990e8c6ea4e10b6f346983eacffa936ee4ecabb2bb1198af9bf223791a"
     },
     "tree/long-labels-files": {
       "severe": 0,
-      "warnings": 2,
-      "score": 86,
+      "warnings": 0,
+      "score": 100,
       "semanticHash": "4008a03be24329281649c9697581bd83de1fa66d5fa851529c6b2491663f93da",
-      "svgHash": "da25996862d98d836ef97c6710908bc5b500812e681eebf26696ce7d0ac4634e"
+      "svgHash": "53cc1799cf580fb5b46e898b2c6914ea1680239a502ca2cb5f4755d42e4a9502"
     },
     "tree/structure-deep-nesting": {
       "severe": 0,
       "warnings": 0,
       "score": 100,
       "semanticHash": "4e7eb9fa74d68db8d158f76bb370fc8efa4bdee6d9e17a56741adf29e56578a0",
-      "svgHash": "0dc9c0a1b807c62d0b162fc310c57bc738e31a552c70e42fbc924c22bd52e627"
+      "svgHash": "6c639f910efe85da006921f544e8e50a410cbdde2f45477b7bc10c4da43eb4e1"
     },
     "usecase/baseline-checkout": {
       "severe": 0,

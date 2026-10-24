@@ -1,6 +1,6 @@
 import { encodeSource } from "@dg/export/source";
 import { KINDS, type PaletteSpec } from "@dg/model";
-import { layoutBoard, layoutPlot, layoutGit, layoutGantt, layoutGraph, layoutLanes, layoutMindmap, layoutOrgChart, layoutQuadrant, layoutSankey, layoutSequence, layoutTimeline, layoutVenn, type Scene } from "@dg/layout";
+import { layoutBoard, layoutPlot, layoutGit, layoutGantt, layoutGraph, layoutLanes, layoutMindmap, layoutOrgChart, layoutQuadrant, layoutSankey, layoutSequence, layoutTimeline, layoutTreeOutline, layoutVenn, type Scene } from "@dg/layout";
 import type { Compiled } from "./workspace.ts";
 import { renderSvg, type PaletteOverride, type Theme } from "@dg/render";
 
@@ -23,7 +23,7 @@ export async function layout(compiled: Compiled): Promise<Scene> {
   if (engine === "gantt") return layoutGantt(doc);
   if (engine === "lanes") return layoutLanes(doc);
   if (engine === "timeline") return layoutTimeline(doc);
-  if (engine === "hierarchy") return layoutOrgChart(doc);
+  if (engine === "hierarchy") return doc.kind === "tree" ? layoutTreeOutline(doc) : layoutOrgChart(doc);
   if (engine === "orgchart") return layoutOrgChart(doc);
   if (engine === "quadrant") return layoutQuadrant(doc);
   if (engine === "sankey") return layoutSankey(doc);

@@ -7,6 +7,7 @@ export { recordSize } from "./records.ts";
 export { layoutLanes } from "./lanes.ts";
 export { layoutTimeline, periods } from "./timeline.ts";
 export { layoutOrgChart, splitMember } from "./orgchart.ts";
+export { layoutTreeOutline } from "./outline.ts";
 export { c4Size, c4Variant } from "./c4.ts";
 export { layoutQuadrant } from "./quadrant.ts";
 export { formatAmount, layoutSankey, sankeyColumns } from "./sankey.ts";
