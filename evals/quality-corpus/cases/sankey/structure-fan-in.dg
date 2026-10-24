@@ -1,0 +1,11 @@
+sankey "Three sources into one pipeline"
+unit GB
+Search -> Storage: 120
+Email -> Storage: 85
+Uploads -> Storage: 230
+Storage -> Indexing: 300
+Storage -> Archive: 90
+Storage -> Deleted: 45
+Indexing -> Search index: 210
+Indexing -> Rejected: 40
+Archive -> Cold tier: 90

@@ -1,0 +1,12 @@
+wbs "Product launch with long deliverable names"
+
+item launch "Public launch of the diagram platform with partner onboarding" {
+  item build "Build the publishing workflow for Google Docs, Confluence and Notion exports" {
+    item api "Harden the publication API with permission-checked draft registry"
+    item ui "Publish the shared viewer and embeddable editor surfaces for review"
+  }
+  item evidence "Gather release evidence for security, privacy and accessibility reviews" {
+    item audit "Complete the third-party security review and remediate findings"
+  }
+  item launch_day "Announce the release, monitor rollout and run the support rota"
+}

@@ -1,0 +1,11 @@
+tree "Monorepo layout with long file names"
+
+item root "packages" {
+  item core "core-diagram-compilation-and-layout-engine" {
+    item quality "quality-corpus-regression-report.ts"
+    item readab "readability-measurement-in-physical-points.ts"
+  }
+  item render "render-svg-and-raster-output-pipeline" {
+    item svg "svg-source-free-rendering-options.ts"
+  }
+}

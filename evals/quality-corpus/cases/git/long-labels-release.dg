@@ -1,0 +1,9 @@
+git "Release with long commit messages"
+
+branch main "Main"
+branch feature "Feature: checkout redesign"
+commit c1 "Initial import of the storefront project with the design system" branch=main
+commit c2 "Start the checkout redesign spike with the new address form" branch=feature parent=c1
+commit c3 "Main: fix currency rounding in the order summary totals" branch=main
+commit c4 "Feature: add tax lines, delivery windows and gift message fields" branch=feature
+commit c5 "Merge the checkout redesign into main after review" branch=main merge=c4 tag=v2.4.0

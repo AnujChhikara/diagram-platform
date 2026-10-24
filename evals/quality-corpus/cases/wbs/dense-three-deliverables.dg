@@ -1,0 +1,30 @@
+wbs "Release"
+
+item release "Release" {
+  item build "Build" {
+    item api "API" {
+      item auth "Auth"
+      item store "Storage"
+      item export "Export"
+      item quota "Quotas"
+    }
+    item ui "Web app" {
+      item editor "Editor"
+      item viewer "Viewer"
+      item share "Sharing"
+      item settings "Settings"
+    }
+  }
+  item test "Test" {
+    item unit "Unit tests"
+    item e2e "End-to-end tests"
+    item perf "Performance checks"
+    item a11y "Accessibility checks"
+  }
+  item launch "Launch" {
+    item docs "Documentation"
+    item support "Support rota"
+    item comms "Announcement"
+    item monitor "Monitoring"
+  }
+}

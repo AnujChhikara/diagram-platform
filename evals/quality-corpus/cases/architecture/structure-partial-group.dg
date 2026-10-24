@@ -1,0 +1,4 @@
+architecture "Core services with part of the edge"
+use ../../models/commerce.dg
+direction down
+show gw, orders, catalog, pg

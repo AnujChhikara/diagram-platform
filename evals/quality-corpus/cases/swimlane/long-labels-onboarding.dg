@@ -1,0 +1,23 @@
+swimlane "Employee onboarding with long step names"
+
+lane hr "People team" {
+  start hire "Offer accepted and the new hire record is created in the HR system"
+  step contract "Send the employment contract for electronic signature"
+}
+lane it "IT operations" {
+  step accounts "Create the identity account, mailbox and device assignment"
+  decision access "Does the role need elevated access to production systems?"
+  step approve "Request elevated access approval from the system owner"
+}
+lane manager "Hiring manager" {
+  step plan "Prepare the first-week plan with goals and buddy assignment"
+  end ready "Employee is productive and has completed the first-week plan"
+}
+
+hire -> contract
+contract -> accounts
+accounts -> access
+access -> approve "yes"
+access -> plan "no"
+approve -> plan
+plan -> ready

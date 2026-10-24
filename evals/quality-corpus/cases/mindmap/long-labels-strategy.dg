@@ -1,0 +1,11 @@
+mindmap "Product strategy with long topic names"
+Platform strategy for the next two years
+  Make every diagram explainable in plain language before it is exported
+    Each layout note links back to the exact source line that caused it
+    Quality reports separate severe findings from advisory warnings
+  Make publishing trustworthy across Google Docs, Confluence and Notion
+    Permission checks run before any draft is created or updated
+    Exports keep the source so a reviewer can reproduce the picture
+  Make agents useful without making them unsafe
+    Agents propose edits as validated patches rather than free text
+    Every agent-generated file carries provenance and a review step

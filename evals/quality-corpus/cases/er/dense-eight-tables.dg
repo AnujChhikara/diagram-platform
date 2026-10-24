@@ -1,0 +1,58 @@
+er "E-commerce data model"
+
+table customers "Customers" {
+  id uuid pk
+  email text uk
+  created_at timestamptz
+}
+table addresses "Addresses" {
+  id uuid pk
+  customer_id uuid fk
+  line1 text
+  city text
+  postcode text
+  country char null
+}
+table orders "Orders" {
+  id uuid pk
+  customer_id uuid fk
+  address_id uuid fk
+  status text
+  total_cents bigint
+}
+table order_lines "Order lines" {
+  id uuid pk
+  order_id uuid fk
+  sku text fk
+  quantity int
+}
+table products "Products" {
+  sku text pk
+  title text
+  price_cents bigint
+}
+table inventory "Inventory" {
+  sku text pk fk
+  warehouse_id uuid pk fk
+  on_hand int
+}
+table warehouses "Warehouses" {
+  id uuid pk
+  name text
+}
+table payments "Payments" {
+  id uuid pk
+  order_id uuid fk
+  provider text
+  amount_cents bigint
+  captured_at timestamptz null
+}
+
+customers ||--o{ addresses "lives at"
+customers ||--o{ orders "places"
+addresses ||--o{ orders "ships to"
+orders ||--|{ order_lines "contains"
+products ||--o{ order_lines "sold as"
+products ||--o{ inventory "stocked as"
+warehouses ||--o{ inventory "holds"
+orders ||--o{ payments "paid by"

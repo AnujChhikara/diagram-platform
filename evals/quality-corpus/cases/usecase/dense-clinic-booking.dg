@@ -1,0 +1,41 @@
+usecase "Clinic booking system"
+
+person patient "Patient"
+person nurse "Nurse"
+person admin "Administrator"
+person insurer "Insurance provider"
+boundary booking "Appointment booking" {
+  usecase search "Search open slots"
+  usecase book "Book appointment"
+  usecase move "Reschedule appointment"
+  usecase cancel "Cancel appointment"
+  usecase remind "Send reminder"
+  usecase login "Sign in"
+}
+boundary clinical "Clinical records" {
+  usecase notes "Write visit notes"
+  usecase rx "Prescribe medication"
+  usecase triage "Triage waiting list"
+}
+boundary billing "Billing" {
+  usecase claim "Submit insurance claim"
+  usecase invoice "Issue invoice"
+}
+
+patient -> search
+patient -> book
+patient -> move
+patient -> cancel
+nurse -> triage
+nurse -> notes
+nurse -> rx
+admin -> remind
+insurer -> claim
+book --> login "include"
+move --> login "include"
+book --> search "include"
+move --> book "extend"
+cancel --> remind "extend"
+notes --> login "include"
+rx --> notes "include"
+claim --> invoice "include"

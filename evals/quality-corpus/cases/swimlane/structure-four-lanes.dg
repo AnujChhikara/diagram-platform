@@ -1,0 +1,30 @@
+swimlane "Incident response across four teams"
+
+lane alert "Monitoring" {
+  start fire "Alert fires"
+  decision sev "Customer impact?"
+}
+lane oncall "On-call engineer" {
+  step triage "Triage and assign severity"
+  step mitigate "Mitigate with rollback or feature flag"
+  decision fixed "Service restored?"
+}
+lane comms "Communications" {
+  step status "Post status page update"
+  step page "Page the incident commander"
+}
+lane eng "Engineering" {
+  step rca "Root cause analysis"
+  end close "Postmortem published"
+}
+
+fire -> sev
+sev -> triage "yes"
+sev -> status "no"
+triage -> page
+page -> mitigate
+mitigate -> fixed
+fixed -> status "yes"
+fixed -> page "no"
+status -> rca
+rca -> close

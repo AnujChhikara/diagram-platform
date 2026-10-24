@@ -1,0 +1,15 @@
+quadrant "Points on and near the midlines"
+x-axis Low risk -> High risk
+y-axis Low reach -> High reach
+top-left Watch closely
+top-right Act now
+bottom-left Ignore
+bottom-right Contain
+
+Corner low: 0, 0
+Corner high: 1, 1
+Near middle left: 0.45, 0.55
+Near middle right: 0.55, 0.45
+Top edge: 0.2, 1
+Right edge: 1, 0.2
+Centre-ish: 0.46, 0.46

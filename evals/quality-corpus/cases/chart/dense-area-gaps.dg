@@ -1,0 +1,9 @@
+chart "Monthly active users by plan"
+
+plot area
+categories ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+x-axis "Month"
+y-axis "Active users"
+series free "Free" [1200,1350,1500,1580,1700,null,1900,2100,2200,2250,2400,2600]
+series pro "Pro" [300,320,null,350,370,400,420,455,470,500,520,560]
+series team "Team" [80,95,110,120,140,150,160,175,null,200,215,230]

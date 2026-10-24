@@ -1,0 +1,31 @@
+dfd "Order processing data flows"
+
+external buyer "Buyer"
+external seller "Seller"
+external carrier "Carrier"
+trust web "Web tier" {
+  process catalog "Browse catalog"
+  process cart "Manage cart"
+  process checkout "Checkout"
+}
+trust back "Back office" {
+  process orders "Order management"
+  process stock "Stock control"
+  process invoice "Invoicing"
+  store orderdb "Orders store"
+  store stockdb "Stock store"
+}
+
+buyer -> catalog "Search queries"
+catalog -> buyer "Product data"
+buyer -> cart "Items"
+cart -> checkout "Basket"
+checkout -> orders "Order request"
+orders -> orderdb "Order record"
+orders -> stock "Reserve stock"
+stock -> stockdb "Stock levels"
+orders -> invoice "Order totals"
+invoice -> buyer "Invoice PDF"
+orders -> carrier "Shipping request"
+carrier -> orders "Tracking number"
+seller -> stock "Restock delivery"

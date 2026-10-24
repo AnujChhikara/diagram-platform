@@ -1,0 +1,36 @@
+class "Vehicle hierarchy"
+direction down
+
+abstract Vehicle {
+  +wheels: int
+  +start(): void
+}
+interface Electric {
+  +charge(kwh: number): void
+}
+class Car {
+  +doors: int
+}
+class Truck {
+  +payloadKg: int
+}
+class ElectricCar {
+  +range: number
+}
+class Engine {
+  +power: int
+}
+enum FuelType {
+  Petrol
+  Diesel
+  Electric
+}
+
+Car --|> Vehicle
+Truck --|> Vehicle
+ElectricCar --|> Car
+ElectricCar ..|> Electric
+Car *-- Engine
+Car o-- FuelType "fuel"
+Truck --> Engine "powered by"
+Vehicle ..> FuelType

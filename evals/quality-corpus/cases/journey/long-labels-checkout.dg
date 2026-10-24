@@ -1,0 +1,13 @@
+journey "Checkout with long action names"
+
+stage discover "Discover products and compare the options available" {
+  action search "Search the catalogue using natural language phrases" actor=Shopper score=3
+  action filter "Filter results by availability, price range and delivery date" actor=Shopper score=2
+}
+stage decide "Decide whether the item is worth buying for this household" {
+  action compare "Compare the shortlisted product specifications side by side" actor=Shopper score=2
+  action read "Read verified reviews from customers who bought the same model" actor=Shopper score=4
+}
+stage pay "Pay and confirm the order details" {
+  action confirm "Confirm the delivery address and the payment method" actor=Shopper score=3
+}

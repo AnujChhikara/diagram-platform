@@ -1,0 +1,16 @@
+gantt "Mixed units and a fixed date"
+start 2026-10-26
+
+section Prepare
+task legal "Contract review" 2w
+task vendor "Vendor selection" 10d after legal
+
+section Pilot
+task pilot "Pilot with three teams" 3w after vendor
+task fix "Fix pilot findings" 1w after pilot
+milestone gate "Go or no-go decision" on 2026-12-18
+
+section Rollout
+task wave1 "Wave one" 2w after gate
+task wave2 "Wave two" 2w after wave1
+milestone complete "Rollout complete" after wave2

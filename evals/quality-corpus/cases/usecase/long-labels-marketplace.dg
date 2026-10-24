@@ -1,0 +1,18 @@
+usecase "Marketplace checkout with long capability names"
+
+person buyer "Registered buyer with a saved payment method"
+person guest "Guest shopper paying without an account"
+person fraud "Fraud review analyst working the manual queue"
+boundary shop "Online marketplace checkout service" {
+  usecase pay "Authorise and capture the card payment for the order"
+  usecase auth "Authenticate a returning customer with a one-time code"
+  usecase addr "Validate and normalise the shipping address against the postal database"
+  usecase tax "Calculate sales tax for the destination jurisdiction"
+}
+
+buyer -> pay
+guest -> pay
+fraud -> pay
+pay --> auth "include"
+pay --> tax "include"
+addr --> pay "extend"

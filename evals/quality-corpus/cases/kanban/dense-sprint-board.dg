@@ -1,0 +1,26 @@
+kanban "Sprint 14 board"
+
+column backlog "Backlog" {
+  card b1 "Add CSV import for contacts" owner=Mia priority=low
+  card b2 "Dark mode for exports" owner=Sam priority=low
+  card b3 "Audit trail for admin actions" owner=Lee priority=normal
+}
+column ready "Ready" {
+  card r1 "Search across shared folders" owner=Ana priority=high
+  card r2 "Retry failed webhook deliveries" owner=Omar priority=high
+}
+column doing "In progress" {
+  card d1 "Rewrite the layout cache" owner=Anuj priority=high
+  card d2 "Billing address validation" owner=Mia priority=normal
+  card d3 "Keyboard shortcuts for the editor" owner=Sam priority=normal
+  card d4 "Upgrade the PDF exporter" owner=Lee priority=normal
+}
+column review "In review" {
+  card v1 "Invite links with expiry" owner=Ana priority=normal
+  card v2 "Rate limit public API" owner=Omar priority=high
+  card v3 "Session timeout settings" owner=Anuj priority=low
+}
+column done "Done" {
+  card x1 "Single sign-on for teams" owner=Lee priority=high
+  card x2 "Fix export fonts on Windows" owner=Mia priority=normal
+}

@@ -1,0 +1,22 @@
+dfd "Admin access across trust zones"
+
+external admin "Administrator laptop"
+external auditor "External auditor"
+trust corp "Corporate network" {
+  process console "Admin console"
+  process approve "Approve privileged change"
+}
+trust prod "Production network" {
+  process deploy "Deploy change"
+  store secrets "Secrets vault"
+  store audit "Audit log"
+}
+
+admin -> console "Change request"
+console -> approve "Change for approval"
+approve -> deploy "Approved change"
+approve -> console "Approval result"
+deploy -> secrets "Read credentials"
+deploy -> audit "Write audit event"
+auditor -> deploy "Export request"
+deploy -> auditor "Audit report"

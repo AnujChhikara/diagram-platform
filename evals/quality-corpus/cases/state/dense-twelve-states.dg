@@ -1,0 +1,18 @@
+state "Shipment lifecycle"
+
+[*] -> created
+created -> picking: release to warehouse
+picking -> packed: all lines picked
+picking -> short: stock missing
+short -> picking: stock found
+short -> cancelled: customer declines
+packed -> labelled: label printed
+labelled -> collected: carrier scan
+collected -> transit: departed hub
+transit -> delivered: delivered
+transit -> exception: damaged or lost
+exception -> transit: reshipped
+exception -> returned: return to sender
+delivered -> [*]
+returned -> [*]
+cancelled -> [*]

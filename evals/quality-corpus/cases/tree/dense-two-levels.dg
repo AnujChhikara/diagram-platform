@@ -1,0 +1,49 @@
+tree "Repository"
+
+item root "repo" {
+  item apps "apps" {
+    item web "web" {
+      item web_src "src"
+      item web_test "test"
+      item web_public "public"
+      item web_config "vite.config.ts"
+    }
+    item cloud "cloud" {
+      item cloud_src "src"
+      item cloud_test "test"
+      item cloud_wrangler "wrangler.toml"
+      item cloud_spa "spa.ts"
+    }
+  }
+  item packages "packages" {
+    item core "core" {
+      item core_src "src"
+      item core_test "test"
+      item core_pkg "package.json"
+      item core_nm "node_modules"
+    }
+    item render "render" {
+      item render_src "src"
+      item render_pkg "package.json"
+    }
+    item layout "layout" {
+      item layout_src "src"
+      item layout_pkg "package.json"
+    }
+    item model "model" {
+      item model_src "src"
+      item model_pkg "package.json"
+    }
+  }
+  item docs "docs" {
+    item product "product"
+    item security "security"
+    item v1 "v1"
+  }
+  item scripts "scripts" {
+    item build "build-reference.ts"
+    item eval "eval-agents.ts"
+    item render_ex "render-example.ts"
+    item smoke "smoke-v1-viewer.cjs"
+  }
+}

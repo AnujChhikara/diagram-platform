@@ -1,0 +1,18 @@
+deployment "Production region with long resource names"
+
+environment prod "Production (eu-west-1 primary region)" {
+  host edge "Cloudflare edge network with regional caches" {
+    instance web "Customer-facing web application worker" tech=TypeScript
+  }
+  host app "Kubernetes application node pool for checkout and billing" {
+    instance checkout "Checkout service with payment orchestration" tech=Go
+    instance billing "Billing reconciliation service" tech=Python
+  }
+}
+store db "Primary relational database cluster"
+external pay "Card processor (external payments API)"
+
+web -> checkout "HTTPS"
+checkout -> db "SQL over TLS"
+billing -> db "nightly batch"
+checkout -> pay "card charges"

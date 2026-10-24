@@ -1,0 +1,12 @@
+quadrant "Roadmap candidates with long labels"
+x-axis Low engineering cost -> High engineering cost
+y-axis Low customer value -> High customer value
+top-left Do first: cheap and valuable
+top-right Plan carefully: expensive but valuable
+bottom-left Reconsider later: cheap with little value
+bottom-right Avoid for now: expensive with little value
+
+Keyboard navigation for every diagram editor control: 0.2, 0.8
+Offline viewing of previously published diagrams in the browser: 0.7, 0.85
+Localised number formats for chart axis labels: 0.15, 0.3
+Custom font upload for enterprise brand guidelines: 0.8, 0.25

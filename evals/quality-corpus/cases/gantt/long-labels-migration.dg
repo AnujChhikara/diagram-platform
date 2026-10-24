@@ -1,0 +1,16 @@
+gantt "Data platform migration with long task names"
+start 2026-12-01
+
+section Discovery
+task inventory "Inventory every legacy reporting job and the teams that depend on it" 6d
+task risks "Score each dependency for data residency and retention risk" 4d after inventory
+
+section Build
+task mirror "Stand up the change-data-capture mirror for the transactional database" 10d after risks
+task backfill "Backfill two years of history into the new warehouse with reconciliation checks" 8d after mirror
+task parity "Run dual reporting and compare totals with the finance close team" 5d after backfill
+
+section Cutover
+milestone freeze "Freeze schema changes for the reporting window" after parity
+task switch "Switch dashboards and scheduled exports to the new warehouse" 3d after freeze
+milestone done "Legacy warehouse read-only and archived" after switch

@@ -1,0 +1,35 @@
+mindmap "Diagram platform roadmap"
+Roadmap
+  Language
+    Typed model
+    Errors with fixes
+    Canonical format
+    Imports and use
+    Colour palettes
+    Layout pins
+  Diagrams
+    Sequence
+    Flow
+    Architecture
+    Data and classes
+    Mind maps
+    Gantt plans
+  Exports
+    Google Docs
+    GitHub and GitLab
+    SVG and PNG
+    PDF
+    Notion
+    Confluence
+  Agents
+    MCP server
+    Patch operations
+    Eval harness
+    Skills catalogue
+    Review workflow
+    Usage limits
+  Quality
+    Layout notes
+    Readability floor
+    Visual regression
+    Accessibility checks

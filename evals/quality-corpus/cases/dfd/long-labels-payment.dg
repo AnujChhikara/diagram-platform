@@ -1,0 +1,19 @@
+dfd "Payment authorisation with long labels"
+
+external customer "Customer using a mobile browser"
+trust edge "Public edge trust boundary" {
+  process validate "Validate and normalise the submitted payment form"
+  process ratelimit "Apply per-customer rate limiting to the request"
+}
+trust core "Internal payment trust boundary" {
+  process authorise "Request authorisation from the acquiring bank"
+  store ledger "Ledger of settled and pending transactions"
+}
+external bank "Acquiring bank gateway (external)"
+
+customer -> validate "Card number, expiry and billing postcode"
+validate -> ratelimit "Validated payment request payload"
+ratelimit -> authorise "Rate-limited request with session token"
+authorise -> bank "ISO 8583 authorisation message"
+bank -> authorise "Approval or decline code"
+authorise -> ledger "Write pending transaction record"

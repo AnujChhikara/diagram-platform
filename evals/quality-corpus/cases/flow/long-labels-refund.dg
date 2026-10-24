@@ -1,0 +1,20 @@
+flow "Refund request handling with long decision questions"
+direction down
+
+start req "Customer submits a refund request through the help centre form"
+decision eligible "Was the item bought within the 30-day return window and is it unused?"
+decision fraud "Does the refund match a known fraud pattern on the account or card?"
+step review "Ask a support agent to review the order history and the attached photos"
+step refund "Issue the refund automatically to the original payment method"
+step deny "Send the customer the policy explanation and alternatives"
+end done "Customer notified of the outcome and the expected timing"
+
+req -> eligible
+eligible -> fraud "yes"
+eligible -> deny "no"
+fraud -> review "no"
+fraud -> deny "yes"
+review -> refund "approved"
+review -> deny "rejected"
+refund -> done
+deny -> done

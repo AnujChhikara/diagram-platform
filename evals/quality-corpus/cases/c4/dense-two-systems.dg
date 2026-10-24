@@ -1,0 +1,35 @@
+c4 "Two systems and their containers"
+
+person customer "Customer" desc="Uses the storefront"
+person staff "Staff" desc="Runs fulfilment"
+boundary store "Storefront system" {
+  container web "Web app" tech=React
+  container mobile "Mobile app" tech="Swift and Kotlin"
+  container api "API" tech=Go
+  container worker "Background worker" tech=Node
+  store db "Orders DB" tech=Postgres
+  store cache "Session cache" tech=Redis
+}
+boundary back "Back office system" {
+  container console "Staff console" tech=React
+  container erp "ERP sync" tech=Java
+  store archive "Archive" tech=S3
+}
+external pay "Payments" desc="Card processing"
+external mailer "Email" desc="Transactional email"
+external warehouse "Warehouse" desc="Stock and dispatch"
+
+customer -> web "Uses"
+customer -> mobile "Uses"
+web -> api "JSON/HTTPS"
+mobile -> api "JSON/HTTPS"
+api -> db "SQL"
+api -> cache "sessions"
+api -> pay "charges"
+worker -> db "reads and writes"
+worker -> mailer "sends receipts"
+staff -> console "Works"
+console -> api "admin API"
+erp -> warehouse "stock feed"
+erp -> archive "nightly export"
+api -> erp "orders for fulfilment"

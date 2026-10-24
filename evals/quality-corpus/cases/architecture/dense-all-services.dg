@@ -1,0 +1,4 @@
+architecture "Every service in the commerce model"
+use ../../models/commerce.dg
+direction down
+show shopper, ops, web, gw, orders, catalog, fulfil, events, pg, cache, pay, carrier

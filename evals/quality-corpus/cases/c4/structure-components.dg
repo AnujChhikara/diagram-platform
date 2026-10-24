@@ -1,0 +1,22 @@
+c4 "Components inside containers"
+
+person user "User"
+boundary platform "Platform" {
+  boundary web "Web app" {
+    component router "Router" tech=React
+    component cart "Cart widget" tech=React
+  }
+  boundary api "API" {
+    component auth "Auth middleware" tech=Go
+    component orders "Order handler" tech=Go
+  }
+  store db "Database" tech=Postgres
+}
+external idp "Identity provider"
+
+user -> router "Visits"
+router -> cart "Renders"
+cart -> orders "Submits"
+router -> auth "Session"
+orders -> db "SQL"
+auth -> idp "OIDC"

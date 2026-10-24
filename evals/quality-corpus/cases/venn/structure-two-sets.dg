@@ -1,0 +1,7 @@
+venn "Two sets only"
+set users "Active users"
+set payers "Paying customers"
+
+users & payers: Converted and active
+users: Free and active
+payers: Paying but inactive

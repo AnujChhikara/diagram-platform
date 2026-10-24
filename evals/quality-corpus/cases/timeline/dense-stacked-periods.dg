@@ -1,0 +1,22 @@
+timeline "Product launches in one year"
+
+section Q1
+2026 Q1: Editor beta opens to pilot teams
+2026 Q1: Layout notes ship
+2026 Q1: Sankey diagrams in preview
+
+section Q2
+2026 Q2: Publishing to Google Docs
+2026 Q2: Quality report in CLI
+2026 Q2: Mermaid import
+2026 Q2: Dark theme for exports
+
+section Q3
+2026 Q3: Confluence connector
+2026 Q3: Notion connector
+2026 Q3: Shared viewer links
+
+section Q4
+2026 Q4: Agent evals published
+2026 Q4: Enterprise audit log
+2026 Q4: Mobile viewer preview

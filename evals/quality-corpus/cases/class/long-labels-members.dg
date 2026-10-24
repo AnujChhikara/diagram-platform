@@ -1,0 +1,25 @@
+class "Long member signatures"
+direction down
+
+interface PaymentGateway {
+  +authorisePaymentRequest(merchantReference: string, amount: Money, captureMode: CaptureMode): AuthorisationResult
+  +refundPaymentTransaction(transactionReference: string, amount: Money, reasonCode: RefundReason): RefundResult
+}
+class HostedCheckoutSession {
+  -browserFingerprintHashValue: string
+  -threeDSecureChallengeOutcome: ChallengeOutcome
+  +submitCardDetailsForAuthorisation(card: CardDetails): AuthorisationResult
+}
+class CardAuthorisationAdapter {
+  -gatewayClientConfiguration: GatewayConfiguration
+  +authorisePaymentRequest(merchantReference: string, amount: Money, captureMode: CaptureMode): AuthorisationResult
+  +refundPaymentTransaction(transactionReference: string, amount: Money, reasonCode: RefundReason): RefundResult
+}
+class Money {
+  +amountInMinorUnits: int
+  +currencyIsoCode: string
+}
+
+HostedCheckoutSession ..> PaymentGateway "uses"
+CardAuthorisationAdapter ..|> PaymentGateway
+CardAuthorisationAdapter ..> Money "amounts"

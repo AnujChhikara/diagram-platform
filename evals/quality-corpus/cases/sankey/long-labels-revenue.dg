@@ -1,0 +1,10 @@
+sankey "Quarterly revenue with long stage names"
+unit $
+Enterprise subscriptions and renewals -> Product revenue pool: 4200000
+Self-serve monthly plans -> Product revenue pool: 1300000
+Professional services and training -> Services revenue pool: 900000
+Product revenue pool -> Hosting and infrastructure costs: 1100000
+Product revenue pool -> Research and development: 2600000
+Services revenue pool -> Partner delivery subcontractors: 450000
+Product revenue pool -> Operating profit before tax: 1800000
+Services revenue pool -> Operating profit before tax: 450000

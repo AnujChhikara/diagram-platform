@@ -1,0 +1,25 @@
+journey "Onboarding for a team plan"
+
+stage signup "Sign up" {
+  action email "Enter work email" actor=Founder score=4
+  action verify "Verify email" actor=Founder score=3
+  action profile "Fill in company profile" actor=Founder score=2
+}
+stage invite "Invite the team" {
+  action send "Send invitations" actor=Founder score=3
+  action accept "Accept invitation" actor=Teammate score=4
+  action sso "Connect single sign-on" actor=Admin score=1
+}
+stage first "First project" {
+  action create "Create the first project" actor=Teammate score=5
+  action import "Import existing files" actor=Teammate score=2
+  action share "Share a link with a client" actor=Teammate score=4
+}
+stage billing "Billing" {
+  action plan "Choose a plan" actor=Founder score=2
+  action invoice "Set up invoices" actor=Admin score=3
+}
+stage retain "Keep using it" {
+  action weekly "Open the weekly digest" actor=Teammate score=5
+  action review "Review usage with the team" actor=Admin score=4
+}

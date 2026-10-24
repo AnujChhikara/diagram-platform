@@ -1,0 +1,9 @@
+venn "Steering committee membership with long descriptions"
+set legal "Legal and compliance team members"
+set product "Product managers for the publishing workstream"
+set ops "Operations and support leads for enterprise accounts"
+
+legal & product: Policy for public sharing links and expiry rules
+product & ops: Customer rollout plan for the publishing beta
+legal & ops: Retention schedule for support transcripts and exports
+legal & product & ops: Joint sign-off required before any general availability launch

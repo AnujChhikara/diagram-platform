@@ -1,0 +1,22 @@
+tree "Deep nesting"
+
+item l1 "org" {
+  item l2 "team" {
+    item l2b "shared" {
+      item l2c "docs.md"
+    }
+    item l3 "project" {
+      item l3b "README.md"
+      item l4 "module" {
+        item l4b "index.ts"
+        item l5 "feature" {
+          item l5b "types.ts"
+          item l6 "component" {
+            item l6b "view.tsx"
+            item l7 "leaf.ts"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+state "Subscription lifecycle"
+
+state trialing "Free trial running while the customer tests the product"
+state active "Paid subscription active and renewing on schedule normally"
+state past_due "Renewal payment failed and the account is in the dunning retry window"
+state paused "Customer paused billing for up to three months at a time"
+state cancelled "Subscription cancelled and access ended at the end of the period"
+
+[*] -> trialing
+trialing -> active: first payment succeeded
+trialing -> cancelled: customer cancels during trial
+active -> past_due: renewal payment failed
+past_due -> active: retry succeeded
+past_due -> cancelled: all retries failed
+active -> paused: customer pauses billing
+paused -> active: customer resumes
+cancelled -> [*]

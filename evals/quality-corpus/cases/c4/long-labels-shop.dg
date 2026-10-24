@@ -1,0 +1,14 @@
+c4 "Shop with long descriptions"
+
+person shopper "Shopper" desc="Browses the catalogue, places orders and tracks deliveries from a phone or laptop"
+boundary shop "Online shop platform" {
+  container web "Web application" tech="React single-page app" desc="Renders the catalogue, the basket and the checkout journey for shoppers in the browser"
+  container api "Order API" tech="Go service" desc="Owns carts, orders, stock reservations and the rules for promotions and delivery windows"
+  store db "Orders database" tech=Postgres desc="Stores orders, lines and the payment state machine"
+}
+external pay "Card processor" desc="Authorises and captures card payments under PCI scope"
+
+shopper -> web "Uses from the browser over HTTPS"
+web -> api "JSON requests authenticated with a session cookie"
+api -> db "Reads and writes order rows inside transactions"
+api -> pay "Requests authorisation and receives webhooks"

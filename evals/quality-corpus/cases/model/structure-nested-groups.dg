@@ -1,0 +1,18 @@
+model platform
+
+person operator "Platform operator"
+group cluster "Kubernetes cluster" {
+  group ingress "Ingress tier" {
+    service edge "Edge router" icon=k8s-ingress
+  }
+  group apps "Application tier" {
+    service api "API" icon=fastapi
+    worker jobs "Background jobs" icon=k8s-job
+  }
+}
+store db "Primary database" icon=postgres
+
+operator -> edge "kubectl and dashboards"
+edge -> api "HTTP"
+api -> db "SQL"
+jobs -> db "batch writes"

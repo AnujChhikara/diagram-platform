@@ -1,0 +1,55 @@
+class "Library system"
+
+abstract Item {
+  +id: UUID
+  +title: string
+  +borrow(member: Member): Loan
+}
+class Book {
+  +isbn: string
+  +pages: int
+}
+class Dvd {
+  +runtimeMinutes: int
+}
+class Magazine {
+  +issue: string
+}
+interface Searchable {
+  +search(query: string): Item
+}
+class Member {
+  -name: string
+  +borrow(item: Item): Loan
+  +returnItem(loan: Loan)
+}
+class Loan {
+  +dueDate: Date
+  +extend(days: int)
+}
+enum Status {
+  Available
+  OnLoan
+  Lost
+}
+class Branch {
+  +name: string
+  +openingHours: string
+}
+class Librarian {
+  +checkOut(loan: Loan): Loan
+}
+class Catalogue {
+  +items: Item
+}
+
+Book --|> Item
+Dvd --|> Item
+Magazine --|> Item
+Catalogue ..|> Searchable
+Catalogue o-- Item "1..*"
+Member --> Loan "0..*"
+Loan --> Item
+Branch *-- Catalogue
+Librarian ..> Loan
+Item --> Status

@@ -1,0 +1,39 @@
+deployment "Staging and production"
+
+environment staging "Staging" {
+  host s1 "Staging node A" {
+    instance s_web "Web" tech=TypeScript
+    instance s_api "API" tech=Go
+  }
+  host s2 "Staging node B" {
+    instance s_jobs "Jobs" tech=Python
+  }
+}
+environment prod "Production" {
+  host p1 "Prod node A" {
+    instance p_web "Web" tech=TypeScript
+    instance p_api "API" tech=Go
+  }
+  host p2 "Prod node B" {
+    instance p_api2 "API replica" tech=Go
+    instance p_jobs "Jobs" tech=Python
+  }
+  host p3 "Prod node C" {
+    instance p_search "Search indexer" tech=Rust
+  }
+}
+store s_db "Staging database"
+store p_db "Production database"
+store p_cache "Redis cache"
+external mail "Email provider"
+
+s_web -> s_api "HTTP"
+s_api -> s_db "SQL"
+s_jobs -> s_db "SQL"
+p_web -> p_api "HTTP"
+p_web -> p_api2 "HTTP"
+p_api -> p_db "SQL"
+p_api2 -> p_cache "GET and SET"
+p_jobs -> p_db "batch"
+p_api -> mail "send receipts"
+p_search -> p_db "read"

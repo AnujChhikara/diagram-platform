@@ -1,0 +1,28 @@
+network "Three-segment office network"
+
+subnet edge "Edge" address=203.0.113.0/29 {
+  device gw "Gateway" {
+    port g_wan "WAN" address=203.0.113.2 protocol=BGP
+    port g_lan "LAN" address=10.0.1.1 protocol=TCP
+  }
+}
+subnet servers "Servers" address=10.0.1.0/24 {
+  device web1 "Web 1" address=10.0.1.10
+  device web2 "Web 2" address=10.0.1.11
+  device db "Database" address=10.0.1.20 {
+    port db_port "SQL" address=10.0.1.20 protocol=TCP
+  }
+}
+subnet staff "Staff Wi-Fi" address=10.0.2.0/24 {
+  device ap "Access point" address=10.0.2.2
+  device laptop "Laptop" address=10.0.2.50
+}
+external isp "ISP"
+
+g_wan -> isp "fibre"
+g_lan -> web1 "HTTP"
+g_lan -> web2 "HTTP"
+web1 -> db_port "SQL"
+web2 -> db_port "SQL"
+g_lan -> ap "802.1X"
+ap -> laptop "WPA3"

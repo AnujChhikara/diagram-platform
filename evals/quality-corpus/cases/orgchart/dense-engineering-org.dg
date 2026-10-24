@@ -1,0 +1,21 @@
+orgchart "Engineering organisation"
+
+Asha Rao, VP Engineering
+  Ben Ortiz, Platform lead
+    Infra team
+    Voice team
+    Data team
+    Reliability team
+  Chen Li, Product engineering lead
+    Console team
+    Agents team
+    Editor team
+    Viewer team
+  Dana Kim, Staff engineer
+  Eli Brandt, Security lead
+    Appsec team
+    Privacy team
+  Farah Nasser, Head of quality
+    Test infrastructure team
+    Accessibility team
+    Release team

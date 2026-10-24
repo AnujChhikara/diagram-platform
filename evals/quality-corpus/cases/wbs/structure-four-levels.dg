@@ -1,0 +1,21 @@
+wbs "Platform migration"
+
+item migrate "Migration" {
+  item plan "Plan" {
+    item scope "Scope" {
+      item inventory "Inventory of services"
+      item risks "Risk register"
+    }
+    item schedule "Schedule"
+  }
+  item move "Move" {
+    item data "Data" {
+      item backfill "Backfill job" {
+        item dry "Dry run"
+        item real "Production run"
+      }
+    }
+    item traffic "Traffic shift"
+  }
+  item close "Close"
+}

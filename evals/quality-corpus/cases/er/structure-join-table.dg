@@ -1,0 +1,27 @@
+er "Project membership with a join table"
+
+table users "Users" {
+  id uuid pk
+  manager_id uuid fk null "self reference to the manager"
+}
+table projects "Projects" {
+  id uuid pk
+  owner_id uuid fk
+}
+table memberships "Project memberships" {
+  user_id uuid pk fk
+  project_id uuid pk fk
+  role text
+}
+table tasks "Tasks" {
+  id uuid pk
+  project_id uuid fk
+  assignee_id uuid fk null
+}
+
+users |o..o{ users "manages"
+users ||--o{ projects "owns"
+users ||--o{ memberships "joins"
+projects ||--o{ memberships "has members"
+projects ||..o{ tasks "groups"
+users |o..o{ tasks "is assigned"

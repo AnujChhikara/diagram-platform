@@ -1,0 +1,46 @@
+model marketplace
+
+person seller "Seller"
+person buyer "Buyer"
+group front "Front end" {
+  service web "Web app" icon=react
+  service mobile "Mobile app" icon=react
+  service admin "Admin console"
+  service cdn "Asset CDN" icon=cloudflare
+}
+group svc "Services" {
+  service auth "Auth" icon=auth0
+  service listing "Listings" icon=nodejs
+  service search "Search API" icon=elasticsearch
+  service order "Orders" icon=nodejs
+  service pay "Payments" icon=stripe
+  service notify "Notifications"
+  worker sync "Inventory sync worker"
+  worker tax "Tax calculator"
+}
+store users "Users DB" icon=postgres
+store catalog "Catalog DB" icon=mongodb
+store cache "Redis" icon=redis
+queue bus "Event bus" icon=kafka
+external mail "Email provider"
+
+buyer -> web "browse"
+buyer -> mobile "browse"
+seller -> admin "manage listings"
+web -> auth "login"
+mobile -> auth "login"
+web -> search "queries"
+web -> order "checkout"
+web -> cdn "static assets"
+admin -> listing "publish"
+listing -> catalog "read and write"
+search -> catalog "index"
+order -> pay "charge"
+order -> tax "tax lines"
+order ->> bus "order.placed"
+bus ->> notify "fan out"
+bus ->> sync "inventory events"
+sync -> catalog "stock levels"
+notify -> mail "send"
+auth -> users "lookup"
+order -> cache "cart"

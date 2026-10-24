@@ -1,0 +1,17 @@
+network "Corporate network with long interface labels"
+
+subnet dmz "DMZ for public-facing reverse proxies and load balancers" address=198.51.100.0/24 {
+  device proxy "Public reverse proxy cluster member one" address=198.51.100.10 {
+    port wan "Public internet interface" address=198.51.100.10 protocol=HTTPS
+  }
+}
+subnet corp "Corporate office workstation and printer segment" address=10.20.0.0/16 {
+  device fw "Perimeter firewall with stateful inspection" {
+    port inside "Inside trunk to core switch" address=10.20.0.1 protocol=VLAN
+    port outside "Outside uplink to ISP" address=198.51.100.1 protocol=BGP
+  }
+}
+external internet "Public internet users"
+
+internet -> wan "HTTPS"
+wan -> outside "forwarded"

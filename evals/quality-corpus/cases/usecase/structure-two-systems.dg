@@ -1,0 +1,24 @@
+usecase "Order returns across two systems"
+
+person customer "Customer"
+person agent "Support agent"
+boundary storefront "Storefront" {
+  usecase start "Start return"
+  usecase label "Print return label"
+  usecase reason "Choose return reason"
+}
+boundary warehouse "Warehouse" {
+  usecase receive "Receive returned item"
+  usecase inspect "Inspect item"
+  usecase restock "Restock inventory"
+  usecase refund "Issue refund"
+}
+
+customer -> start
+agent -> inspect
+start --> reason "include"
+start --> label "extend"
+receive --> inspect "include"
+inspect --> restock "extend"
+inspect --> refund "extend"
+refund --> reason "include"

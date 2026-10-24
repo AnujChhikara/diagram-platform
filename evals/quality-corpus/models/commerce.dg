@@ -1,0 +1,30 @@
+model commerce
+
+person shopper "Shopper"
+person ops "Operations staff"
+group edge "Edge" {
+  service web "Storefront web app" icon=react
+  service gw "API gateway" icon=aws-api-gateway
+}
+group core "Core services" {
+  service orders "Order service" icon=nodejs
+  service catalog "Catalog service" icon=fastapi
+  worker fulfil "Fulfilment worker" icon=k8s-pod
+  queue events "Order events" icon=kafka
+}
+store pg "Orders database" icon=postgres
+store cache "Session cache" icon=redis
+external pay "Payment provider" icon=stripe
+external carrier "Shipping carrier"
+
+shopper -> web "HTTPS"
+web -> gw "JSON"
+gw -> orders "orders API"
+gw -> catalog "catalog API"
+orders -> pg "SQL"
+orders ->> events "order.created"
+events ->> fulfil "deliver"
+fulfil -> carrier "labels"
+orders -> pay "charge"
+web -> cache "sessions"
+ops -> fulfil "dispatch console"

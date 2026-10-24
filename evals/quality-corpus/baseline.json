@@ -1,0 +1,734 @@
+{
+  "schema": "dg.quality-corpus-baseline/1",
+  "rendererVersion": "1",
+  "cases": {
+    "architecture/baseline-order-path": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "08a166e485dfd408a1ba8283168cdb6f5d460748f3d43d2272d2ee1771461a0a",
+      "svgHash": "8bf89f031e3f2d0a7a3267db65738be16e727dabbb6a1b8ae0e000060521c252"
+    },
+    "architecture/dense-all-services": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 85,
+      "semanticHash": "d6d39e479d69986df3252f99f8d5e7adb60b4572074c235b8d8ba680bf9806d0",
+      "svgHash": "e942c1ca544a8a596b2a026a0fd1a2c8a94c8f8788e94142b336cbf03b78ab48"
+    },
+    "architecture/long-labels-journey": {
+      "severe": 1,
+      "warnings": 2,
+      "score": 71,
+      "semanticHash": "98028633a6daf1b4f30a7f656255cea2b86710c151e85a5b81024aab85a75801",
+      "svgHash": "5268509e6e76e6a216e52788fa1a8b63b36c7ad445db42c4d31dc1ffda122672"
+    },
+    "architecture/structure-partial-group": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "8002294088bda0eee4fc996a40bef1a97aba273d79aa7813f7abc54f6095316b",
+      "svgHash": "1d595d9d0063d4ec41edc786346d9624f808b2d015c0553a1fe3590585a7ee20"
+    },
+    "c4/baseline-shop": {
+      "severe": 0,
+      "warnings": 14,
+      "score": 44,
+      "semanticHash": "40a63db708deefc513dddb546e01a5066a059fae204c94b6190318fcb0c20655",
+      "svgHash": "552ddb99120234de26da6dfa9cbacd644714fb61d3a448837ae987ad371abeea"
+    },
+    "c4/dense-two-systems": {
+      "severe": 0,
+      "warnings": 35,
+      "score": 0,
+      "semanticHash": "ca96fcc1e9d707dfedfab5441ff5e44d181fa7159984f4e81cd1ebc89664458c",
+      "svgHash": "7b889888f3d4d002a13e601ad8cb9a7ccda05a3e0ee3cef8a51acacabf1bf406"
+    },
+    "c4/long-labels-shop": {
+      "severe": 0,
+      "warnings": 18,
+      "score": 24,
+      "semanticHash": "8be119e715af4aef5cc89cc7fc5d1295885b27f91d24f6c32be0549a26d65ae4",
+      "svgHash": "5539c63b68161325d42dee3b204ea0ab5a201af2955fbe6acd9a20a905486cda"
+    },
+    "c4/structure-components": {
+      "severe": 0,
+      "warnings": 14,
+      "score": 44,
+      "semanticHash": "83bf6e7a84549f08e855620af854c9a27c31f5a07d7af4e4c847a4094def41c6",
+      "svgHash": "53d8cbff2088a48023aa15d9adaaa13ce5d0e7ecc68b50be5bb29be7bae9c055"
+    },
+    "chart/baseline-line": {
+      "severe": 0,
+      "warnings": 1,
+      "score": 96,
+      "semanticHash": "bf246f97399a2748e00a1274138afeff780cce885454840341dab6e9e7d585e8",
+      "svgHash": "5dca33a658fa8152c5243dfe8f0f4324de3aa30e742a4628cfc9031880f7adac"
+    },
+    "chart/dense-area-gaps": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "073ee310e91a248a650ba205c4ce4863273265d1358b2aa7ee5daecb701c684f",
+      "svgHash": "ff5e170c2c3cbf1b382771d811972806b29db06e8e87477c2742f8ade9c8c0e3"
+    },
+    "chart/long-labels-bar": {
+      "severe": 0,
+      "warnings": 1,
+      "score": 96,
+      "semanticHash": "fe66bf1f6ebf0b033805917a293b09bfccd47db669479041ed07877e2dd25e41",
+      "svgHash": "d86ea5ea9459144d5fd0ed27bb80425909599b279f17f596ab236eca85f8f489"
+    },
+    "chart/structure-scatter": {
+      "severe": 0,
+      "warnings": 1,
+      "score": 96,
+      "semanticHash": "e2f01515e5af1dbd661bf188e0b914c24cc4ba978e0b219018dcf26c48a2405a",
+      "svgHash": "d13e4dd9bb02b150612ec88a7d92bf3386e4830ec28869c57821e9eeffd29d4d"
+    },
+    "class/baseline-payments": {
+      "severe": 0,
+      "warnings": 1,
+      "score": 96,
+      "semanticHash": "f9c930e6d5ba4727ea0863cb71c46205ebe72e816888241603b33a1db322388b",
+      "svgHash": "9d7646d41926a2f8d318062a246694e14d66ed0fd6da5226f3ecc0336bdf9105"
+    },
+    "class/dense-ten-classes": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "ba122d1ad911cf105b7b82e71c6fee11c9670bc163d22f735a77998ca097c0d0",
+      "svgHash": "be2b14744b5fd55026d2a3984cbc223b5fef9851fcc5a5e4895f498badcacafa"
+    },
+    "class/long-labels-members": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "9d53d32b7ff30d281b7780430e0308c8e8bbbe83022dd67ec34817f4e8f3c57f",
+      "svgHash": "7570195e4dad0357fb28cba21fd1373907f6f8e2d60b1da7d20b4be017cc805e"
+    },
+    "class/structure-hierarchy": {
+      "severe": 0,
+      "warnings": 1,
+      "score": 96,
+      "semanticHash": "772af7c90fc9f135f31d098f7b56092c302356e5e23e694be5d520feffe659b5",
+      "svgHash": "4dc93840679d5aa507029ccd964adb04ba5c574e2f9287e63b4707406ca2b3fa"
+    },
+    "deployment/baseline-production": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "70bb5dc34c521f5dd8bb80c0b2ea64c37cfb2cf714ec8ca8f8eb3a106330e3fd",
+      "svgHash": "302274d5b3e89e11a89a092e904435ecd6a9f0c23809976310e425ac4295ca8e"
+    },
+    "deployment/dense-two-environments": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "f5fe8a3deefe4bce3163ac084efcf28c8af91bebc26a34c12bbdf6f49fb6b6f8",
+      "svgHash": "44f2829c13be3fc294e132242429d8d023c3cf0376200a1a2ab272586499b5e4"
+    },
+    "deployment/long-labels-region": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 85,
+      "semanticHash": "5d5a761e3fd1cb18fa687a5dd025dacd5fba64339e1ab67214b55b8a78c0225b",
+      "svgHash": "82c46bd2bb2ff60e75890fca18e4661d010a55fa373986dbbb81aa69c7f85466"
+    },
+    "deployment/structure-groups": {
+      "severe": 0,
+      "warnings": 1,
+      "score": 96,
+      "semanticHash": "bbc9640da7cf6f994d777062017659d94f9afd964f8c114cde2ab650c5101da8",
+      "svgHash": "cf5f752464e5cb2e97b1dc3760734a8ce482833f687948498ca4e911c27d99ce"
+    },
+    "dfd/baseline-sign-in": {
+      "severe": 0,
+      "warnings": 1,
+      "score": 96,
+      "semanticHash": "02deb133c8c9f01a102c8935eadfd0313d3dc62303140a02ebcf7fd9bca4153a",
+      "svgHash": "a7875f0813ee0297c1070c219ac14ed5a93722e1c2cc5347f9f405ebeaa1115f"
+    },
+    "dfd/dense-order-processing": {
+      "severe": 1,
+      "warnings": 2,
+      "score": 72,
+      "semanticHash": "9e4b947cde185393a94a2d8794a1b12f89fc4fb8d130ac889d570d47791e31b2",
+      "svgHash": "73e6a520810b807eb3721a4d4c2e77bf287a5041f694bc28867481ed97ad5f49"
+    },
+    "dfd/long-labels-payment": {
+      "severe": 1,
+      "warnings": 2,
+      "score": 71,
+      "semanticHash": "1603e36d85a15dfc04d2f6549882e87d69f2bf73902303e64ddace5c4e44f3aa",
+      "svgHash": "431d92685da57c11075c7778537763fe7384306bc0866418ae145b6031d1d791"
+    },
+    "dfd/structure-admin-zones": {
+      "severe": 1,
+      "warnings": 2,
+      "score": 71,
+      "semanticHash": "b45ddf97c893d0eea1ba3516fa4711ef4772efaa3e210dca68f51411ae1f77de",
+      "svgHash": "55ce43ec78a46cca936f1793a2333a1ed5247d2b16808a729a645ae028205c75"
+    },
+    "er/baseline-orders": {
+      "severe": 1,
+      "warnings": 2,
+      "score": 71,
+      "semanticHash": "d9cae93387244c11325971eb51c194683fa1eace6b48e842941550865a6e6367",
+      "svgHash": "83da45fbc43e5cfe5d4b7e8b2e0731b33f91a3fc9d232bd5ce71fa2ef22f3f08"
+    },
+    "er/dense-eight-tables": {
+      "severe": 1,
+      "warnings": 1,
+      "score": 78,
+      "semanticHash": "35ef0a1fd0f71cca7845fa44aeafd9a18f602c7d5dbf80d2fccbe54e84a7df1d",
+      "svgHash": "2c84d61f504d2a3e7df2afae907d2bfbf3114f947cfe9e7c9437ff986913ae3f"
+    },
+    "er/long-labels-hr": {
+      "severe": 1,
+      "warnings": 1,
+      "score": 78,
+      "semanticHash": "3446af7b6674b7e94d53894060328c308ab44b67565b82973be07efee2dc62db",
+      "svgHash": "5a8e0fde0c693fa0bdd354c0ee582f39d8bb7cb08dff687d7592733d5685f8aa"
+    },
+    "er/structure-join-table": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "c06cd8b600014764763cab920d71ee5b88d2c0995c48126f883d01ab86dea989",
+      "svgHash": "8a3f2fc4decd5d7c5769d4b63b0bfbce51f0989fef33f72467474a43f60b2a27"
+    },
+    "flow/baseline-assign-ticket": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "11893df07522acc051715fcec828b91c50b72ffc0d4ff3a294b34e50689688e7",
+      "svgHash": "a1c99414582b0c16c796469f70adc7418a9a54f318c36aea7b32f46d6a88a539"
+    },
+    "flow/dense-release-train": {
+      "severe": 0,
+      "warnings": 3,
+      "score": 79,
+      "semanticHash": "9ec6610c831aaf22bc83c17ac4ddb090f47705b68185cf038f6ad1f2cd9ea448",
+      "svgHash": "4571a588fedc741205dab324a66890bace5c04a17e0490b1e6e03d443f5c1e7c"
+    },
+    "flow/long-labels-refund": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "0bb178e0df5fdf822fecb3f802927409b8561c0c6c1851e5f06669051b20fe55",
+      "svgHash": "07f884806776076622a1a7da857c2ca172a8d0364712b24f3d1488fa64e45156"
+    },
+    "flow/structure-retry-loop": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "528efe564ff6dd6983ded62d7d1787e75515f2edbd643fa3ec2f3d6397c1c392",
+      "svgHash": "cb02a6ca0970005ed60f8b54e72c56c166baccde27ffcdc81597cb3470857d86"
+    },
+    "gantt/baseline-launch": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "173d0319dd7f838370970878ce1c8dc3cd99ed7f4174179984e34d65f499a7a2",
+      "svgHash": "4fb61cd9287417780488655e7e3743c3becd40157a2288e7547855422b14bbf1"
+    },
+    "gantt/dense-website-rebuild": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "9354e20ea373bc0bf676357983e5bd325e7563ed3da86468c7c737f8ec93873c",
+      "svgHash": "94c545f847c01e7a6ec34d4efc1e6184ca2bfa48c06c9db26adccd1e6775f3db"
+    },
+    "gantt/long-labels-migration": {
+      "severe": 1,
+      "warnings": 1,
+      "score": 78,
+      "semanticHash": "602adabc87ce6ca3a75b73a48a2f206011c5ffe17062244138cdcba3e0d644ba",
+      "svgHash": "f5ee5d9a49c5dd306b451eceeb111ff65a6f911f3128a97d3a7c3dda1bed4969"
+    },
+    "gantt/structure-sections-milestones": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "e9899aaf660777d75604ab65e29dcd9e4587f875eb4b1e753e5ba5865f8111bc",
+      "svgHash": "26cb196132984362795a70373e49af005391b845c53d2c64efa37bcf25a3f1ee"
+    },
+    "git/baseline-release": {
+      "severe": 0,
+      "warnings": 1,
+      "score": 96,
+      "semanticHash": "3edcc5cff166bc16dcc90aa46b4451ab22888ca3676e2c5b8f211bc386bf2361",
+      "svgHash": "14a00ef1fff7c5a90769d188ee225e0aec7027ed8ad8ce6626aaee9522e64486"
+    },
+    "git/dense-sprint-history": {
+      "severe": 1,
+      "warnings": 5,
+      "score": 54,
+      "semanticHash": "908ec94cea02e675d2be25163f78e3e6812d2e85e6fd0337bf2e7ad428c04191",
+      "svgHash": "722e67cca2a092dc6c0f36d5ca23833c3993d7b9ca636f792289bc642e2e1dde"
+    },
+    "git/long-labels-release": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "5238c027df5694c6c97270c642f6b846b3db9a08565f535edd7096060307b925",
+      "svgHash": "cd2b9f864c9771661130b2383986872a6f699772b65178878ae3118d12a8b253"
+    },
+    "git/structure-hotfix-merges": {
+      "severe": 1,
+      "warnings": 3,
+      "score": 66,
+      "semanticHash": "9315ec283da4e0b2aae4d5bdc5fbf919e75f3ad590b375a3d70b2ab9713bc59b",
+      "svgHash": "62dc94f93ae42ba5cb043f4fb9a6cc4ea52d9466df3d08f31518126b98bc6fe6"
+    },
+    "journey/baseline-onboarding": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "e615c54c4b56175ff4edd179556d003f30ab5336243f830d043dda819cffebf1",
+      "svgHash": "9d5fb85304438f3569d07aec4b8e6c1f4acbcd0af45d9fe27851e796257dc240"
+    },
+    "journey/dense-five-stages": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "680cfcd94e084aed6221d0f574b906d6fb837afddda4c07252d32c96aa626964",
+      "svgHash": "561d6c96c41e09bc9e59250057f32580cf55f3bcd4c763deab7c19712a068d67"
+    },
+    "journey/long-labels-checkout": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "2ec526ec8816f7857a0e8debc11d33bc537ebd64a85a1d3a363a8c30ee63cc4e",
+      "svgHash": "e8b7eef99fdb7a3b3d23caf2f6d9baa253073f5683296addf691e4af6d5aea91"
+    },
+    "journey/structure-long-chain": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "63dcd87707e780de69d0878a3dde109c9a3935f15642b766ad5af7b2e5848b7e",
+      "svgHash": "ee5a64eb67e6fd94ac5e97d7ce26d498042804ad17ed465d60aabe7e81ecb51d"
+    },
+    "kanban/baseline-release": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "5de849f272e0ea0462d049f7753b183037c3f111751105bd43551d0f30fe6a87",
+      "svgHash": "4cb4707c7b0e6086583ae92a8f3722374be8c11eceaf21a8a2e3beb6eacc9039"
+    },
+    "kanban/dense-sprint-board": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "e57ef688f7bbc8a53cc80287bb207c3880dc88131d0834f038cfffc5c6ab57b3",
+      "svgHash": "c0bce6307c5b7b64c801787b905942d236c08887e3a252b39cbe2f07e4ef4375"
+    },
+    "kanban/long-labels-compliance": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "92ec09ee56a6b67abafae1b88a5acb55c84533ef106c21e3495b234ace015bb2",
+      "svgHash": "b8925edfc6207c95b6f6516abf33d199e1f942c09e0ef325a60619b9e25dc4ef"
+    },
+    "kanban/structure-empty-columns": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "7e92723cd274fdc836e746249bc7cd493ab004b481f5bae8a603896dd15f6076",
+      "svgHash": "d677224fe4c623d7c93a98f2c2cd82d3dc6e1e956724f68009b9a8afa4f0af5b"
+    },
+    "mindmap/baseline-launch": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "aa19997ec48b7d653a566e39b6668306d1a77883d8f39bfcb89f1347744d203f",
+      "svgHash": "616af7aa69d8a82346b6b5c2869c962616e78f1b9b927785f9f86e211446522a"
+    },
+    "mindmap/dense-roadmap": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "9529e845513037f1701f58c1acf35706b7403fdf12ebb619f1dbf2af42d29acb",
+      "svgHash": "d2da7db222a6654d8b6f73f1d029c1dca784fdb8255a541eef36737b0a1bbbcc"
+    },
+    "mindmap/long-labels-strategy": {
+      "severe": 0,
+      "warnings": 1,
+      "score": 96,
+      "semanticHash": "289cfa2facd26852fd81bd522b94edb2902b6af45f3341addac98a59ee14b63a",
+      "svgHash": "df3e5703dcbdd8e45f6903b67925ca808937f4e8b31ac7b8d8be9e92f8149f2c"
+    },
+    "mindmap/structure-deep": {
+      "severe": 0,
+      "warnings": 3,
+      "score": 79,
+      "semanticHash": "c471bdb9c92a7b600e4fdef8deaae0b1857ca7d31f620fedc33aa12c0fc2d308",
+      "svgHash": "fb244e6196cbe06f171e4554ac41a258a335c9a6ff439caebef3121af0e93764"
+    },
+    "model/baseline-shop": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "626feb7165dc928f032a2e7944416866bf53ddfa3d4240ee0d6a9ed2ecb92776",
+      "svgHash": "f4ad18e38669744ea8957acb404dd2f1220d53948c702334e681c2489608b754"
+    },
+    "model/dense-marketplace": {
+      "severe": 1,
+      "warnings": 4,
+      "score": 61,
+      "semanticHash": "e9be36c962763c84990d7a7b3202319a66c8206fe765a73f8bea420c5f9af987",
+      "svgHash": "6cd7189aa8ae37a2680d638a9fd476e83695fc64931b24c2ac0096f7b4413e8d"
+    },
+    "model/long-labels-payments": {
+      "severe": 1,
+      "warnings": 1,
+      "score": 78,
+      "semanticHash": "13ca65f5776ff35f3eeb808978eb7d8724b25ca1fff6f6cb02cda8c826de0a5d",
+      "svgHash": "6df85bf3962ee5c77313ea130b72d1edec2b2e724bf8509259336510b1d0affe"
+    },
+    "model/structure-nested-groups": {
+      "severe": 1,
+      "warnings": 1,
+      "score": 78,
+      "semanticHash": "31717a7c0fe1a8f339decb82513c1628939f6abf9323d3b8792e56ecbb4ee464",
+      "svgHash": "f96c33f532a6d290ea6e21ef195339b7c9c7fdc9b1df5c76c0dc13c068f3e52a"
+    },
+    "network/baseline-private": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "ad248e49c67166885a567c135c74da7fd72f9d9f2921cfceb389c720a0e573a8",
+      "svgHash": "82241c938268c36012607de369d797163ac6f85e096329a8b9fb73c181d0dd15"
+    },
+    "network/dense-three-segments": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "8bc6b08b2a861c0d611f8bc72a1caf75688ea5a1ebb1850694d9a3313a0a87c0",
+      "svgHash": "f1356079e929fb249819157b48e83432d5da7c26c12c77463ed76bc8428ae4b1"
+    },
+    "network/long-labels-corporate": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "edbe4154951187d3e40baec0e086ba1fa6b733143391b14404292294858bdf15",
+      "svgHash": "ad2585746bebc4a6c91a56232a47c6fda5944b0f559d3e18f3f3e4c01adec157"
+    },
+    "network/structure-group-site": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "53dd7527ecb7bc98cc9cdc34572f12533b6fbdc9cca60f34c427b440732e2a2d",
+      "svgHash": "701c7856e9bf57cfe0c4666647a19526af86c484c1f10bb434080a986c7bd2f4"
+    },
+    "orgchart/baseline-engineering": {
+      "severe": 0,
+      "warnings": 1,
+      "score": 96,
+      "semanticHash": "4c0bb22c8ba1dbc58e3923be153af3b0d4bbbe6bb8faa4211eaafe9d271ff99c",
+      "svgHash": "7fb842db61bc7415f04a77f9bc45b00c260166f84f006abbf96978b272a1c878"
+    },
+    "orgchart/dense-engineering-org": {
+      "severe": 1,
+      "warnings": 2,
+      "score": 71,
+      "semanticHash": "dac087597a3ba7a105956bbeead07e0231c89cfe11b07d9eb3207635cdb89248",
+      "svgHash": "6366ea2eef27d3284cfa63f817df9f77b24ed5c44edc96743abaef560614969a"
+    },
+    "orgchart/long-labels-company": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "323312938a6d011cfa8ac124261bac3a730977ef12165d9e7b886806b860cbe5",
+      "svgHash": "901d11b03b22c6c473b54c8f9a4b5a6649dba06d8fdb4291469acd59f4ab9c15"
+    },
+    "orgchart/structure-deep-chain": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "4d7ac49e82d2b1e71a4dce07c3447b05aacc711bfc7a1db0c41fa0d8f2764f64",
+      "svgHash": "2e38fdd90da94b045df874263bef31ce6495c7eadc135880435119f8cb8e79cc"
+    },
+    "quadrant/baseline-feature-bets": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "19b068596a472bb81d7d69514fd009a08dc3ff0d02582593439697ea4e732e71",
+      "svgHash": "1ac3bfeacc014d3b25edeee7c1b85e618319583093ce8357f209187c10691dce"
+    },
+    "quadrant/dense-backlog-triage": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 88,
+      "semanticHash": "c99cc4912d2ce2b339fec437b04e5ae7f716cea7988728b223c6d5b1d0012de5",
+      "svgHash": "b447a20850b5986d20e2581360777f4a5a8392c41e8495115c14d5a0aaa5a03a"
+    },
+    "quadrant/long-labels-roadmap": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "4015c70e3ffe77d334187d1bec93a225885b18fd1e719b25220fc66cd57073a7",
+      "svgHash": "7cd5e72cc2d7803e2845b6b0d36987d8d86bdb3a46a70aeb102cdfa0b41fd0a1"
+    },
+    "quadrant/structure-boundary-points": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 88,
+      "semanticHash": "d5cda7e83bb3036789ce467f24f3398f969dbe43d4716159cef84d3ef5430b0c",
+      "svgHash": "01b8caea872503351deee593e2a5e160e633ac9c8aeb5a563e5f104ecbb7d824"
+    },
+    "sankey/baseline-budget": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "8f1e70d67fb5210b084d541954dd2305fab703dfebcdf5c60a1a3f7bfecd33e9",
+      "svgHash": "9978053db591f1bf17e11e1e49913917313a3fda9217074bb86cc037cb6bcb46"
+    },
+    "sankey/dense-customer-journey": {
+      "severe": 0,
+      "warnings": 6,
+      "score": 61,
+      "semanticHash": "a3cd9b5a377d6def3369c9a7849f867ebf95e874f9622efb6abe409917183114",
+      "svgHash": "43bd1a9268fcd9be85b01b1677779dda56567dc04238d9eaacc71f7cdbf9db4e"
+    },
+    "sankey/long-labels-revenue": {
+      "severe": 0,
+      "warnings": 1,
+      "score": 96,
+      "semanticHash": "2765f25408522318cc5cb8a43169ac87fa1b5945bddca1959bfddf8419c13364",
+      "svgHash": "75bf138cd0d6851f1228e13ce225a031c92623af52caa8faad0a189320f34ec1"
+    },
+    "sankey/structure-fan-in": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "c55caae9cb0705868d600f0c7036a5c403ef720b97a4b2e1216554dc5221bdc8",
+      "svgHash": "b9682e2b3923abeb128bf9d58aca404288c80beafe8ceab2cb3d6e398e5148b7"
+    },
+    "sequence/baseline-place-order": {
+      "severe": 0,
+      "warnings": 9,
+      "score": 64,
+      "semanticHash": "5e33de0700eabd73f7262187461a424e0979dd3e6dd48b7224ed2ea6f8b8ce21",
+      "svgHash": "81b71e9164f1d1217178e75cc933949a6c21008afcae4f0b3ce93721f021ecb8"
+    },
+    "sequence/dense-payment-flow": {
+      "severe": 0,
+      "warnings": 12,
+      "score": 46,
+      "semanticHash": "a40750e86a81e58dd59815f05043989ed560925bf489963abf379a9193d18c96",
+      "svgHash": "f0db3484bc125de8f4af37adeb0124c879aef1ab471bb1bc07dfaee7d1fc180d"
+    },
+    "sequence/long-labels-checkout": {
+      "severe": 0,
+      "warnings": 10,
+      "score": 54,
+      "semanticHash": "207a74f83ebc3d4f5f55198f1da1401766dc1c1049d7d2fda9716ebde8d82771",
+      "svgHash": "f042e98a8e46fc08735b2f724d98bfd40f2c92e198172e40b53144fc2d45d4a6"
+    },
+    "sequence/structure-nested-blocks": {
+      "severe": 0,
+      "warnings": 11,
+      "score": 56,
+      "semanticHash": "66b8ee7c8b53b94aa9646d9433aba63cad1e888383e16faf961c4b4d02b11e3e",
+      "svgHash": "fc4f1f75930fc82f92ff215640087d4f144b0c0da914a7c8498a4601da635807"
+    },
+    "state/baseline-order": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "fd7f9265dfb75f5cf737ae34ac7caa0cc1aa9715e2aa4e4d5e5f79a26808b9fd",
+      "svgHash": "3606e8cc31dcf0a13de46d4748e2afe06643741d8acf97942df69c724eac0689"
+    },
+    "state/dense-twelve-states": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "82d973fd289814541227fe5bc1ae5ac5a6240343c5cf5d65f13a880ef1f75adb",
+      "svgHash": "871be041ea4e7d6c5a8cbbf9eb4b6d9ac5d78204f9aed4d36e070bfc613a83d1"
+    },
+    "state/long-labels-subscription": {
+      "severe": 0,
+      "warnings": 1,
+      "score": 96,
+      "semanticHash": "29693660a6b99da4876d827524f1dbd33630ed5da09556490f74627eddb3c2aa",
+      "svgHash": "7ed47464cabdb3202b783db11fe1b7bbee4421f2ac348b17da07c4e74038352d"
+    },
+    "state/structure-nested-substates": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 99,
+      "semanticHash": "11a9ea26f9e94695d08cc88ff4482d017ad4b12c132ac68bafaeaf233bc468a5",
+      "svgHash": "917f17f6f80eae616e032e83785e0b9ce8b0e7d41e66d30155428bcdea7a07f1"
+    },
+    "swimlane/baseline-refund": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "de27e970a03dfa87529b3719c3615b9afef55107aa732a4110e80fa6b9f63ce5",
+      "svgHash": "1eb4f55c71de33926646afe0204a742db64b334ba6db257926101d4fab36dc53"
+    },
+    "swimlane/dense-order-to-delivery": {
+      "severe": 0,
+      "warnings": 3,
+      "score": 82,
+      "semanticHash": "e7123f7558f19daecd61383ce96aff4c5c0f16d43457b0c7642778956b9020a0",
+      "svgHash": "f3ad33c7e8985f53061bb7c4b3b05c9537001b00b595ebb7649b5e3fbca4f5c5"
+    },
+    "swimlane/long-labels-onboarding": {
+      "severe": 0,
+      "warnings": 3,
+      "score": 82,
+      "semanticHash": "14d1b211fc270080e7fcb5ff34194a6ea72c61350bb4e1c2f6296fdb4c54f52b",
+      "svgHash": "01be62c4529400cb37f25e1572ef628011bb1109e813728ca000d4478e565180"
+    },
+    "swimlane/structure-four-lanes": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "2dd1a082de09dce7cd34190667f813afa5188f77b9603df0af3477abaee7ba01",
+      "svgHash": "3de407e4aaa490b94d9884a207184987d84442a33c8fe1ebace15e4f737a9607"
+    },
+    "timeline/baseline-company": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "ae94652c743d3e859ec49e91dd138b4d68214b1a75e5a40e1a96d4704d38269b",
+      "svgHash": "a3689225d07c902184cbce097ea4c6666baef5902a65854a8d1ddbf1e08558a8"
+    },
+    "timeline/dense-stacked-periods": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "8f1ae942992b8315f7888c3f4deaafcc75988f9f8528f77bab202c7a8cab7027",
+      "svgHash": "bd35f84e24e9afab0ba0f106cf39ce65ec7cfad16f5f23757ec7ae445d6087bc"
+    },
+    "timeline/long-labels-product": {
+      "severe": 0,
+      "warnings": 1,
+      "score": 96,
+      "semanticHash": "bbbebb5e74a65edec66bfe918e8ee6fdd4cd160d6f29d19b6bc9ddbdde3dbb55",
+      "svgHash": "7edbced76143fce259efe751c492901dd05dfdcc1e1795e3efdc5a45d15b46eb"
+    },
+    "timeline/structure-many-sections": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "a53e1afa9876dc5c47c1df78b0b8c8913a32a83705efec2f6204a60acdf34346",
+      "svgHash": "e689bd1b28418991390b84a5b2b11bac3f0431c0e90b59c9f2e3a8834bbaf0cc"
+    },
+    "tree/baseline-project": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "5a6e43d5fb0fc973bac45742ec77dfed5da76c280922626cdcdb4a3bbea4d76b",
+      "svgHash": "844252d0cd280b7096035ea0217d2b2b69a62dd0a153cfbe2767d5313f6effd5"
+    },
+    "tree/dense-two-levels": {
+      "severe": 1,
+      "warnings": 2,
+      "score": 71,
+      "semanticHash": "40674a09da88b1e0830820f733b92043451decc2e9b0ae50cce781db3d47907d",
+      "svgHash": "e1c41ffea107c732ab428dfc2051e481464866e18417cd93182d6d69ed77a795"
+    },
+    "tree/long-labels-files": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "4008a03be24329281649c9697581bd83de1fa66d5fa851529c6b2491663f93da",
+      "svgHash": "da25996862d98d836ef97c6710908bc5b500812e681eebf26696ce7d0ac4634e"
+    },
+    "tree/structure-deep-nesting": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "4e7eb9fa74d68db8d158f76bb370fc8efa4bdee6d9e17a56741adf29e56578a0",
+      "svgHash": "0dc9c0a1b807c62d0b162fc310c57bc738e31a552c70e42fbc924c22bd52e627"
+    },
+    "usecase/baseline-checkout": {
+      "severe": 0,
+      "warnings": 1,
+      "score": 96,
+      "semanticHash": "d83b59e2b4bc2c4bbc7bc65c658389aba2ef8180fa71bdb9c60de1ad28f6fb2b",
+      "svgHash": "95e7ac21e73103147524a3b37b6853b5993fb63046473e8ebf7f04073c619eaa"
+    },
+    "usecase/dense-clinic-booking": {
+      "severe": 1,
+      "warnings": 1,
+      "score": 78,
+      "semanticHash": "e03dcf0c6b4473a99c404db289a34078a18381babfecd0759ccccaebe112ceee",
+      "svgHash": "54c7f04bdb758ef94b661db383719d233f3768e841509fcb60c1c27727cb7f28"
+    },
+    "usecase/long-labels-marketplace": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "d63b6277b7ec9bebe4f64bcec973869c8e0e46600b75d17170f9a0a82865c11a",
+      "svgHash": "551b74492f93f8fe5f6336705fd6fd4df57a708967ccc7acdfacb4a5da1d9e11"
+    },
+    "usecase/structure-two-systems": {
+      "severe": 1,
+      "warnings": 1,
+      "score": 78,
+      "semanticHash": "045ec877c1c625f5d85a984b34ada3e1df0e2a0308d0e4621546a1d1f2a4a6e3",
+      "svgHash": "ef1532bf257a45231581c143fd1f47da9ed4e915d07bb7be3a7175650e753922"
+    },
+    "venn/baseline-team-overlap": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "e620a4082e9a317a16f4a94c24bfc0b492aa2a1490285c786655df5d45cdc392",
+      "svgHash": "93cb92921e97354a7c22bcaca646e0deb291400d2ead588e3270155fd239d609"
+    },
+    "venn/dense-skills": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "274d3608e31588466d7c6f1d5f09f132f034041910bd5e0accbe58af320a9461",
+      "svgHash": "f96da8321db732b6d2944c691bcc1783d513c4522fdb0c936f330a8a7b5003d0"
+    },
+    "venn/long-labels-committee": {
+      "severe": 0,
+      "warnings": 1,
+      "score": 94,
+      "semanticHash": "5988bcab4d23cf1170f2dd3e96f86ec4c67b2c2fe7742eec5bf8d971573a9c07",
+      "svgHash": "a7f7579d50ace5a72c65ae3f9ffc4a3f91ef09ffd3802c1d7fb548fb1a3fe935"
+    },
+    "venn/structure-two-sets": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "c4d0d89117aeee4a99a5a03995f117937003bfabf20d253f78c44af0f1fc94e4",
+      "svgHash": "391e76b5ab1963feb15355ccfb06a3b865602caf820eeec5521739d951f564fd"
+    },
+    "wbs/baseline-release": {
+      "severe": 0,
+      "warnings": 0,
+      "score": 100,
+      "semanticHash": "c6f96b6e6932eddc407163fb0d6068b4409d3cc068d270ca8f2d69cacccfe4ee",
+      "svgHash": "3e598063b356953177170531f7c0dc6fd56607387b9031c2b7656f5911fc3560"
+    },
+    "wbs/dense-three-deliverables": {
+      "severe": 1,
+      "warnings": 2,
+      "score": 71,
+      "semanticHash": "7b0637b921a687d99f4fccec2a6f3d76678501357897c9dd285733528eee411a",
+      "svgHash": "f5fba659ff83e56eb60631f7569c12f7933e58d5c1142e4698a5975627023d19"
+    },
+    "wbs/long-labels-launch": {
+      "severe": 0,
+      "warnings": 2,
+      "score": 86,
+      "semanticHash": "786ba5e67cd6acd8e27e00f680daa82135eb3f01932c1bf5c03efdc2782744aa",
+      "svgHash": "b65c7250170788fa5e23722ab56a4097e4f8b45570b4bcef6ff176d38a369435"
+    },
+    "wbs/structure-four-levels": {
+      "severe": 0,
+      "warnings": 1,
+      "score": 96,
+      "semanticHash": "7c35aef5ee59d7f3b9f1bd9a221b0474066f4707fb38c56590e89edae8fd661b",
+      "svgHash": "7c6dbc38fdab475da5c221e1feef82ed9a07045ac7393f9fdd4af02f3f28db12"
+    }
+  }
+}

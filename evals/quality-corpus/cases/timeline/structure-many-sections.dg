@@ -1,0 +1,24 @@
+timeline "Company programme with many sections"
+
+section Research
+2024: Customer interviews
+2024: Competitive review
+
+section Design
+2024 Q4: Prototype testing
+2025 Q1: Design system v1
+
+section Build
+2025 Q2: Core engine
+2025 Q3: Editor
+
+section Launch
+2025 Q4: Private beta
+2026 Q1: Public beta
+
+section Scale
+2026 Q2: Enterprise tier
+2026 Q3: Partner marketplace
+
+section Review
+2026 Q4: Annual safety review

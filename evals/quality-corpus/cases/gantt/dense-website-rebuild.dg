@@ -1,0 +1,31 @@
+gantt "Website rebuild"
+start 2026-11-02
+
+section Design
+task research "User research" 5d
+task sitemap "Sitemap" 2d after research
+task wire "Wireframes" 4d after sitemap
+task visual "Visual design" 6d after wire
+
+section Content
+task copy "Copy writing" 6d
+task images "Photography" 4d
+task review "Content review" 2d after copy, images
+
+section Build
+task fe "Front end" 10d after visual
+task cms "CMS setup" 5d
+task integrate "Integrate content" 3d after fe, cms, review
+task seo "SEO and metadata" 2d after integrate
+task perf "Performance pass" 3d after integrate
+
+section Test
+task qa "QA sweep" 4d after integrate
+task a11y "Accessibility audit" 3d after fe
+task uat "User acceptance" 3d after qa, a11y
+
+section Launch
+task dns "DNS cutover" 1d after uat
+task redirects "Redirect map" 2d after seo
+milestone live "Go live" after dns, redirects, perf
+milestone retro "Retrospective" after live

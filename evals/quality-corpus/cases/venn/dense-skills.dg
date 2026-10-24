@@ -1,0 +1,15 @@
+venn "Skills across the team"
+set eng "Engineering"
+set design "Design"
+set research "Research"
+
+eng: Typescript and testing
+eng: Rendering and layout
+eng & design: Design system
+eng & design: Motion
+design: Brand and illustration
+design & research: Usability testing
+design & research: Interview synthesis
+research: Survey analysis
+eng & research: Metrics and experiments
+eng & design & research: Roadmap and prioritisation

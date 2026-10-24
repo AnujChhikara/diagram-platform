@@ -1,0 +1,28 @@
+er "Employee records with long table and column notes"
+direction right
+
+table employees "Employee master record with contract and payroll details" {
+  id uuid pk
+  legal_full_name text "name as printed on the signed contract"
+  national_id_hash bytea "salted hash, never the raw identifier"
+  hired_on date
+  terminated_on date null "blank while the employee is active"
+}
+table departments "Departments and cost centres owned by finance" {
+  id uuid pk
+  cost_centre_code text uk "code used by the general ledger export"
+}
+table positions "Job positions and grades approved by the people committee" {
+  id uuid pk
+  grade_band text
+  department_id uuid fk
+}
+table employee_positions "Assignment of an employee to a position over time" {
+  employee_id uuid pk fk
+  position_id uuid pk fk
+  valid_from date pk
+}
+
+employees ||--o{ employee_positions "holds"
+positions ||--o{ employee_positions "is held by"
+departments ||--o{ positions "groups"

@@ -1,0 +1,17 @@
+kanban "Support queue"
+
+column new "New" {
+  card t1 "Login loop on Safari" priority=high
+}
+column triage "Triage"
+column waiting "Waiting on customer" {
+  card t2 "Export missing rows" owner=Support priority=low
+}
+column blocked "Blocked"
+column fixing "Fixing" {
+  card t3 "Timezone off by one day" owner=Dev priority=normal
+  card t4 "Duplicate invoice emails" owner=Dev priority=high
+}
+column closed "Closed" {
+  card t5 "Typo on pricing page" priority=low
+}

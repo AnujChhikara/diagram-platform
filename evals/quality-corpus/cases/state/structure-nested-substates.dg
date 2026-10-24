@@ -1,0 +1,15 @@
+state "Device session"
+
+state online "Online" {
+  [*] -> idle
+  idle -> streaming: start
+  streaming -> idle: stop
+  streaming -> buffering: network slow
+  buffering -> streaming: recovered
+}
+state offline "Offline"
+
+[*] -> offline
+offline -> online: connect
+online -> offline: lost connection
+online -> [*]

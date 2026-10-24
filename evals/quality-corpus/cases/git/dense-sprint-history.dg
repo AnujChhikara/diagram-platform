@@ -1,0 +1,29 @@
+git "Sprint history"
+
+branch main "Main"
+branch dev "Develop"
+branch feat "Feature work"
+branch fix "Hotfix"
+commit m1 "Initial" branch=main
+commit d1 "Start develop" branch=dev parent=m1
+commit f1 "Feature scaffold" branch=feat parent=d1
+commit f2 "Feature model" branch=feat
+commit d2 "Refactor API" branch=dev
+commit f3 "Feature UI" branch=feat
+commit d3 "API tests" branch=dev
+commit f4 "Feature docs" branch=feat
+commit f5 "Feature polish" branch=feat
+commit d4 "Merge feature" branch=dev merge=f5
+commit m2 "Release candidate" branch=main parent=m1 tag=v1.0.0
+commit x1 "Hotfix login" branch=fix parent=m2
+commit m3 "Apply hotfix" branch=main merge=x1
+commit d5 "Dev after hotfix" branch=dev
+commit d6 "Dev performance" branch=dev
+commit d7 "Dev search" branch=dev
+commit f6 "Feature cleanup" branch=feat
+commit d8 "Dev bug fixes" branch=dev
+commit d9 "Dev changelog" branch=dev
+commit m4 "Release 1.1" branch=main merge=d9 tag=v1.1.0
+commit m5 "Post release" branch=main
+commit d10 "Dev next" branch=dev
+commit f7 "Feature next" branch=feat

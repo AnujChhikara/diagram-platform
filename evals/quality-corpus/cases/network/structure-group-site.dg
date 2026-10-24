@@ -1,0 +1,15 @@
+network "Branch site behind a group"
+
+group site "Branch site" {
+  subnet branch "Branch LAN" address=192.168.10.0/24 {
+    device sw "Switch" {
+      port uplink "Uplink" protocol=LACP
+      port p1 "Port 1" protocol=TCP
+    }
+    device printer "Printer" address=192.168.10.40
+  }
+}
+external hq "Headquarters VPN"
+
+uplink -> hq "IPsec tunnel"
+p1 -> printer "Print jobs"

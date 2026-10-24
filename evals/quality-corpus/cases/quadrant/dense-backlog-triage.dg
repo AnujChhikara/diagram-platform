@@ -1,0 +1,28 @@
+quadrant "Backlog triage"
+x-axis Low effort -> High effort
+y-axis Low impact -> High impact
+top-left Quick wins
+top-right Big bets
+bottom-left Fill-ins
+bottom-right Money pits
+
+Shortcut help: 0.1, 0.6
+Cell merge: 0.3, 0.9
+Pivot tables: 0.8, 0.9
+Chart themes: 0.2, 0.7
+Undo history: 0.6, 0.8
+Sankey tooltips: 0.1, 0.4
+Live cursors: 0.9, 0.7
+Comment threads: 0.35, 0.75
+Print headers: 0.25, 0.2
+Stroke width presets: 0.1, 0.15
+Import from Visio: 0.9, 0.45
+Auto-layout tuning: 0.65, 0.6
+Export history: 0.45, 0.35
+Keyboard macros: 0.7, 0.3
+Audit export: 0.75, 0.2
+Template gallery: 0.4, 0.55
+Team folders: 0.85, 0.5
+Webhook events: 0.55, 0.65
+SSO groups: 0.6, 0.85
+Dark mode polish: 0.15, 0.45

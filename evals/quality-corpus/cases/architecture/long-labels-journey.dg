@@ -1,0 +1,4 @@
+architecture "Shopper journey from storefront to carrier with long labels"
+use ../../models/commerce.dg
+direction right
+show shopper, web, gw, orders, pg, pay, carrier

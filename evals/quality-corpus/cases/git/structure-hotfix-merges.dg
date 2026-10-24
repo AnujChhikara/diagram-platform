@@ -1,0 +1,17 @@
+git "Hotfix and release branches"
+
+branch main "Main"
+branch release "Release 2.0"
+branch feature "Feature"
+branch hotfix "Hotfix 2.0.1"
+commit a1 "Base" branch=main
+commit a2 "Feature begins" branch=feature parent=a1
+commit a3 "Feature API" branch=feature
+commit a4 "Main keeps moving" branch=main
+commit r1 "Cut release 2.0" branch=release parent=a4 tag=v2.0.0
+commit a5 "Feature done" branch=feature
+commit a6 "Merge feature into main" branch=main merge=a5
+commit h1 "Fix crash on release 2.0" branch=hotfix parent=r1
+commit r2 "Apply hotfix to release" branch=release merge=h1 tag=v2.0.1
+commit a7 "Main continues" branch=main
+commit r3 "Merge main into release" branch=release merge=a7

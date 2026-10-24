@@ -1,0 +1,16 @@
+model payments
+
+person merchant "Merchant onboarding and settlement operations team"
+service checkout "Hosted checkout page that collects card details securely"
+service payments "Payments orchestration service with retry and idempotency rules"
+worker fraud "Fraud scoring worker using the latest rules and device signals"
+store ledger "Double-entry ledger of every settled and reversed transaction"
+queue events "Payment settlement events consumed by reporting" icon=kafka
+external network "Card network and acquiring bank gateway"
+
+merchant -> checkout "HTTPS checkout"
+checkout -> payments "authorise the payment request"
+payments -> fraud "score the transaction risk"
+payments -> ledger "record the pending and settled amounts"
+payments ->> events "payment.settled"
+payments -> network "charge the card"

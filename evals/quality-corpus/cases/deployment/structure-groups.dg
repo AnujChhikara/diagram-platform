@@ -1,0 +1,18 @@
+deployment "Deployment with grouped services"
+
+environment prod "Production" {
+  group platform "Platform services" {
+    host core "Core cluster" {
+      instance auth "Auth" tech=Rust
+      instance gateway "Gateway" tech=Envoy
+    }
+  }
+  group product "Product services" {
+    host app "App cluster" {
+      instance catalog "Catalog" tech=Go
+    }
+  }
+}
+
+gateway -> auth "gRPC"
+gateway -> catalog "HTTP"

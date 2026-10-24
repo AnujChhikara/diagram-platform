@@ -1,0 +1,27 @@
+sequence "Retries, parallel writes and fallbacks"
+
+service client "Client app"
+service api "API"
+worker worker "Worker"
+store cache "Cache"
+store db "Database"
+
+loop up to 3 tries while the upstream is unavailable
+  client -> api: request sync
+  alt upstream healthy
+    api -> worker: run job
+    par
+      worker -> cache: write result
+    and
+      worker -> db: write audit row
+    end
+    api --> client: 200
+  else upstream down
+    opt cache is warm
+      api -> cache: read last good value
+      api --> client: 203 stale
+    end
+    api -x client: 503
+  end
+end
+note over worker, db: each job id is written once

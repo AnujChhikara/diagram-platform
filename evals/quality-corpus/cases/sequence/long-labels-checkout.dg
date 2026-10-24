@@ -1,0 +1,18 @@
+sequence "Checkout with long message labels"
+
+person shopper "Shopper completing a card payment on a phone"
+service web "Storefront web application"
+service orders "Order service that owns the order lifecycle"
+external psp "Payment service provider with 3-D Secure challenge"
+
+shopper -> web: submit the card form with billing address and delivery notes
+web -> orders: create a pending order and reserve the inventory lines
+orders -> psp: request authorisation with the 3-D Secure challenge flag
+alt challenge required
+  psp --> shopper: show the bank verification page
+  shopper -> psp: complete the bank verification in the bank app
+end
+psp --> orders: authorisation approved with reference code
+orders --> web: order confirmed with a human-readable order number
+web --> shopper: show the confirmation page and send the receipt email
+note over orders: the reserved stock is released after 15 minutes if unpaid

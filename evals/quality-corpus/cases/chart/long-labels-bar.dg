@@ -1,0 +1,10 @@
+chart "Warehouse throughput by region and channel"
+
+plot bar
+categories ["North America and Canada","Latin America","Western Europe","Central and Eastern Europe","Middle East and Africa","South and Southeast Asia","East Asia and Pacific"]
+x-axis "Fulfilment region with the channel the order was placed through"
+y-axis "Orders shipped in the reporting quarter"
+unit "orders"
+series web "Web storefront orders" [1200,800,1500,640,420,980,1100]
+series app "Mobile app orders" [900,520,1100,380,260,700,870]
+series phone "Phone and assisted orders" [120,95,140,60,40,88,75]

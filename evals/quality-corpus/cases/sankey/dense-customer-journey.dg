@@ -1,0 +1,21 @@
+sankey "Customer journey volumes"
+unit users
+Visitors -> Signed up: 4200
+Visitors -> Left: 9800
+Signed up -> Trialing: 3100
+Signed up -> Dropped: 1100
+Trialing -> Paid: 1400
+Trialing -> Churned: 1700
+Trialing -> Waiting list: 300
+Paid -> Retained: 1200
+Paid -> Cancelled: 200
+Waiting list -> Paid: 120
+Waiting list -> Lost: 180
+Retained -> Upgraded: 420
+Retained -> Stayed: 780
+Cancelled -> Win-back: 60
+Win-back -> Lost: 60
+Upgraded -> Enterprise: 180
+Upgraded -> Pro: 240
+Stayed -> Pro: 500
+Stayed -> Basic: 280

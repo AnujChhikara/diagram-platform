@@ -1,0 +1,15 @@
+kanban "Quarterly compliance programme with long card titles"
+
+column backlog "Backlog" {
+  card c1 "Document the data retention policy for archived customer support transcripts" owner=Legal priority=normal
+  card c2 "Evaluate sub-processor list changes for the new analytics vendor" owner=Privacy priority=high
+}
+column doing "In progress" {
+  card c3 "Implement automated deletion of expired exports from the object store" owner=PlatformTeamLeadNorth priority=high
+}
+column review "In review" {
+  card c4 "Review access logs for the admin console over the last quarter" owner=Security priority=low
+}
+column done "Done" {
+  card c5 "Publish the signed SOC 2 bridge letter to the trust centre" priority=normal
+}

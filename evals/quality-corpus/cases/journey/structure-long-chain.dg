@@ -1,0 +1,20 @@
+journey "Six-step access handoff"
+
+stage request "Request" {
+  action ask "Ask for access" actor=Employee score=5
+}
+stage approve "Approve" {
+  action manager "Manager approves" actor=Manager score=3
+}
+stage security "Security review" {
+  action risk "Risk check" actor=Security score=2
+}
+stage provision "Provision" {
+  action grant "Grant the account" actor=IT score=4
+}
+stage train "Train" {
+  action course "Complete training" actor=Employee score=1
+}
+stage done "Done" {
+  action use "Start working" actor=Employee score=5
+}
