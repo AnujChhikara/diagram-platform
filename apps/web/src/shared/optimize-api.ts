@@ -3,6 +3,17 @@ import { CloudError } from "./cloud.ts";
 /** Mirrors the server's typed optimizer report. The proposal is never applied or saved by these calls. */
 export type OptimizeQuality = { qualityOk: boolean; severeErrors: number; collisionOrClippingErrors: number; warnings: number };
 export type OptimizeDirection = "right" | "down";
+/** The resolved content box measured by the optimizer, in CSS px. */
+export type OptimizeContentBox = { width: number; height?: number };
+/** Placement-quality details needed by the advisory UI. Only these fields are read; no source is returned. */
+export type OptimizePlacement = {
+  content: OptimizeContentBox;
+  smallestTextPoints?: number;
+  severeErrors: number;
+  collisionOrClippingErrors: number;
+  warnings: number;
+  info: number;
+};
 /** `ok` means compiled only. Judge the current source by `currentSource.qualityOk`, never by `ok`. */
 export type OptimizeProposal = {
   ok: true;
@@ -13,7 +24,14 @@ export type OptimizeProposal = {
   preset: { id: string; name: string; destination: string };
   currentSource: OptimizeQuality;
   proposal: { available: boolean; direction: OptimizeDirection | null; after: OptimizeQuality };
-  optimization: { presetId: string; chosenDirection: OptimizeDirection | null; changed: boolean; recommendations: string[] };
+  optimization: {
+    presetId: string;
+    chosenDirection: OptimizeDirection | null;
+    changed: boolean;
+    before: OptimizePlacement;
+    after: OptimizePlacement;
+    recommendations: string[];
+  };
   diagnostics: { severity: string; message: string }[];
 };
 export type OptimizeCompileFailure = { ok: false; compiled: false; applied: false; saved: false; diagnostics: { severity: string; message: string }[] };

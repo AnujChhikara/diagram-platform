@@ -4,6 +4,7 @@ import { findPreset, listPresets, resolvePreset, type ExportFormat, type ExportP
 import type { ExportPreviewResult } from "@dg/api";
 import type { Diagnostic, Files } from "../../shared/api.ts";
 import { keys } from "../../app/keys.ts";
+import { optimizeDraft, type OptimizeContentBox, type OptimizeDirection, type OptimizePlacement, type OptimizeProposal } from "../../shared/optimize-api.ts";
 import { requestExportFile, requestExportPreview, type PresetExportPayload } from "./export-client.ts";
 import "./export-dialog.css";
 
@@ -13,17 +14,37 @@ export type ExportSnapshot = {
   entry: string;
   diagnostics: readonly Diagnostic[];
   valid: boolean;
+  /** Monotonic editor revision at the moment this immutable draft snapshot was taken. */
+  revision?: number;
 };
 
 export type ExportRuntime = "local" | "cloud";
+
+/** What an explicit Apply sends back to the editor. The editor revalidates all of it at click time. */
+export type ExportApplyRequest = {
+  direction: OptimizeDirection;
+  presetId: string;
+  entry: string;
+  source: string;
+  files: Files;
+  fingerprint: string;
+  revision: number;
+};
+
+export type ExportApplyResult = { ok: true } | { ok: false; message: string };
+export type ExportApplyHandler = (request: ExportApplyRequest) => Promise<ExportApplyResult>;
 
 type ExportDialogProps = {
   snapshot: ExportSnapshot;
   accountId: string;
   runtime: ExportRuntime;
+  layoutOptimizer: boolean;
+  applyDirection?: ExportApplyHandler | undefined;
   returnFocus: HTMLElement | null;
   onDismiss: () => void;
 };
+
+type CheckRequest = { presetId: string; fingerprint: string; revision: number; request: number };
 
 const PRESETS = listPresets();
 const INITIAL_PRESET = findPreset("raw") ?? PRESETS[0]!;
@@ -55,13 +76,47 @@ function matchesSettings(
     actual.margins.bottom === expected.margins.bottom && actual.margins.left === expected.margins.left;
 }
 
-export function ExportDialog({ snapshot, accountId, runtime, returnFocus, onDismiss }: ExportDialogProps) {
+/** A small stable, non-cryptographic digest for cache keys. It never leaves the browser. */
+function draftFingerprint(files: Files, entry: string): string {
+  const text = `${entry}\u0000${Object.keys(files).sort().map((name) => `${name}\u0000${files[name] ?? ""}`).join("\u0001")}`;
+  let hash = 2166136261;
+  for (let index = 0; index < text.length; index++) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `${text.length.toString(36)}-${(hash >>> 0).toString(36)}`;
+}
+
+function sameNumber(actual: number | undefined, expected: number): boolean {
+  return actual !== undefined && Number.isFinite(actual) && Math.abs(actual - expected) < 0.01;
+}
+
+/**
+ * The optimizer measures the preset's default content box. It has no custom
+ * margin or target-width inputs, so Apply is gated on the real export preview
+ * using that same box rather than on an assumed match.
+ */
+function contentBoxMatches(before: OptimizeContentBox, preview: Extract<ExportPreviewResult, { ok: true }>): boolean {
+  if (!sameNumber(preview.placement.contentWidth, before.width)) return false;
+  return before.height === undefined || sameNumber(preview.placement.contentHeight, before.height);
+}
+
+function pointsLabel(value: number | undefined): string {
+  return value === undefined ? "not measured" : `${value.toFixed(1)} pt`;
+}
+
+function placementCounts(placement: OptimizePlacement) {
+  return { errors: placement.severeErrors, warnings: placement.warnings };
+}
+
+export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, applyDirection, returnFocus, onDismiss }: ExportDialogProps) {
   const queryClient = useQueryClient();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const downloadController = useRef<AbortController | undefined>(undefined);
   const dismissed = useRef(false);
   const activeUrls = useRef(new Set<string>());
   const revokeTimers = useRef(new Set<number>());
+  const nextCheck = useRef(0);
   const [presetId, setPresetId] = useState(INITIAL_PRESET.id);
   const [format, setFormat] = useState<ExportFormat>("png");
   const [theme, setTheme] = useState<"auto" | "light" | "dark">(INITIAL_PRESET.defaultTheme);
@@ -70,7 +125,12 @@ export function ExportDialog({ snapshot, accountId, runtime, returnFocus, onDism
   const [embedFonts, setEmbedFonts] = useState(true);
   const [downloadError, setDownloadError] = useState("");
   const [downloading, setDownloading] = useState(false);
+  const [checkRequest, setCheckRequest] = useState<CheckRequest | null>(null);
+  const [applying, setApplying] = useState(false);
+  const [applyError, setApplyError] = useState("");
 
+  const snapshotRevision = snapshot.revision ?? 0;
+  const fingerprint = useMemo(() => draftFingerprint(snapshot.files, snapshot.entry), [snapshot]);
   const preset = findPreset(presetId) ?? INITIAL_PRESET;
   const formats = formatsForRuntime(preset, runtime);
   const selectedFormat = formats.includes(format) ? format : formats[0]!;
@@ -110,6 +170,51 @@ export function ExportDialog({ snapshot, accountId, runtime, returnFocus, onDism
   const renderable = preview.data?.formatRuntimeCapability.renderable === true;
   const readyToDownload = snapshot.valid && exactPreview && preview.data?.ok === true && preview.data.compiled === true &&
     Boolean(preview.data.presetExportImplemented) && renderable;
+  const busy = downloading || applying;
+
+  /**
+   * Manual only: there is no query until the user runs a check. The key fixes
+   * the immutable draft fingerprint, editor revision, preset and account, so a
+   * later setting or source change cannot silently reuse another answer.
+   */
+  const checkKey = keys.private.layoutCheck(accountId, snapshot.id, checkRequest?.presetId ?? "none", fingerprint, snapshotRevision, checkRequest?.request ?? 0);
+  const layoutCheck = useQuery({
+    queryKey: checkKey,
+    queryFn: ({ signal }) => optimizeDraft(snapshot.files, snapshot.entry, checkRequest!.presetId, signal),
+    enabled: layoutOptimizer && snapshot.valid && checkRequest !== null,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+
+  const checked = layoutCheck.data?.ok === true ? layoutCheck.data as OptimizeProposal : undefined;
+  const checkedMatchesPreset = checked !== undefined && checkRequest !== null &&
+    checkRequest.presetId === preset.id && checked.optimization.presetId === preset.id && checked.preset.id === preset.id;
+  const checkedBefore = checked?.optimization.before;
+  const checkedAfter = checked?.optimization.after;
+  const proposedDirection = checked?.optimization.changed === true ? checked.optimization.chosenDirection : null;
+  const directionSupported = proposedDirection === "right" || proposedDirection === "down";
+  const previewBoxMatches = Boolean(
+    exactPreview && !preview.isFetching && preview.data?.ok === true &&
+    checkedBefore !== undefined && contentBoxMatches(checkedBefore.content, preview.data),
+  );
+  const canApply = Boolean(
+    layoutOptimizer && applyDirection && snapshot.valid && checked && checked.outcome === "proposal" &&
+    checked.optimization.changed === true && directionSupported && checkedMatchesPreset && previewBoxMatches,
+  );
+  const checkRunning = checkRequest !== null && layoutCheck.isFetching;
+  const applyScopeMessage = !checked ? "" :
+    !checkedMatchesPreset ? `The destination changed since this check. Run Check layout again for ${preset.name}; Apply stays off.` :
+    preview.isFetching ? "The export preview is refreshing. Apply stays unavailable until the exact preview settles." :
+    !exactPreview || preview.data?.ok !== true ? "Apply waits for the exact export preview for these settings." :
+    !previewBoxMatches ? `The checked result used the default ${preset.name} placement, but this export preview uses a different content box. Apply stays off; reset the destination/format or run Check layout again.` :
+    "";
+  const applyAvailability = checked?.optimization.changed && directionSupported && !applyDirection
+    ? "This view can check the layout but cannot apply a source change."
+    : "";
+
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -127,6 +232,8 @@ export function ExportDialog({ snapshot, accountId, runtime, returnFocus, onDism
     downloadController.current = undefined;
     void queryClient.cancelQueries({ queryKey: keys.private.exportPreviewOpen(accountId, snapshot.id) });
     queryClient.removeQueries({ queryKey: keys.private.exportPreviewOpen(accountId, snapshot.id) });
+    void queryClient.cancelQueries({ queryKey: keys.private.layoutCheckOpen(accountId, snapshot.id) });
+    queryClient.removeQueries({ queryKey: keys.private.layoutCheckOpen(accountId, snapshot.id) });
     for (const timer of revokeTimers.current) window.clearTimeout(timer);
     revokeTimers.current.clear();
     for (const url of activeUrls.current) URL.revokeObjectURL(url);
@@ -150,10 +257,44 @@ export function ExportDialog({ snapshot, accountId, runtime, returnFocus, onDism
     setTheme(next.defaultTheme);
     setBackground(next.defaultBackground);
     setDownloadError("");
+    setApplyError("");
+  }
+
+  function runLayoutCheck(): void {
+    if (!layoutOptimizer || !snapshot.valid || checkRunning) return;
+    setApplyError("");
+    nextCheck.current += 1;
+    setCheckRequest({ presetId: preset.id, fingerprint, revision: snapshotRevision, request: nextCheck.current });
+  }
+
+  async function applyRecommendation(): Promise<void> {
+    if (!canApply || !applyDirection || !checkRequest || !directionSupported || !proposedDirection || busy) return;
+    setApplying(true);
+    setApplyError("");
+    try {
+      const result = await applyDirection({
+        direction: proposedDirection,
+        presetId: checkRequest.presetId,
+        entry: snapshot.entry,
+        source: snapshot.files[snapshot.entry] ?? "",
+        files: snapshot.files,
+        fingerprint: checkRequest.fingerprint,
+        revision: checkRequest.revision,
+      });
+      if (result.ok) {
+        dismiss();
+        return;
+      }
+      setApplyError(result.message);
+    } catch (error) {
+      setApplyError(error instanceof Error ? error.message : "Could not apply this direction.");
+    } finally {
+      setApplying(false);
+    }
   }
 
   async function download(): Promise<void> {
-    if (!readyToDownload || downloading) return;
+    if (!readyToDownload || busy) return;
     const controller = new AbortController();
     downloadController.current = controller;
     setDownloading(true);
@@ -215,19 +356,19 @@ export function ExportDialog({ snapshot, accountId, runtime, returnFocus, onDism
       <div className="export-fields">
         <label className="export-field">
           Destination
-          <select value={preset.id} disabled={downloading} onChange={(event) => choosePreset(event.target.value)}>
+          <select value={preset.id} disabled={busy} onChange={(event) => choosePreset(event.target.value)}>
             {PRESETS.map((item) => <option key={item.id} value={item.id}>{item.destination} · {item.name}</option>)}
           </select>
         </label>
         <label className="export-field">
           File format
-          <select value={selectedFormat} disabled={downloading} onChange={(event) => { setFormat(event.target.value as ExportFormat); setDownloadError(""); }}>
+          <select value={selectedFormat} disabled={busy} onChange={(event) => { setFormat(event.target.value as ExportFormat); setDownloadError(""); }}>
             {formats.map((item) => <option key={item} value={item}>{item.toUpperCase()}</option>)}
           </select>
         </label>
       </div>
 
-      <fieldset className="export-options" disabled={downloading}>
+      <fieldset className="export-options" disabled={busy}>
         <legend>Output options</legend>
         <label className="export-field">
           Theme
@@ -286,6 +427,55 @@ export function ExportDialog({ snapshot, accountId, runtime, returnFocus, onDism
         {preview.data && exactPreview && preview.data.formatRuntimeCapability.renderable === false ? <p className="export-notice" role="status">{preview.data.formatRuntimeCapability.reason ?? `${selectedFormat.toUpperCase()} is unavailable in this runtime.`}</p> : null}
       </section>
 
+      {layoutOptimizer ? <section className="layout-check" aria-labelledby="layout-check-title" aria-live="polite" aria-busy={checkRunning}>
+        <div className="layout-check-head">
+          <div>
+            <h3 id="layout-check-title">Layout check</h3>
+            <p className="layout-check-intro">Advisory only. Checks whether turning this diagram improves the preset&apos;s default placement. Nothing is saved or exported.</p>
+          </div>
+          <button className="btn layout-check-button" type="button" disabled={!snapshot.valid || checkRunning || busy} onClick={runLayoutCheck}>
+            {checkRunning ? "Checking…" : checkRequest ? "Check again" : "Check layout"}
+          </button>
+        </div>
+        {checkRequest && layoutCheck.isPending ? <div className="layout-check-skeleton" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div> : null}
+        {layoutCheck.isError ? <p className="layout-check-message" role="alert">{layoutCheck.error instanceof Error ? layoutCheck.error.message : "Could not check this layout."}</p> : null}
+        {layoutCheck.data?.ok === false ? <p className="layout-check-message" role="alert">The layout service could not compile this source. Review the diagnostics and try again.</p> : null}
+        {checked && checkedBefore && checkedAfter ? <>
+          <div className="layout-compare">
+            <div className="layout-column layout-current" data-layout="current">
+              <span className="layout-column-label">Current</span>
+              <p><span>Smallest text</span><b data-metric="smallest">{pointsLabel(checkedBefore.smallestTextPoints)}</b></p>
+              <p><span>Severe errors</span><b data-metric="errors">{placementCounts(checkedBefore).errors}</b></p>
+              <p><span>Warnings</span><b data-metric="warnings">{placementCounts(checkedBefore).warnings}</b></p>
+            </div>
+            <div className="layout-column layout-proposed" data-layout="proposed">
+              <span className="layout-column-label">Proposed{checked.optimization.changed && directionSupported ? ` · ${proposedDirection}` : ""}</span>
+              <p><span>Smallest text</span><b data-metric="smallest">{pointsLabel(checkedAfter.smallestTextPoints)}</b></p>
+              <p><span>Severe errors</span><b data-metric="errors">{placementCounts(checkedAfter).errors}</b></p>
+              <p><span>Warnings</span><b data-metric="warnings">{placementCounts(checkedAfter).warnings}</b></p>
+            </div>
+          </div>
+          {checked.optimization.changed && directionSupported
+            ? <p className="layout-check-verdict" data-state="proposal">Turning <b>{proposedDirection}</b> improves the checked placement.</p>
+            : <p className="layout-check-verdict" data-state="none">No direction change is recommended for this diagram. The current direction is kept.</p>}
+          {checked.optimization.recommendations.length ? <div className="layout-recommendations">
+            <h4>Remaining recommendations</h4>
+            <ul>{checked.optimization.recommendations.map((recommendation, index) => <li key={`${index}-${recommendation}`}>{recommendation}</li>)}</ul>
+          </div> : null}
+          {checked.optimization.changed && directionSupported && applyScopeMessage ? <p className="layout-check-message" role="status">{applyScopeMessage}</p> : null}
+          {checked.optimization.changed && directionSupported && !applyScopeMessage && applyAvailability ? <p className="layout-check-message" role="status">{applyAvailability}</p> : null}
+          {canApply ? <div className="layout-apply-row">
+            <button className="btn btn-primary layout-apply" type="button" disabled={applying || busy} data-direction={proposedDirection} onClick={() => void applyRecommendation()}>
+              {applying ? "Applying…" : `Apply direction ${proposedDirection}`}
+            </button>
+            <span className="layout-apply-note">Changes this file&apos;s source. Saving follows the editor&apos;s normal save status.</span>
+          </div> : null}
+          {applyError ? <p className="export-download-error layout-apply-error" role="alert">{applyError}</p> : null}
+        </> : null}
+      </section> : null}
+
       {diagnostics.length ? <section className="export-diagnostics" aria-label="Compile diagnostics">
         <h3>Compile diagnostics</h3>
         <ul>{diagnostics.map((diagnostic, index) => <li key={`${diagnostic.code}-${diagnostic.line}-${index}`} data-severity={diagnostic.severity}>
@@ -299,7 +489,7 @@ export function ExportDialog({ snapshot, accountId, runtime, returnFocus, onDism
       </p>
       <footer className="export-dialog-actions">
         <button className="btn" type="button" disabled={false} onClick={dismiss}>Cancel</button>
-        <button className="btn btn-primary" type="button" disabled={!readyToDownload || downloading} onClick={() => void download()}>
+        <button className="btn btn-primary" type="button" disabled={!readyToDownload || busy} onClick={() => void download()}>
           {downloading ? "Preparing…" : "Download"}
         </button>
       </footer>

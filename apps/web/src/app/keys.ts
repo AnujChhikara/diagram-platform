@@ -35,5 +35,9 @@ export const keys = {
     exportPreviewOpen: (userId: string, snapshotId: string) => [scope.private, userId, "export-preview", snapshotId] as const,
     exportPreview: (userId: string, snapshotId: string, preset: string, format: string, theme: string, background: boolean, source: boolean, fonts: boolean) =>
       [scope.private, userId, "export-preview", snapshotId, preset, format, theme, background, source, fonts] as const,
+    /** Every manual layout check for one dialog snapshot, removed together on close. */
+    layoutCheckOpen: (userId: string, snapshotId: string) => [scope.private, userId, "layout-check", snapshotId] as const,
+    layoutCheck: (userId: string, snapshotId: string, preset: string, fingerprint: string, revision: number, request: number) =>
+      [scope.private, userId, "layout-check", snapshotId, preset, fingerprint, revision, request] as const,
   },
 } as const;

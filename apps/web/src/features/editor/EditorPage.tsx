@@ -8,13 +8,13 @@ import { AppLink } from "../../components/AppLink.tsx";
 import { AuthGate } from "../../components/AuthGate.tsx";
 import { mountEditor } from "../../pages/editor.ts";
 import { COLOR_SLOTS } from "./colors.ts";
-import type { ExportRuntime, ExportSnapshot } from "./ExportDialog.tsx";
+import type { ExportApplyHandler, ExportRuntime, ExportSnapshot } from "./ExportDialog.tsx";
 
 const ExportDialog = lazy(() => import("./ExportDialog.tsx").then((module) => ({ default: module.ExportDialog })));
 
 const COLOR_GROUPS = [...new Set(COLOR_SLOTS.map((slot) => slot.group))];
 
-function Workbench({ userId, exportRuntime }: { userId: string | null; exportRuntime: ExportRuntime | null }) {
+function Workbench({ userId, exportRuntime, layoutOptimizer }: { userId: string | null; exportRuntime: ExportRuntime | null; layoutOptimizer: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -23,22 +23,26 @@ function Workbench({ userId, exportRuntime }: { userId: string | null; exportRun
   const [loading, setLoading] = useState(true);
   const [exportSnapshot, setExportSnapshot] = useState<ExportSnapshot | null>(null);
   const [exportReturnFocus, setExportReturnFocus] = useState<HTMLElement | null>(null);
+  const [exportApply, setExportApply] = useState<ExportApplyHandler | null>(null);
   const exportEnabled = exportRuntime !== null;
-  const onPresetExport = useCallback((source: Omit<ExportSnapshot, "id">, returnFocus: HTMLElement) => {
+  const onPresetExport = useCallback((source: Omit<ExportSnapshot, "id">, returnFocus: HTMLElement, applyDirection?: ExportApplyHandler) => {
     const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     setExportSnapshot(Object.freeze({ ...source, id }));
     setExportReturnFocus(returnFocus);
+    setExportApply(() => applyDirection ?? null);
   }, []);
 
   useEffect(() => {
     if (!exportEnabled) {
       setExportSnapshot(null);
       setExportReturnFocus(null);
+      setExportApply(null);
     }
   }, [exportEnabled]);
   useEffect(() => {
     setExportSnapshot(null);
     setExportReturnFocus(null);
+    setExportApply(null);
   }, [location.key]);
 
   useEffect(() => {
@@ -291,8 +295,10 @@ function Workbench({ userId, exportRuntime }: { userId: string | null; exportRun
       snapshot={exportSnapshot}
       accountId={userId ?? "local-node"}
       runtime={exportRuntime}
+      layoutOptimizer={layoutOptimizer}
+      applyDirection={exportApply ?? undefined}
       returnFocus={exportReturnFocus}
-      onDismiss={() => { setExportSnapshot(null); setExportReturnFocus(null); }}
+      onDismiss={() => { setExportSnapshot(null); setExportReturnFocus(null); setExportApply(null); }}
     />
   </Suspense> : null}</>;
 }
@@ -306,7 +312,10 @@ export function EditorPage() {
       : session.status === "signed-in" && session.user.id === user.id && session.v1 === true
         ? "cloud"
         : null;
-    return <Workbench key={user.id || "local"} userId={user.id || null} exportRuntime={exportRuntime} />;
+    const layoutOptimizer = session.status === "local"
+      ? true
+      : session.status === "signed-in" && session.layoutOptimizer === true;
+    return <Workbench key={user.id || "local"} userId={user.id || null} exportRuntime={exportRuntime} layoutOptimizer={layoutOptimizer} />;
   }}</AuthGate>;
 }
 export default EditorPage;

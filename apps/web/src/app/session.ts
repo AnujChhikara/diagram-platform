@@ -9,8 +9,8 @@ export type SessionState =
   | { status: "pending" }
   | { status: "error"; message: string }
   | { status: "local" }
-  | { status: "signed-out"; google: boolean; v1?: boolean }
-  | { status: "signed-in"; user: Account; google: boolean; v1?: boolean };
+  | { status: "signed-out"; google: boolean; v1?: boolean; layoutOptimizer?: boolean }
+  | { status: "signed-in"; user: Account; google: boolean; v1?: boolean; layoutOptimizer?: boolean };
 
 const AUTH_CHANGE_KEY = "dg:auth-change";
 const SESSION_FRESH_MS = 5 * 60_000;
@@ -51,8 +51,8 @@ export function useSessionState(): SessionState {
     const session: Session = query.data;
     if (session.kind === "local") return { status: "local" };
     if (session.kind === "error") return { status: "error", message: session.message };
-    if (session.user) return { status: "signed-in", user: session.user, google: session.google, ...(session.v1 === undefined ? {} : { v1: session.v1 }) };
-    return { status: "signed-out", google: session.google, ...(session.v1 === undefined ? {} : { v1: session.v1 }) };
+    if (session.user) return { status: "signed-in", user: session.user, google: session.google, ...(session.v1 === undefined ? {} : { v1: session.v1 }), ...(session.layoutOptimizer === undefined ? {} : { layoutOptimizer: session.layoutOptimizer }) };
+    return { status: "signed-out", google: session.google, ...(session.v1 === undefined ? {} : { v1: session.v1 }), ...(session.layoutOptimizer === undefined ? {} : { layoutOptimizer: session.layoutOptimizer }) };
   }, [query.status, query.data, query.error]);
 }
 

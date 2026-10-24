@@ -30,6 +30,7 @@ import { createCanvas } from "./canvas.ts";
 import { readEmbeddedSource } from "../shared/embedded.ts";
 import { confirmDialog as showConfirmDialog } from "../shared/confirm.ts";
 import { copyName, moveFile } from "@dg/core/moves";
+import { editSource } from "@dg/core/edit";
 import { shareDialog as showShareDialog } from "../shared/share-dialog.ts";
 import { CloudSync, listRemote, listVersions, readVersion, shareRemote, type SyncState, type Version } from "../shared/cloud.ts";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
@@ -39,6 +40,7 @@ import { PERSONAL, spaceSelect, workspaces } from "../shared/workspace.ts";
 import { exactTime, sizeLabel, timeAgo } from "../shared/time.ts";
 import { OPEN_IN_EDITOR_KEY, download, loadPolyfills, readStorage, toast, writeStorage } from "../shared/ui.ts";
 import type { ExportSnapshot } from "../features/editor/ExportDialog.tsx";
+import type { ExportApplyHandler, ExportApplyRequest, ExportApplyResult } from "../features/editor/ExportDialog.tsx";
 
 const WORKSPACE_KEY = "dg:workspace";
 const CLOUD_ACTIVE_KEY = "dg:cloud-active";
@@ -76,7 +78,7 @@ function template(kind: string, files: Files): string {
 export type EditorOptions = {
   userId: string | null;
   presetExportEnabled: boolean;
-  onPresetExport: (snapshot: Omit<ExportSnapshot, "id">, returnFocus: HTMLElement) => void;
+  onPresetExport: (snapshot: Omit<ExportSnapshot, "id">, returnFocus: HTMLElement, applyDirection?: ExportApplyHandler) => void;
   queryClient: QueryClient;
   navigate: (path: string) => void;
   restart: () => void;
@@ -155,6 +157,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
   let renderTimer: ReturnType<typeof setTimeout> | undefined;
   let inflight: AbortController | undefined;
   let switching = false;
+  let draftVersion = 0;
 
   const handleLayer = $<HTMLElement>(".handle-layer");
   const resetPins = $<HTMLButtonElement>(".reset-pins");
@@ -163,7 +166,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     return zoom === "fit" ? fitZoom() : zoom;
   }
 
-  function replaceActive(next: string): void {
+  function replaceActive(next: string, userEvent = "move.pin"): void {
     if (viewOnly) return;
     const current = view.state.doc.toString();
     if (next === current) return;
@@ -175,7 +178,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
       currentEnd--;
       nextEnd--;
     }
-    view.dispatch({ changes: { from, to: currentEnd, insert: next.slice(from, nextEnd) }, userEvent: "move.pin" });
+    view.dispatch({ changes: { from, to: currentEnd, insert: next.slice(from, nextEnd) }, userEvent });
   }
 
   /** The colours the file sets, shown in the palette dialog. */
@@ -313,6 +316,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
         EditorView.updateListener.of((update) => {
           if (!update.docChanged || switching) return;
           if (viewing) leaveVersion();
+          draftVersion += 1;
           workspace.files[workspace.active] = update.state.doc.toString();
           saveWorkspace();
           scheduleRender();
@@ -667,6 +671,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     if (viewing) leaveVersion();
     if (!historyPanel.hidden) ignore(loadHistory(name));
     if (initialized && view.state.doc.toString() === workspace.files[workspace.active]) fileStates.set(workspace.active, view.state);
+    if (initialized) draftVersion += 1;
     workspace.active = name;
     saveWorkspace();
     switching = true;
@@ -972,6 +977,37 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
       if (!lifetime.active) return;
       notify(error instanceof ApiError ? error.message : "Couldn't copy. Try Download PNG instead.", "error");
     }
+  }
+
+  /**
+   * Apply one explicitly chosen optimizer direction to the canonical source.
+   * Every guard is re-checked at click time; the result is never drawn from a
+   * separate optimized scene, and saving stays with the normal editor flow.
+   */
+  async function applyDirection(request: ExportApplyRequest): Promise<ExportApplyResult> {
+    if (!lifetime.active) return { ok: false, message: "This editor has closed." };
+    if (!initialized) return { ok: false, message: "The editor is still loading." };
+    if (viewOnly) return { ok: false, message: "This workspace is read-only, so the direction cannot be applied." };
+    if (viewing) return { ok: false, message: "Return to the current version before applying a direction." };
+    if (cloudConflict) return { ok: false, message: "Saving is paused while this draft conflicts with cloud changes." };
+    if (options.userId && !sync) return { ok: false, message: "This cloud session is not available for a source change." };
+    if (workspace.active !== request.entry) return { ok: false, message: "The active file changed. Run the layout check again." };
+    if (draftVersion !== request.revision) return { ok: false, message: "The draft changed since the layout check. Run it again before applying." };
+    const current = view.state.doc.toString();
+    if (current !== request.source) return { ok: false, message: "The source changed since the layout check. Run it again before applying." };
+    for (const [name, source] of Object.entries(request.files)) {
+      if (workspace.files[name] !== source) return { ok: false, message: "A source file changed since the layout check. Run it again before applying." };
+    }
+    let next: string;
+    try {
+      next = editSource(current, [{ op: "set_direction", direction: request.direction }]);
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : "Could not apply this direction." };
+    }
+    if (next === current) return { ok: false, message: "The source already has this direction. Run the layout check again." };
+    replaceActive(next, "set.direction");
+    notify(`Direction set to ${request.direction}. Review the updated diagram; saving follows the editor's save status.`);
+    return { ok: true };
   }
 
   async function exportAs(kind: string): Promise<void> {
@@ -1327,12 +1363,14 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
           const entry = workspace.active;
           ignore(exportSourceBundle(files, entry).then((bundled) => {
             if (!lifetime.active) return;
+            const apply = !viewOnly && !viewing && !cloudConflict ? applyDirection : undefined;
             options.onPresetExport({
               files: bundled.files,
               entry: bundled.entry,
               diagnostics: bundled.diagnostics,
               valid: bundled.valid,
-            }, exportButton);
+              revision: draftVersion,
+            }, exportButton, apply);
           }));
           return;
         }

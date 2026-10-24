@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { EditorView } from "@codemirror/view";
 import { undo, redo } from "@codemirror/commands";
+import { findPreset, resolvePreset } from "@dg/core/presets";
 import { EditorPage } from "../src/features/editor/EditorPage.tsx";
 import * as api from "../src/shared/api.ts";
 import * as cloud from "../src/shared/cloud.ts";
@@ -34,6 +35,76 @@ function mount(client = new QueryClient({ defaultOptions: { queries: { retry: fa
 function editor(): EditorView {
   const element = document.querySelector<HTMLElement>(".cm-editor")!;
   return EditorView.findFromDOM(element)!;
+}
+
+const FLOW = 'flow "Flow"\nstep a "A"\nstep b "B"\na -> b "go"\n';
+
+function rawExportPreview() {
+  const preset = findPreset("raw")!;
+  const settings = resolvePreset(preset, "png", { theme: "auto", background: true, source: false, fonts: false });
+  return {
+    ok: true,
+    compiled: true,
+    saved: false,
+    presetExportImplemented: false,
+    preset: { id: preset.id, name: preset.name, destination: preset.destination },
+    settings,
+    formatRuntimeCapability: { runtime: "local", format: "png", scope: "generic-format-rendering", renderable: true },
+    estimateScope: "raster",
+    estimateNote: "Estimate only.",
+    diagnostics: [],
+    dimensions: {
+      diagram: { width: 240, height: 120, unit: "css-px" },
+      estimated: { width: 480, height: 240, unit: "px" },
+    },
+    placement: { unit: "css-px", margins: settings.margins, contentWidth: 240, contentHeight: 100 },
+    exportPreview: { settings, scale: 2, outputWidth: 480, outputHeight: 240, downscaled: false, requestedScale: 2, warnings: [] },
+    qualityReport: { ok: true, score: 100, findings: [], summary: { errors: 0, warnings: 0, info: 0 }, target: { name: "raw", width: 240 }, readability: { smallestTextAtPageWidth: 12, aspect: 2 } },
+  };
+}
+
+function layoutProposal() {
+  const placement = (smallestTextPoints: number, severeErrors: number) => ({
+    content: { width: 240, height: 100 },
+    smallestTextPoints,
+    severeErrors,
+    collisionOrClippingErrors: 0,
+    warnings: 2,
+    info: 0,
+  });
+  return {
+    ok: true,
+    compiled: true,
+    applied: false,
+    saved: false,
+    outcome: "proposal",
+    preset: { id: "raw", name: "Raw diagram", destination: "file" },
+    currentSource: { qualityOk: false, severeErrors: 1, collisionOrClippingErrors: 0, warnings: 2 },
+    proposal: { available: true, direction: "down", after: { qualityOk: true, severeErrors: 0, collisionOrClippingErrors: 0, warnings: 3 } },
+    optimization: {
+      presetId: "raw",
+      chosenDirection: "down",
+      changed: true,
+      before: placement(6.6, 1),
+      after: placement(8.2, 0),
+      recommendations: ["font-size: choose a larger placement or simplify the source"],
+    },
+    diagnostics: [],
+  };
+}
+
+function layoutFetch() {
+  return vi.fn(async (url: string) => url.endsWith("/api/optimize")
+    ? { ok: true, status: 200, json: async () => layoutProposal() }
+    : { ok: true, status: 200, json: async () => rawExportPreview() });
+}
+
+async function openLayoutCheck() {
+  await waitFor(() => expect(editor().state.doc.toString()).toBe(FLOW));
+  fireEvent.click(document.querySelector<HTMLButtonElement>('[data-export="preset"]')!);
+  await screen.findByText("480 × 240 px");
+  fireEvent.click(await screen.findByRole("button", { name: "Check layout" }));
+  return await screen.findByRole("button", { name: "Apply direction down" });
 }
 beforeEach(() => {
   vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); auth.id = ""; auth.session = { status: "local", user: undefined, v1: undefined };
@@ -91,6 +162,47 @@ describe("React workbench lifecycle", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(document.activeElement).toBe(document.querySelector(".export-button"));
   });
+  it("applies a checked direction to the real editor source through normal history", async () => {
+    vi.mocked(api.loadExamples).mockResolvedValue({ "place-order.dg": FLOW });
+    vi.stubGlobal("fetch", layoutFetch());
+    mount();
+    const apply = await openLayoutCheck();
+    expect(editor().state.doc.toString()).not.toContain("direction down");
+    fireEvent.click(apply);
+    await waitFor(() => expect(editor().state.doc.toString()).toContain("direction down"));
+    expect(editor().state.doc.toString()).toContain('step a "A"');
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(undo(editor())).toBe(true);
+    expect(editor().state.doc.toString()).not.toContain("direction down");
+  });
+
+  it("refuses to apply when the editor changed after the layout check", async () => {
+    vi.mocked(api.loadExamples).mockResolvedValue({ "place-order.dg": FLOW });
+    vi.stubGlobal("fetch", layoutFetch());
+    mount();
+    const apply = await openLayoutCheck();
+    const view = editor();
+    view.dispatch({ changes: { from: 0, insert: "# edited while the check was open\n" } });
+    fireEvent.click(apply);
+    expect((await screen.findByRole("alert")).textContent).toContain("The draft changed since the layout check");
+    expect(screen.getByRole("dialog", { name: "Export for…" })).toBeTruthy();
+    expect(editor().state.doc.toString()).not.toContain("direction down");
+  });
+
+  it("lets read-only viewers check a layout but offers no apply action", async () => {
+    auth.id = "viewer";
+    vi.mocked(api.loadExamples).mockResolvedValue({ "flow.dg": FLOW });
+    vi.mocked(cloud.listRemote).mockResolvedValue({ sources: { "flow.dg": FLOW }, diagrams: [], role: "viewer" });
+    vi.stubGlobal("fetch", layoutFetch());
+    mount();
+    await screen.findByRole("button", { name: "flow.dg" });
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-export="preset"]')!);
+    await screen.findByText("480 × 240 px");
+    fireEvent.click(screen.getByRole("button", { name: "Check layout" }));
+    expect(await screen.findByText(/cannot apply a source change/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Apply direction/ })).toBeNull();
+  });
+
   it("gates the scoped export menu item to local Node or a signed-in V1 account", async () => {
     auth.id = "alice";
     auth.session = { status: "signed-in", user: { id: "alice" }, v1: false };
