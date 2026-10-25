@@ -127,6 +127,13 @@ describe("diagram library", () => {
     await screen.findByText("No diagrams yet");
     expect(screen.getAllByRole("link", { name: "New diagram" }).every((link) => link.getAttribute("href") === "/editor?new=1&space=team-space")).toBe(true);
   });
+  it("defaults to the compact list view", async () => {
+    mount();
+    await screen.findByText("One");
+    expect(screen.getByRole("button", { name: "List" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Grid" }).getAttribute("aria-pressed")).toBe("false");
+    expect(document.querySelector("ul")?.classList.contains("diagram-list")).toBe(true);
+  });
   it("shows the publishing action beside View only when v1 is enabled", async () => {
     const user = { id: "user-a", email: "a@example.test", name: "A", avatarUrl: null };
     mount("/diagrams", { kind: "cloud", user, google: true, v1: true });

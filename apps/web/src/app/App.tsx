@@ -4,12 +4,16 @@ import { PageBoundary } from "../components/PageBoundary.tsx";
 import { RouteSkeleton } from "../components/Loading.tsx";
 import { Header } from "../components/Header.tsx";
 import { Footer } from "../components/Footer.tsx";
+import { WorkspaceLayout } from "../components/WorkspaceLayout.tsx";
 import { paths } from "./paths.ts";
 import { useSessionReconciler } from "./session.ts";
 
 const HomePage = lazy(() => import("../features/home/HomePage.tsx").then((m) => ({ default: m.HomePage })));
 const DocsPage = lazy(() => import("../features/docs/DocsPage.tsx").then((m) => ({ default: m.DocsPage })));
 const AgentsPage = lazy(() => import("../features/agents/AgentsPage.tsx").then((m) => ({ default: m.AgentsPage })));
+const TemplatesPage = lazy(() => import("../features/templates/TemplatesPage.tsx").then((m) => ({ default: m.TemplatesPage })));
+const IntegrationsPage = lazy(() => import("../features/integrations/IntegrationsPage.tsx").then((m) => ({ default: m.IntegrationsPage })));
+const PricingPage = lazy(() => import("../features/pricing/PricingPage.tsx").then((m) => ({ default: m.PricingPage })));
 const DiagramsPage = lazy(() => import("../features/diagrams/DiagramsPage.tsx").then((m) => ({ default: m.DiagramsPage })));
 const AccountPage = lazy(() => import("../features/account/AccountPage.tsx").then((m) => ({ default: m.AccountPage })));
 const TeamsPage = lazy(() => import("../features/teams/TeamsPage.tsx").then((m) => ({ default: m.TeamsPage })));
@@ -51,28 +55,40 @@ function ScrollToHash() {
   return null;
 }
 
+function isWorkspacePath(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, "") || "/";
+  return path === paths.diagrams || path === paths.account || path === paths.teams;
+}
+
 export function App() {
   useSessionReconciler();
   const location = useLocation();
   const embedded = /^\/embed\/[\w-]+$/.test(location.pathname);
-  const showFooter = !embedded && location.pathname.replace(/\/+$/, "") !== paths.editor;
+  const workspace = isWorkspacePath(location.pathname);
+  const showHeader = !embedded && !workspace;
+  const showFooter = !embedded && !workspace && location.pathname.replace(/\/+$/, "") !== paths.editor;
   return (
     <>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      {embedded ? null : <Header />}
+      {showHeader ? <Header /> : null}
       <ScrollToHash />
-      <PageBoundary key={location.pathname}>
+      <PageBoundary key={workspace ? "workspace" : location.pathname}>
       <Suspense fallback={<RouteSkeleton />}>
         <Routes>
           <Route path={paths.home} element={<HomePage />} />
           <Route path={paths.docs} element={<DocsPage />} />
           <Route path={paths.agents} element={<AgentsPage />} />
-          <Route path={paths.diagrams} element={<DiagramsPage />} />
+          <Route path={paths.templates} element={<TemplatesPage />} />
+          <Route path={paths.integrations} element={<IntegrationsPage />} />
+          <Route path={paths.pricing} element={<PricingPage />} />
+          <Route element={<WorkspaceLayout />}>
+            <Route path={paths.diagrams} element={<DiagramsPage />} />
+            <Route path={paths.account} element={<AccountPage />} />
+            <Route path={paths.teams} element={<TeamsPage />} />
+          </Route>
           <Route path="/diagrams/:id/publishing" element={<PublishingPage />} />
-          <Route path={paths.account} element={<AccountPage />} />
-          <Route path={paths.teams} element={<TeamsPage />} />
           <Route path="/embed/:token" element={<EmbedPage />} />
           <Route path="/s/:token" element={<SharePage />} />
           <Route path="/view/:id" element={<PrivateViewPage />} />

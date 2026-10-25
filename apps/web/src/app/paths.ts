@@ -12,6 +12,9 @@ export const paths = {
   diagrams: "/diagrams",
   teams: "/teams",
   account: "/account",
+  templates: "/templates",
+  integrations: "/integrations",
+  pricing: "/pricing",
 } as const;
 
 const ALIASES: Record<string, string> = {
@@ -21,6 +24,9 @@ const ALIASES: Record<string, string> = {
   "/diagrams.html": paths.diagrams,
   "/teams.html": paths.teams,
   "/account.html": paths.account,
+  "/templates.html": paths.templates,
+  "/integrations.html": paths.integrations,
+  "/pricing.html": paths.pricing,
   "/share.html": "/s",
   "/index.html": paths.home,
 };

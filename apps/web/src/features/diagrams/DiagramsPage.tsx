@@ -26,6 +26,7 @@ import { keys } from "../../app/keys.ts";
 import { AppLink } from "../../components/AppLink.tsx";
 import { AuthGate } from "../../components/AuthGate.tsx";
 import { MoreIcon, ShareIcon } from "../../components/Icons.tsx";
+import { fetchAccount } from "../../shared/account-api.ts";
 
 const SORT_KEY = "dg:dashboard-sort";
 const SPACE_KEY = "dg:space";
@@ -80,13 +81,17 @@ function Diagrams({ userId }: { userId: string }) {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState("");
+  const [view, setView] = useState<"grid" | "list">("list");
   const [sort, setSort] = useState(() => readStorage<string>(SORT_KEY, "recent"));
   const [folder, setFolder] = useState(ALL_FOLDERS);
   const [menu, setMenu] = useState<{ diagram: RemoteDiagram; anchor: HTMLElement } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const requestedSpace = params.get("space") ?? readStorage<string>(SPACE_KEY, "");
-
+  const incomingQuery = params.get("q");
+  useEffect(() => {
+    if (incomingQuery !== null) setSearch(incomingQuery);
+  }, [incomingQuery]);
   const teams = useQuery({ queryKey: keys.private.teams(userId), queryFn: ({ signal }) => listTeams(signal), staleTime: 60_000 });
   const currentTeam: Team | undefined = teams.data?.find((team) => team.space === requestedSpace);
   const space = currentTeam?.space ?? "";
@@ -106,7 +111,9 @@ function Diagrams({ userId }: { userId: string }) {
   });
 
   const diagrams = useMemo(() => list.data?.diagrams ?? [], [list.data]);
+  const account = useQuery({ queryKey: keys.private.account(userId), queryFn: ({ signal }) => fetchAccount(signal), staleTime: 30_000, enabled: teams.isSuccess });
   const canEdit = teams.isSuccess && list.isSuccess && !list.isError && list.data.role !== "viewer" && currentTeam?.role !== "viewer";
+  const hasAllowance = typeof account.data?.usage?.newDiagrams?.remaining === "number" && typeof account.data?.usage?.savedEdits?.remaining === "number";
   const newHref = space ? `/editor?new=1&space=${encodeURIComponent(space)}` : "/editor?new=1";
 
   const invalidate = (): void => {
@@ -241,7 +248,9 @@ function Diagrams({ userId }: { userId: string }) {
   }
 
   return (
-    <main id="main" className="container dashboard">
+    <main id="main" className="container dashboard workspace-diagrams">
+      <div className="workspace-diagrams-layout">
+        <div className="workspace-diagrams-content">
       <div className="dashboard-head">
         <div>
           <h1>{heading}</h1>
@@ -296,6 +305,10 @@ function Diagrams({ userId }: { userId: string }) {
             onChange={(event) => setSearch(event.target.value)}
           />
         </label>
+        <div className="view-toggle" role="group" aria-label="View">
+          <button type="button" className={view === "grid" ? "is-active" : ""} aria-pressed={view === "grid"} onClick={() => setView("grid")}>Grid</button>
+          <button type="button" className={view === "list" ? "is-active" : ""} aria-pressed={view === "list"} onClick={() => setView("list")}>List</button>
+        </div>
         <label className="visually-hidden" htmlFor="sort">
           Sort
         </label>
@@ -328,7 +341,7 @@ function Diagrams({ userId }: { userId: string }) {
         ))}
       </div>
 
-      <ul className="diagram-grid" role="list">
+      <ul className={view === "grid" ? "diagram-grid" : "diagram-list"} role="list">
         {visible.map((diagram) => (
           <li className="diagram-card" key={diagram.id}>
             <AppLink className="card-link" href={editorHref(diagram, space)}>
@@ -388,6 +401,7 @@ function Diagrams({ userId }: { userId: string }) {
       {diagrams.length === 0 ? (
         <div className="dashboard-empty">
           <h2>No diagrams yet</h2>
+           <AppLink className="btn btn-ghost" href="/templates">Browse templates</AppLink>
           <p>{canEdit ? "Start one in the editor; it's saved to your account as you type." : "Diagrams added to this workspace will appear here."}</p>
           {canEdit ? <AppLink className="btn btn-primary" href={newHref}>
             New diagram
@@ -399,6 +413,40 @@ function Diagrams({ userId }: { userId: string }) {
           <p>{search.trim() ? `No diagram here has “${search.trim()}” in its name, title or kind.` : "This folder is empty."}</p>
         </div>
       ) : null}
+        </div>
+        <aside className="workspace-activity" aria-label="Recent activity">
+          <h2>Recent activity</h2>
+          {diagrams.length === 0 ? (
+            <p className="workspace-activity-empty">No saved updates yet. Create a diagram to see activity here.</p>
+          ) : (
+            <ul className="workspace-activity-list">
+              {[...diagrams].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 6).map((diagram) => (
+                <li key={diagram.id}>
+                  <AppLink href={editorHref(diagram, space)}>{baseName(diagram.name)}</AppLink>
+                  <span>{timeAgo(diagram.updatedAt)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h3>Workspace stats</h3>
+          <dl className="workspace-stats">
+            <div><dt>Diagrams</dt><dd>{diagrams.length}</dd></div>
+            <div><dt>Shared</dt><dd>{diagrams.filter((d) => d.shared).length}</dd></div>
+            <div><dt>Last update</dt><dd>{diagrams.length ? timeAgo(Math.max(...diagrams.map((d) => d.updatedAt))) : "—"}</dd></div>
+          </dl>
+          {hasAllowance ? (
+            <p className="workspace-credits">Credits: {account.data!.usage.newDiagrams.remaining} new diagrams and {account.data!.usage.savedEdits.remaining} saved edits available today.</p>
+          ) : account.data ? (
+            <p className="workspace-credits">
+              {account.isPending ? "Loading credits…" : <>Credits unavailable. <AppLink href="/account">Account & allowance</AppLink></>}
+            </p>
+          ) : account.isPending ? (
+            <p className="workspace-credits">Loading credits…</p>
+          ) : (
+            <p className="workspace-credits"><AppLink href="/account">Account & allowance</AppLink></p>
+          )}
+        </aside>
+      </div>
     </main>
   );
 }
