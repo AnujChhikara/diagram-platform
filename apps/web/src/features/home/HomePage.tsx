@@ -102,12 +102,12 @@ export function HomePage() {
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)] mb-8">
             Integrates with your workflow
           </p>
-          <div className="w-full grid grid-cols-5 max-[899px]:grid-cols-2 gap-6 max-[1100px]:gap-4 items-center justify-items-center mb-6">
+          <div className="w-full grid grid-cols-5 max-[899px]:grid-cols-2 gap-6 max-[1100px]:gap-4 items-center justify-items-start">
             {INTEGRATIONS_ROW.map(({ name, file }) => (
               <AppLink
                 key={name}
                 href="/integrations"
-                className="group flex items-center justify-center gap-3.5 no-underline text-[var(--text)] hover:opacity-85 transition-opacity py-2"
+                className="group flex items-center justify-start gap-3.5 no-underline text-[var(--text)] hover:opacity-85 transition-opacity py-2"
               >
                 <span className="flex items-center justify-center w-10 h-10 rounded-lg bg-white shadow-sm p-1.5 flex-none">
                   <img src={file} alt="" className="w-7 h-7 object-contain block" />
@@ -118,9 +118,6 @@ export function HomePage() {
               </AppLink>
             ))}
           </div>
-          <p className="text-xs text-[var(--text-faint)] m-0 max-w-md">
-            Exports, embeds, and agent workflows. Availability varies by tool.
-          </p>
         </div>
       </section>
 
