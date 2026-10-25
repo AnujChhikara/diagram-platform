@@ -59,11 +59,11 @@ export function HomePage() {
         aria-labelledby="hero-title"
       >
         <div
-          className="absolute inset-0 -z-20 pointer-events-none translate-y-[40%] bg-[url('/images/home-mountains.png')] bg-no-repeat bg-[position:center_bottom] bg-[size:100%_auto] max-[768px]:bg-cover max-[768px]:bg-[position:center_bottom] [mask-image:linear-gradient(to_bottom,black_0%,black_88%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_0%,black_88%,transparent_100%)]"
+          className="absolute inset-0 -z-20 pointer-events-none bg-[url('/images/home-mountains.png')] [filter:var(--footer-mountain-filter)] bg-cover bg-[position:center_calc(100%+120px)] bg-no-repeat max-[768px]:bg-[size:auto_65%] max-[768px]:bg-[position:center_bottom]"
           aria-hidden="true"
         />
         <div
-          className="absolute inset-0 -z-10 pointer-events-none bg-[linear-gradient(180deg,var(--bg)_0%,color-mix(in_srgb,var(--bg)_85%,transparent)_28%,color-mix(in_srgb,var(--bg)_40%,transparent)_60%,transparent_82%,var(--bg)_100%)]"
+          className="absolute inset-0 -z-10 pointer-events-none bg-[linear-gradient(90deg,var(--bg)_0%,color-mix(in_srgb,var(--bg)_90%,transparent)_25%,color-mix(in_srgb,var(--bg)_20%,transparent)_45%,transparent_65%),linear-gradient(180deg,var(--bg)_0%,transparent_20%,transparent_75%,var(--surface)_100%)]"
           aria-hidden="true"
         />
         <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1520px] max-[640px]:w-[calc(100%_-_32px)] mk-hero-grid grid grid-cols-[minmax(0,0.34fr)_minmax(0,0.66fr)] gap-10 items-center max-[1050px]:grid-cols-1">

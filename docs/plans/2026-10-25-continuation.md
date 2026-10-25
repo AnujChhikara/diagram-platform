@@ -67,3 +67,13 @@ Aligned each public page to its existing hero: Agents 1120px across all bands; H
 ### Remove redundant workspace chrome
 
 Removed WorkspaceLayout and its obsolete sidebar/search/tab regression tests. Diagrams, Account and Teams now use the shared Header and their own page containers/AuthGates. Paid Teams gates have standalone main landmarks. Updated route regression coverage checks stable header, authenticated navigation and absence of the shell. Paid entitlement and personal features remain intact; production unchanged.
+
+
+### Account, Teams, hero composition and docs controls
+
+Antigravity refined Account profile/allowance/storage/settings presentation and Teams cards, mobile form controls and member wrapping. Both private pages align to the 1120px content container. Home retains its real renderer and copy with a recomposed existing mountain image, localized text scrim, theme-aware photo filter and surface-colored bottom fade. Integrations section spacing increased without changing feature availability. Docs sound toggle now renders one state icon (the previous malformed state classes showed both); compact account appearance control also renders one icon. All 204 frontend tests and mobile/desktop light/dark browser checks passed before the final decorative photo-filter addition. Preview services restarted on 5191/5180; production remains unchanged.
+
+
+### Cloudflare release authorized
+
+User explicitly requested deployment after these refinements. Release preflight: all 1,499 tests passed (23 skipped), type checks passed, production Wrangler dry run passed. One remote migration pending: 0013_team_plan_entitlements.sql, additive and preserving existing records. Prior active Worker version: 3e4c8285-1f06-4461-84fa-63e9c49f7275. Final hero photo filter verified separately in both themes. Production rollout follows this checkpoint; record its result after verification.

@@ -101,7 +101,7 @@ export function IntegrationsPage() {
 
   return (
     <main id="main" className="integrations-page pb-16">
-      <section className="integrations-hero relative overflow-hidden pt-[72px] pb-16">
+      <section className="integrations-hero relative overflow-hidden pt-[72px] pb-20">
         <div className={`integrations-hero-grid ${CONTAINER} relative grid grid-cols-[minmax(0,1fr)_minmax(0,360px)] gap-10 items-center max-[900px]:grid-cols-1`}>
           <div className="integrations-hero-copy">
             <p className="eyebrow">Integrations</p>
@@ -157,7 +157,7 @@ export function IntegrationsPage() {
         </div>
       </section>
 
-      <section className={`integrations-capabilities ${CONTAINER} pt-10 pb-6`} aria-labelledby="capabilities-title">
+      <section className={`integrations-capabilities ${CONTAINER} py-12`} aria-labelledby="capabilities-title">
         <h2 id="capabilities-title" className="visually-hidden">
           Capabilities
         </h2>
@@ -195,7 +195,7 @@ export function IntegrationsPage() {
         </div>
       </section>
 
-      <section className={`integrations-list ${CONTAINER} pt-6 pb-0`} id="integrations" aria-labelledby="integrations-title">
+      <section className={`integrations-list ${CONTAINER} pt-16 pb-0`} id="integrations" aria-labelledby="integrations-title">
         <h2 id="integrations-title" className="text-[clamp(22px,3vw,28px)] m-0 mb-4">Popular integrations</h2>
         <ul className="integration-grid grid grid-cols-4 gap-4 list-none m-0 mb-2 p-0 max-[900px]:grid-cols-2 max-[640px]:grid-cols-1" role="list">
           {POPULAR.map((item) => (
@@ -215,7 +215,7 @@ export function IntegrationsPage() {
           ))}
         </ul>
 
-        <h2 className="integrations-more-title mt-8 text-[clamp(22px,3vw,28px)] m-0 mb-4">More integrations</h2>
+        <h2 className="integrations-more-title mt-16 text-[clamp(22px,3vw,28px)] m-0 mb-4">More integrations</h2>
         <ul className="integration-rows list-none m-0 p-0 grid gap-3" role="list">
           {MORE.map((item) => (
             <li className="integration-row grid grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center p-4 border border-[var(--border)] rounded-xl bg-[var(--surface)] max-[640px]:grid-cols-1" key={item.name}>
