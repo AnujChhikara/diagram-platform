@@ -103,7 +103,7 @@ export function Header() {
     <header className="site-header" data-nav-open={open}>
       <AppLink className="mk-brand" href={paths.home} translate="no">
         <BrandMark className="mk-brand-mark" />
-        <span className="mk-brand-name">TG</span>
+        <span className="mk-brand-name">DG</span>
       </AppLink>
       <div className="header-end">
         {!isMobile && (

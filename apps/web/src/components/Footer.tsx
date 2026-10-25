@@ -1,5 +1,6 @@
 import { AppLink } from "./AppLink.tsx";
 import { GithubIcon, GlobeIcon, LinkedinIcon, XIcon } from "./Icons.tsx";
+import { useSessionState } from "../app/session.ts";
 
 const PRODUCT_LINKS = [
   { href: "/editor", label: "Editor" },
@@ -19,12 +20,17 @@ const SOCIALS = [
 ];
 
 export function Footer() {
+  const session = useSessionState();
+  const showWorkspace = session.status === "signed-in";
+  const productLinks = PRODUCT_LINKS.filter(
+    (link) => link.href !== "/diagrams" || showWorkspace,
+  );
   return (
     <footer className="site-footer">
       <div className="container footer-grid">
         <div className="footer-lead">
           <AppLink className="footer-wordmark" href="/" translate="no">
-            TG
+            DG
           </AppLink>
           <p className="footer-tagline">Diagrams you write as text. The editor runs in your browser; signed-in diagrams are saved to the cloud so you can come back to them.</p>
         </div>
@@ -32,7 +38,7 @@ export function Footer() {
         <nav className="footer-nav" aria-label="Footer">
           <h2 className="footer-label">Product</h2>
           <ul>
-            {PRODUCT_LINKS.map((link) => (
+            {productLinks.map((link) => (
               <li key={link.href}>
                 <AppLink href={link.href}>{link.label}</AppLink>
               </li>
@@ -41,6 +47,7 @@ export function Footer() {
         </nav>
 
         <div className="footer-social">
+          <h2 className="footer-label">Social</h2>
           <ul>
             {SOCIALS.map(({ href, label, Icon }) => (
               <li key={href}>

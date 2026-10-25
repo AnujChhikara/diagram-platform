@@ -13,13 +13,11 @@
   inset: 0;
   z-index: -2;
   pointer-events: none;
-  background: url("/images/alpine-panorama.webp") center top / cover no-repeat;
-  filter: var(--intro-mountain-filter);
-  opacity: 0.95;
-  /* Keep the alpine ridges visible deep into the hero; only the very bottom
-     dissolves into fog. The previous 68% cutoff hid the defining peaks. */
-  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 88%, transparent 100%);
-  mask-image: linear-gradient(to bottom, black 0%, black 88%, transparent 100%);
+  background: url("/images/home-mountains.png") center 38% / cover no-repeat;
+  opacity: 1;
+  /* Keep the mountain range recognizable; only a very soft bottom fade. */
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 94%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 0%, black 94%, transparent 100%);
 }
 .mk-hero::after {
   content: "";
@@ -27,18 +25,18 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  /* Lighter text-side wash so the alpine photo stays visible; readable but not
-     a solid panel. The right demo area stays clear. */
+  /* Localized readability wash under the copy only; the mountain range stays
+     visible, especially on the right. */
   background:
     linear-gradient(90deg,
-      color-mix(in srgb, var(--bg) 72%, transparent) 0%,
-      color-mix(in srgb, var(--bg) 42%, transparent) 34%,
-      color-mix(in srgb, var(--bg) 14%, transparent) 58%,
-      transparent 76%),
+      color-mix(in srgb, var(--bg) 58%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 30%, transparent) 30%,
+      color-mix(in srgb, var(--bg) 10%, transparent) 52%,
+      transparent 72%),
     linear-gradient(180deg,
       transparent 0%,
-      color-mix(in srgb, var(--bg) 6%, transparent) 70%,
-      color-mix(in srgb, var(--bg) 28%, transparent) 100%);
+      color-mix(in srgb, var(--bg) 4%, transparent) 72%,
+      color-mix(in srgb, var(--bg) 20%, transparent) 100%);
 }
 .mk-hero {
   /* Give the hero a wider working canvas on large screens while keeping gutters. */

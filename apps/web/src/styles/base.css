@@ -855,31 +855,30 @@ select.select {
 
 .site-footer .footer-grid {
   display: grid;
-  grid-template-columns: minmax(0, 2.4fr) repeat(2, minmax(0, 1fr));
-  gap: 56px 48px;
-  align-items: end;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 40px 48px;
+  align-items: start;
 }
 
 .site-footer .footer-lead {
-  display: flex;
-  align-items: flex-end;
-  gap: 28px;
+  display: grid;
+  gap: 12px;
+  align-items: start;
   min-width: 0;
 }
 
 .site-footer .footer-wordmark {
-  flex: none;
   color: var(--text);
   text-decoration: none;
-  font-size: clamp(120px, 16vw, 240px);
+  font-size: clamp(72px, 8vw, 96px);
   font-weight: 700;
-  line-height: 0.72;
-  letter-spacing: -0.06em;
+  line-height: 0.88;
+  letter-spacing: -0.05em;
 }
 
 .site-footer .footer-tagline {
   margin: 0;
-  max-width: 36ch;
+  max-width: 40ch;
   color: var(--text-muted);
   line-height: 1.55;
 }
@@ -940,10 +939,10 @@ select.select {
 .site-footer .footer-base {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 8px 24px;
   flex-wrap: wrap;
-  margin-top: 40px;
+  margin-top: 32px;
   padding-top: 20px;
   border-top: 1px solid var(--border);
   font-size: 12.5px;
@@ -969,21 +968,26 @@ select.select {
 
 @media (max-width: 720px) {
   .site-footer {
-    padding-block: 48px 28px;
+    padding-block: 40px 24px;
   }
 
   .site-footer .footer-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: 40px;
+    gap: 32px;
   }
 
   .site-footer .footer-lead {
-    flex-wrap: wrap;
-    gap: 16px 20px;
+    gap: 10px;
   }
 
   .site-footer .footer-wordmark {
-    font-size: clamp(96px, 28vw, 180px);
+    font-size: clamp(56px, 18vw, 72px);
+  }
+
+  .site-footer .footer-base {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
   }
 }
 
