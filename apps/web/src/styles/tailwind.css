@@ -1,0 +1,405 @@
+@import "tailwindcss";
+
+/* A's global theme/reset styles live in Tailwind's base layer so unlayered
+   rules cannot override component utilities. Imported after tailwindcss so the
+   theme/base/components/utilities layer order is established first. */
+@import "./theme.css" layer(base);
+
+/* Keep Tailwind's font utilities aligned with the existing Inter/IBM stacks
+   instead of Tailwind's default sans/mono fallbacks. */
+@theme {
+  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.375rem;
+  padding-inline: 1rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 550;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform var(--press) var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+
+  & svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+  }
+
+  &:active:not(:focus-visible) {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: var(--surface-2);
+    }
+  }
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    &:active:not(:focus-visible) {
+      transform: none;
+    }
+  }
+}
+
+@utility btn-primary {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: color-mix(in srgb, var(--text) 86%, var(--bg));
+    }
+  }
+}
+
+@utility btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      color: var(--text);
+      background: var(--surface-2);
+    }
+  }
+}
+
+@utility btn-outline {
+  background: transparent;
+  border-color: var(--border-strong);
+  color: var(--text);
+  &:hover,
+  &:focus-visible {
+    border-color: var(--text);
+    background: var(--surface-2);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: var(--surface-2);
+    }
+  }
+}
+
+@utility btn-secondary {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+@utility btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: light-dark(#ffffff, #1a0b09);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: color-mix(in srgb, var(--danger) 88%, var(--text));
+    }
+  }
+}
+
+@utility btn-lg {
+  height: 2.875rem;
+  padding-inline: 1.5rem;
+  font-size: 0.96875rem;
+}
+
+@utility btn-sm {
+  height: 2rem;
+  padding-inline: 0.75rem;
+  font-size: 0.8125rem;
+}
+
+@utility icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: transform var(--press) var(--ease-out), background-color 150ms ease, color 150ms ease;
+
+  & svg {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+  }
+
+  &:active:not(:focus-visible) {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      color: var(--text);
+      background: var(--surface-2);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    &:active:not(:focus-visible) {
+      transform: none;
+    }
+  }
+}
+
+@utility visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@utility eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3125rem 0.8125rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.78125rem;
+  font-weight: 520;
+  letter-spacing: 0.01em;
+}
+
+@utility lead {
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+@utility skeleton {
+  display: block;
+  position: relative;
+  flex: none;
+  height: 0.875rem;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 15%, light-dark(rgb(255 255 255 / 0.65), rgb(255 255 255 / 0.07)) 50%, transparent 85%);
+    transform: translateX(-100%);
+    animation: skeleton-shimmer 1.7s ease-in-out infinite;
+  }
+}
+
+@keyframes skeleton-shimmer {
+  to { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+    display: none;
+  }
+}
+
+@utility skeleton-circle {
+  border-radius: 50%;
+}
+
+/* Migrated from retired code.css: syntax highlighting spans are emitted as
+   hl-* classes by the non-React highlighter in shared/dg-language.ts, so the
+   token colours live here as reusable Tailwind utilities. */
+@utility code-block {
+  margin: 0;
+  padding: 1rem 1.125rem;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.7;
+  tab-size: 2;
+  color: var(--hl-variable);
+
+  & code {
+    font-size: inherit;
+  }
+}
+
+@utility hl-comment { color: var(--hl-comment); font-style: italic; }
+@utility hl-keyword { color: var(--hl-keyword); font-weight: 600; }
+@utility hl-strong { font-weight: 700; }
+@utility hl-type { color: var(--hl-type); font-weight: 600; }
+@utility hl-def { color: var(--hl-def); font-weight: 600; }
+@utility hl-variable { color: var(--hl-variable); }
+@utility hl-operator { color: var(--hl-operator); }
+@utility hl-string { color: var(--hl-string); }
+@utility hl-text { color: var(--hl-text); }
+@utility hl-property { color: var(--hl-property); }
+@utility hl-number { color: var(--hl-number); }
+@utility hl-meta { color: var(--hl-meta); font-weight: 600; }
+
+/* The hl-* classes are produced at runtime by highlightToHtml() outside the
+   Tailwind scanner's normal JSX detection, so safelist them explicitly. */
+@source inline("hl-comment hl-keyword hl-strong hl-type hl-def hl-variable hl-operator hl-string hl-text hl-property hl-number hl-meta");
+
+/* Shared form/dialog primitives retained from retired base.css. These are the
+   legitimate cross-cutting hooks still used by EditorPage and other first-party
+   pages; page-specific wrappers are intentionally not reintroduced. */
+@utility field {
+  display: grid;
+  gap: 6px;
+  font-size: 0.84375rem;
+  font-weight: 600;
+  color: var(--text-muted);
+
+  & textarea {
+    padding: 10px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    resize: vertical;
+  }
+
+  & input,
+  & select {
+    height: 36px;
+    padding-inline: 10px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  & select {
+    appearance: none;
+    height: 34px;
+    padding-inline: 10px 30px;
+    background-color: var(--surface);
+    background-image:
+      linear-gradient(45deg, transparent 50%, currentColor 50%),
+      linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position:
+      right 15px center,
+      right 10px center;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+    font-size: 0.84375rem;
+    cursor: pointer;
+    transition: border-color 150ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    & select:hover {
+      border-color: var(--text-faint);
+    }
+  }
+}
+
+@utility field-hint {
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
+@utility input {
+  height: 36px;
+  padding-inline: 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+@utility select {
+  appearance: none;
+  height: 34px;
+  padding-inline: 10px 30px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface);
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    right 15px center,
+    right 10px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84375rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 150ms ease;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      border-color: var(--text-faint);
+    }
+  }
+}
+
+@utility pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.78125rem;
+  font-weight: 560;
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+
+@utility pill-done {
+  background: var(--teal-soft);
+  border-color: transparent;
+  color: var(--teal);
+}
+
+@utility pill-next {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--text);
+}
+
+@utility pill-planned {
+  background: var(--amber-soft);
+  border-color: transparent;
+  color: var(--amber);
+}
+
+@utility dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

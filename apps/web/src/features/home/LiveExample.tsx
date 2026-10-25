@@ -151,9 +151,19 @@ export function LiveExample() {
     navigate("/editor");
   };
 
+  const tabClass = (isActive: boolean): string =>
+    "relative border-0 bg-transparent text-[var(--text-muted)] font-inherit text-[14px] font-[520] py-[11px] px-[18px] whitespace-nowrap flex-none cursor-pointer transition-colors duration-150 hover:text-[var(--text)] " +
+    (isActive
+      ? "text-[var(--text)] bg-[var(--surface)] after:content-[''] after:absolute after:inset-x-0 after:bottom-[-1px] after:h-[2px] after:bg-[var(--accent)]"
+      : "");
+
   return (
-    <figure className="sheet" aria-label="Live example: source and drawing">
-      <div className="sheet-tabs" role="tablist" aria-label="Example drawings">
+    <figure className="sheet relative m-0 overflow-hidden bg-[var(--surface)] border border-[var(--border-strong)] rounded-[var(--radius-lg)] shadow-[0_1px_2px_var(--shadow-color),0_24px_60px_-28px_var(--shadow-color)]">
+      <div
+        className="sheet-tabs flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-[var(--border)] bg-[var(--surface-2)]"
+        role="tablist"
+        aria-label="Example drawings"
+      >
         {TABS.map((tab) => (
           <button
             key={tab.file}
@@ -163,6 +173,7 @@ export function LiveExample() {
             aria-selected={tab.file === active}
             tabIndex={tab.file === active ? 0 : -1}
             data-file={tab.file}
+            className={tabClass(tab.file === active)}
             onClick={() => select(tab)}
             onKeyDown={(event) => onTabKey(event, tab)}
           >
@@ -170,50 +181,61 @@ export function LiveExample() {
           </button>
         ))}
       </div>
-      <div className="sheet-body" id="sheet-panel" role="tabpanel" aria-labelledby={TABS[index]?.id ?? TABS[0]!.id}>
-        <div className="sheet-source">
-          <pre className="code-block source-code">
+      <div
+        className="sheet-body grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] h-[460px] min-h-[460px] overflow-hidden max-[1050px]:grid-cols-1 max-[1050px]:grid-rows-[auto_auto] max-[1050px]:h-auto max-[1050px]:min-h-0"
+        id="sheet-panel"
+        role="tabpanel"
+        aria-labelledby={TABS[index]?.id ?? TABS[0]!.id}
+      >
+        <div className="sheet-source border-r border-[var(--border)] min-w-0 overflow-auto max-[1050px]:border-r-0 max-[1050px]:border-b max-[1050px]:max-h-[260px]">
+          <pre className="code-block source-code h-full border-0 rounded-none text-[13px] bg-transparent">
             <code dangerouslySetInnerHTML={{ __html: highlightToHtml(files[active] ?? "") }} />
           </pre>
         </div>
-        <div className="sheet-drawing">
+        <div className="sheet-drawing grid place-items-center p-7 min-w-0 h-full min-h-[420px] overflow-hidden max-[1050px]:min-h-[300px]">
           <div
-            className="drawing-host"
+            className="drawing-host w-full h-full grid place-items-center transition-opacity duration-150 ease min-w-0 min-h-0 data-[swapping]:opacity-0"
             role="img"
             aria-label={result ? `${result.kind} drawing: ${title}` : "Rendered drawing"}
             ref={hostRef}
           />
-          <p className="drawing-offline" hidden={!examples.isError && !drawing.isError}>
+          <p className="drawing-offline text-[var(--text-faint)] text-center" hidden={!examples.isError && !drawing.isError}>
             The drawing could not load. Please try again.
           </p>
         </div>
       </div>
-      <dl className="title-block">
-        <div className="tb-cell tb-title">
-          <dt>Title</dt>
-          <dd data-field="title">{title}</dd>
+      <dl className="title-block grid grid-cols-[minmax(0,2.2fr)_repeat(4,minmax(0,1fr))_auto] m-0 border-t border-[var(--border)] bg-[var(--surface-2)] max-[1050px]:grid-cols-[repeat(2,minmax(0,1fr))]">
+        <div className="tb-cell tb-title grid content-center gap-[2px] min-w-0 py-[10px] px-[14px] border-r border-[var(--border)] last:border-r-0 max-[1050px]:border-b max-[1050px]:col-span-full">
+          <dt className="text-[11.5px] text-[var(--text-faint)]">Title</dt>
+          <dd className="m-0 font-sans text-[15px] font-[620] whitespace-nowrap overflow-hidden text-ellipsis" data-field="title">
+            {title}
+          </dd>
         </div>
-        <div className="tb-cell">
-          <dt>Kind</dt>
-          <dd data-field="kind">{result?.kind ?? ""}</dd>
+        <div className="tb-cell grid content-center gap-[2px] min-w-0 py-[10px] px-[14px] border-r border-[var(--border)] last:border-r-0 max-[1050px]:border-b">
+          <dt className="text-[11.5px] text-[var(--text-faint)]">Kind</dt>
+          <dd className="m-0 font-mono text-[13px] font-[500] whitespace-nowrap overflow-hidden text-ellipsis" data-field="kind">
+            {result?.kind ?? ""}
+          </dd>
         </div>
-        <div className="tb-cell">
-          <dt>Size</dt>
-          <dd data-field="size">{result?.width && result?.height ? `${result.width} × ${result.height}` : ""}</dd>
+        <div className="tb-cell grid content-center gap-[2px] min-w-0 py-[10px] px-[14px] border-r border-[var(--border)] last:border-r-0 max-[1050px]:border-b">
+          <dt className="text-[11.5px] text-[var(--text-faint)]">Size</dt>
+          <dd className="m-0 font-mono text-[13px] font-[500] whitespace-nowrap overflow-hidden text-ellipsis" data-field="size">
+            {result?.width && result?.height ? `${result.width} × ${result.height}` : ""}
+          </dd>
         </div>
-        <div className="tb-cell">
-          <dt>Source</dt>
-          <dd data-field="file" translate="no">
+        <div className="tb-cell grid content-center gap-[2px] min-w-0 py-[10px] px-[14px] border-r border-[var(--border)] last:border-r-0 max-[1050px]:border-b">
+          <dt className="text-[11.5px] text-[var(--text-faint)]">Source</dt>
+          <dd className="m-0 font-mono text-[13px] font-[500] whitespace-nowrap overflow-hidden text-ellipsis" data-field="file" translate="no">
             {active}
           </dd>
         </div>
-        <div className="tb-cell">
-          <dt>Sheet</dt>
-          <dd data-field="sheet">
+        <div className="tb-cell grid content-center gap-[2px] min-w-0 py-[10px] px-[14px] border-r border-[var(--border)] last:border-r-0 max-[1050px]:border-b">
+          <dt className="text-[11.5px] text-[var(--text-faint)]">Sheet</dt>
+          <dd className="m-0 font-mono text-[13px] font-[500] whitespace-nowrap overflow-hidden text-ellipsis" data-field="sheet">
             {index + 1} of {TABS.length}
           </dd>
         </div>
-        <div className="tb-cell tb-action">
+        <div className="tb-cell tb-action grid content-center gap-[2px] min-w-0 py-2 px-[14px] border-r border-[var(--border)] last:border-r-0 max-[1050px]:border-b max-[1050px]:col-span-full">
           <button className="btn open-example" type="button" onClick={openInEditor} disabled={!files[active]}>
             Edit this drawing
           </button>

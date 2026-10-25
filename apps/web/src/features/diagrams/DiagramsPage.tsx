@@ -237,7 +237,7 @@ function Diagrams({ userId }: { userId: string }) {
 
   if (teams.isError || list.isError) {
     const error = teams.error ?? list.error;
-    return <main id="main" className="container dashboard"><div className="dashboard-empty" role="alert">
+    return <main id="main" className="mx-auto w-full max-w-[1200px] px-6 py-0 dashboard workspace-diagrams"><div className="dashboard-empty grid justify-items-center gap-3 py-[72px] px-6 border border-dashed border-[var(--border-strong)] rounded-[var(--radius)] text-center" role="alert">
       <h1>Could not load your diagrams</h1>
       <p>{error instanceof Error ? error.message : "Try again in a moment."}</p>
       <button className="btn btn-primary" type="button" onClick={() => { if (teams.isError) void teams.refetch(); else void list.refetch(); }}>Try again</button>
@@ -247,20 +247,24 @@ function Diagrams({ userId }: { userId: string }) {
     return <PageSkeleton kind="diagrams" label="Loading your diagrams…" />;
   }
 
+  const cardBase = "diagram-card relative min-w-0 border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)] overflow-hidden transition-[border-color,box-shadow,transform] duration-150 hover:border-[var(--border-strong)] hover:shadow-[0_12px_28px_-22px_var(--shadow-color)] hover:-translate-y-0.5 focus-within:border-[var(--accent)]";
+  const gridUl = "diagram-grid grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-[18px] m-0 p-0 list-none";
+  const listUl = "diagram-list grid gap-2.5 m-0 p-0 list-none";
+
   return (
-    <main id="main" className="container dashboard workspace-diagrams">
-      <div className="workspace-diagrams-layout">
-        <div className="workspace-diagrams-content">
-      <div className="dashboard-head">
+    <main id="main" className="mx-auto w-full max-w-[1200px] px-6 py-0 dashboard workspace-diagrams">
+      <div className="workspace-diagrams-layout grid grid-cols-[minmax(0,1fr)_300px] gap-6 items-start max-[900px]:grid-cols-[minmax(0,1fr)]">
+        <div className="workspace-diagrams-content min-w-0 grid gap-4">
+      <div className="dashboard-head flex items-end justify-between gap-4 mb-6 max-[640px]:items-start max-[640px]:flex-col">
         <div>
-          <h1>{heading}</h1>
-          <p className="dashboard-count" aria-live="polite">
+          <h1 className="text-[clamp(28px,3.4vw,36px)] tracking-[-0.035em]">{heading}</h1>
+          <p className="dashboard-count mt-1.5 text-[color:var(--text-muted)] text-[14.5px]" aria-live="polite">
             {count}
           </p>
         </div>
         {teams.data && teams.data.length > 0 ? (
           <select
-            className="select space-select"
+            className="select space-select mt-2.5 w-auto max-w-[280px] h-8"
             aria-label="Workspace"
             value={space}
             onChange={(event) => {
@@ -289,32 +293,32 @@ function Diagrams({ userId }: { userId: string }) {
         </AppLink> : null}
       </div>
 
-      <div className="dashboard-tools" hidden={diagrams.length === 0}>
-        <label className="search">
+      <div className="dashboard-tools flex gap-2.5 mb-5" hidden={diagrams.length === 0}>
+        <label className="search relative flex-1 max-w-[420px]">
           <span className="visually-hidden">Search diagrams</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <svg className="absolute top-1/2 left-[11px] w-4 h-4 -translate-y-1/2 text-[color:var(--text-faint)] pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />
           </svg>
           <input
             type="search"
-            className="search-input"
+            className="search-input w-full h-[34px] pl-[34px] pr-3 border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface)] text-[color:var(--text)] text-sm font-[inherit]"
             placeholder="Search by name, title or kind"
             autoComplete="off"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
         </label>
-        <div className="view-toggle" role="group" aria-label="View">
-          <button type="button" className={view === "grid" ? "is-active" : ""} aria-pressed={view === "grid"} onClick={() => setView("grid")}>Grid</button>
-          <button type="button" className={view === "list" ? "is-active" : ""} aria-pressed={view === "list"} onClick={() => setView("list")}>List</button>
+        <div className="view-toggle inline-flex border border-[var(--border-strong)] rounded-[var(--radius)] overflow-hidden" role="group" aria-label="View">
+          <button type="button" className={"h-[34px] px-3 border-0 bg-[var(--surface)] text-[color:var(--text-muted)] font-[inherit] text-[13px] font-[550] cursor-pointer " + (view === "grid" ? "is-active bg-[var(--text)] text-[color:var(--bg)]" : "")} aria-pressed={view === "grid"} onClick={() => setView("grid")}>Grid</button>
+          <button type="button" className={"h-[34px] px-3 border-0 bg-[var(--surface)] text-[color:var(--text-muted)] font-[inherit] text-[13px] font-[550] cursor-pointer " + (view === "list" ? "is-active bg-[var(--text)] text-[color:var(--bg)]" : "")} aria-pressed={view === "list"} onClick={() => setView("list")}>List</button>
         </div>
         <label className="visually-hidden" htmlFor="sort">
           Sort
         </label>
         <select
           id="sort"
-          className="select"
+          className="select w-auto"
           value={sort}
           onChange={(event) => {
             setSort(event.target.value);
@@ -327,50 +331,58 @@ function Diagrams({ userId }: { userId: string }) {
         </select>
       </div>
 
-      <div className="folder-bar" role="group" aria-label="Folders" hidden={folders.length === 0}>
-        <button className="folder-chip" type="button" aria-pressed={folder === ALL_FOLDERS} onClick={() => setFolder(ALL_FOLDERS)}>
-          All <span>{diagrams.length}</span>
+      <div className="folder-bar flex flex-wrap gap-1.5 -my-1.5 mb-[18px]" role="group" aria-label="Folders" hidden={folders.length === 0}>
+        <button className={"folder-chip inline-flex items-center gap-1.5 h-[30px] px-3 border border-[var(--border)] rounded-full bg-[var(--surface)] text-[color:var(--text-muted)] text-[13px] font-[520] cursor-pointer " + (folder === ALL_FOLDERS ? "border-[var(--text)] bg-[var(--text)] text-[color:var(--bg)] [&>span]:text-inherit [&>span]:opacity-70" : "")} type="button" aria-pressed={folder === ALL_FOLDERS} onClick={() => setFolder(ALL_FOLDERS)}>
+          All <span className="text-[color:var(--text-faint)] text-xs">{diagrams.length}</span>
         </button>
-        <button className="folder-chip" type="button" aria-pressed={folder === NO_FOLDER} onClick={() => setFolder(NO_FOLDER)}>
-          No folder <span>{diagrams.filter((diagram) => folderOf(diagram.name) === NO_FOLDER).length}</span>
+        <button className={"folder-chip inline-flex items-center gap-1.5 h-[30px] px-3 border border-[var(--border)] rounded-full bg-[var(--surface)] text-[color:var(--text-muted)] text-[13px] font-[520] cursor-pointer " + (folder === NO_FOLDER ? "border-[var(--text)] bg-[var(--text)] text-[color:var(--bg)] [&>span]:text-inherit [&>span]:opacity-70" : "")} type="button" aria-pressed={folder === NO_FOLDER} onClick={() => setFolder(NO_FOLDER)}>
+          No folder <span className="text-[color:var(--text-faint)] text-xs">{diagrams.filter((diagram) => folderOf(diagram.name) === NO_FOLDER).length}</span>
         </button>
         {folders.map((name) => (
-          <button key={name} className="folder-chip" type="button" aria-pressed={folder === name} onClick={() => setFolder(name)}>
-            {name} <span>{diagrams.filter((diagram) => folderOf(diagram.name) === name).length}</span>
+          <button key={name} className={"folder-chip inline-flex items-center gap-1.5 h-[30px] px-3 border border-[var(--border)] rounded-full bg-[var(--surface)] text-[color:var(--text-muted)] text-[13px] font-[520] cursor-pointer " + (folder === name ? "border-[var(--text)] bg-[var(--text)] text-[color:var(--bg)] [&>span]:text-inherit [&>span]:opacity-70" : "")} type="button" aria-pressed={folder === name} onClick={() => setFolder(name)}>
+            {name} <span className="text-[color:var(--text-faint)] text-xs">{diagrams.filter((diagram) => folderOf(diagram.name) === name).length}</span>
           </button>
         ))}
       </div>
 
-      <ul className={view === "grid" ? "diagram-grid" : "diagram-list"} role="list">
+      <ul className={view === "grid" ? gridUl : listUl} role="list">
         {visible.map((diagram) => (
-          <li className="diagram-card" key={diagram.id}>
-            <AppLink className="card-link" href={editorHref(diagram, space)}>
-              <div className="card-thumb">
-                <img src={thumbUrl(diagram)} alt="" loading="lazy" decoding="async" onError={(event) => event.currentTarget.remove()} />
+          <li className={cardBase + (view === "list" ? " grid grid-cols-[120px_minmax(0,1fr)_auto] items-center max-[768px]:grid-cols-[56px_minmax(0,1fr)_auto]" : "")} key={diagram.id}>
+            <AppLink className={"card-link " + (view === "list" ? "contents" : "grid text-inherit no-underline")} href={editorHref(diagram, space)}>
+              <div className={view === "list"
+                ? "card-thumb relative grid place-items-center min-w-0 overflow-hidden aspect-auto h-[72px] p-2 border-r border-[var(--border)] border-b-0 max-[768px]:h-[56px] max-[768px]:p-1.5"
+                : "card-thumb relative grid place-items-center min-w-0 overflow-hidden aspect-[16/10] p-[14px] border-b border-[var(--border)] bg-[var(--surface-2)]"}>
+                <img className={view === "list"
+                  ? "absolute inset-2 w-[calc(100%-16px)] h-[calc(100%-16px)] object-contain max-[768px]:inset-1.5 max-[768px]:w-[calc(100%-12px)] max-[768px]:h-[calc(100%-12px)]"
+                  : "absolute inset-[14px] w-[calc(100%-28px)] h-[calc(100%-28px)] object-contain"} src={thumbUrl(diagram)} alt="" loading="lazy" decoding="async" onError={(event) => event.currentTarget.remove()} />
               </div>
-              <div className="card-body">
-                <span className="card-name">
-                  {folderOf(diagram.name) ? <span className="card-folder">{folderOf(diagram.name)}/</span> : null}
+              <div className={view === "list"
+                ? "card-body grid gap-1 py-1.5 px-3 min-w-0 max-[768px]:py-1 max-[768px]:px-2"
+                : "card-body grid gap-1 p-3 px-3.5 pb-3.5 min-w-0"}>
+                <span className="card-name font-semibold text-[14.5px] overflow-hidden text-ellipsis whitespace-nowrap">
+                  {folderOf(diagram.name) ? <span className="card-folder text-[color:var(--text-faint)] font-[450]">{folderOf(diagram.name)}/</span> : null}
                   {baseName(diagram.name)}
                 </span>
-                {diagram.title ? <span className="card-title">{diagram.title}</span> : null}
-                <span className="card-meta">
+                {diagram.title ? <span className="card-title text-[color:var(--text-muted)] text-[13.5px] overflow-hidden text-ellipsis whitespace-nowrap">{diagram.title}</span> : null}
+                <span className="card-meta flex flex-wrap items-center gap-2 mt-1 text-[color:var(--text-faint)] text-[12.5px]">
                   <span className="pill">{kindName(diagram.kind)}</span>
                   <span title={exactTime(diagram.updatedAt)}>Edited {timeAgo(diagram.updatedAt)}</span>
                   {diagram.shared ? <span className="pill pill-done">Shared</span> : null}
                 </span>
               </div>
             </AppLink>
-            <div className="card-actions">
+            <div className={view === "list"
+              ? "card-actions static inset-auto flex items-center gap-1 px-2 opacity-100"
+              : "card-actions absolute top-2 right-2 flex gap-1 opacity-0 transition-opacity duration-150 hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100"}>
               {"v1" in viewerSession && viewerSession.v1 ? <><AppLink className="btn btn-ghost" href={`/view/${diagram.id}`}>View</AppLink><AppLink className="btn btn-ghost" href={`/diagrams/${encodeURIComponent(diagram.id)}/publishing`}>Publishing</AppLink></> : null}
               {canEdit ? (
                 <>
-                  <button className="icon-btn card-action" type="button" title={`Share ${diagram.name}`} onClick={() => share.mutate(diagram.id)}>
+                  <button className="icon-btn card-action w-[30px] h-[30px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-sm)]" type="button" title={`Share ${diagram.name}`} onClick={() => share.mutate(diagram.id)}>
                     <ShareIcon />
                     <span className="visually-hidden">{`Share ${diagram.name}`}</span>
                   </button>
                   <button
-                    className="icon-btn card-action"
+                    className="icon-btn card-action w-[30px] h-[30px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-sm)]"
                     type="button"
                     title={`More for ${diagram.name}`}
                     onClick={(event) => setMenu({ diagram, anchor: event.currentTarget })}
@@ -385,7 +397,7 @@ function Diagrams({ userId }: { userId: string }) {
         ))}
       </ul>
 
-      {menu && canEdit ? <div className="menu card-menu" ref={menuRef} {...{ popover: "auto" }}>
+      {menu && canEdit ? <div className="menu card-menu min-w-[200px]" ref={menuRef} {...{ popover: "auto" }}>
         <button type="button" onClick={() => { setMenu(null); void onRename(menu.diagram); }}>
           Rename or move…
         </button>
@@ -399,51 +411,51 @@ function Diagrams({ userId }: { userId: string }) {
       </div> : null}
 
       {diagrams.length === 0 ? (
-        <div className="dashboard-empty">
-          <h2>No diagrams yet</h2>
+        <div className="dashboard-empty grid justify-items-center gap-3 py-[72px] px-6 border border-dashed border-[var(--border-strong)] rounded-[var(--radius)] text-center">
+          <h2 className="text-[19px]">No diagrams yet</h2>
            <AppLink className="btn btn-ghost" href="/templates">Browse templates</AppLink>
-          <p>{canEdit ? "Start one in the editor; it's saved to your account as you type." : "Diagrams added to this workspace will appear here."}</p>
+          <p className="max-w-[34em] text-[color:var(--text-muted)]">{canEdit ? "Start one in the editor; it's saved to your account as you type." : "Diagrams added to this workspace will appear here."}</p>
           {canEdit ? <AppLink className="btn btn-primary" href={newHref}>
             New diagram
           </AppLink> : null}
         </div>
       ) : visible.length === 0 ? (
-        <div className="dashboard-empty">
-          <h2>Nothing matches</h2>
-          <p>{search.trim() ? `No diagram here has “${search.trim()}” in its name, title or kind.` : "This folder is empty."}</p>
+        <div className="dashboard-empty grid justify-items-center gap-3 py-[72px] px-6 border border-dashed border-[var(--border-strong)] rounded-[var(--radius)] text-center">
+          <h2 className="text-[19px]">Nothing matches</h2>
+          <p className="max-w-[34em] text-[color:var(--text-muted)]">{search.trim() ? `No diagram here has “${search.trim()}” in its name, title or kind.` : "This folder is empty."}</p>
         </div>
       ) : null}
         </div>
-        <aside className="workspace-activity" aria-label="Recent activity">
-          <h2>Recent activity</h2>
+        <aside className="workspace-activity border border-[var(--border)] rounded-[var(--radius-lg)] bg-[var(--surface)] p-4 grid gap-2.5 sticky top-20 max-[900px]:static" aria-label="Recent activity">
+          <h2 className="text-base">Recent activity</h2>
           {diagrams.length === 0 ? (
-            <p className="workspace-activity-empty">No saved updates yet. Create a diagram to see activity here.</p>
+            <p className="workspace-activity-empty text-[color:var(--text-muted)] text-[13.5px]">No saved updates yet. Create a diagram to see activity here.</p>
           ) : (
-            <ul className="workspace-activity-list">
+            <ul className="workspace-activity-list list-none m-0 p-0 grid gap-2">
               {[...diagrams].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 6).map((diagram) => (
-                <li key={diagram.id}>
-                  <AppLink href={editorHref(diagram, space)}>{baseName(diagram.name)}</AppLink>
-                  <span>{timeAgo(diagram.updatedAt)}</span>
+                <li className="flex justify-between gap-2.5 text-[13.5px]" key={diagram.id}>
+                  <AppLink className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap" href={editorHref(diagram, space)}>{baseName(diagram.name)}</AppLink>
+                  <span className="text-[color:var(--text-faint)] text-[12.5px] flex-none">{timeAgo(diagram.updatedAt)}</span>
                 </li>
               ))}
             </ul>
           )}
-          <h3>Workspace stats</h3>
-          <dl className="workspace-stats">
-            <div><dt>Diagrams</dt><dd>{diagrams.length}</dd></div>
-            <div><dt>Shared</dt><dd>{diagrams.filter((d) => d.shared).length}</dd></div>
-            <div><dt>Last update</dt><dd>{diagrams.length ? timeAgo(Math.max(...diagrams.map((d) => d.updatedAt))) : "—"}</dd></div>
+          <h3 className="text-[13px] font-[family-name:var(--font-mono)] tracking-[0.06em] uppercase text-[color:var(--text-faint)] mt-1.5">Workspace stats</h3>
+          <dl className="workspace-stats grid grid-cols-3 gap-2 m-0">
+            <div className="grid gap-0.5 p-2 border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface-2)]"><dt className="text-[11px] text-[color:var(--text-faint)] uppercase tracking-[0.05em]">Diagrams</dt><dd className="text-base font-semibold m-0">{diagrams.length}</dd></div>
+            <div className="grid gap-0.5 p-2 border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface-2)]"><dt className="text-[11px] text-[color:var(--text-faint)] uppercase tracking-[0.05em]">Shared</dt><dd className="text-base font-semibold m-0">{diagrams.filter((d) => d.shared).length}</dd></div>
+            <div className="grid gap-0.5 p-2 border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface-2)]"><dt className="text-[11px] text-[color:var(--text-faint)] uppercase tracking-[0.05em]">Last update</dt><dd className="text-base font-semibold m-0">{diagrams.length ? timeAgo(Math.max(...diagrams.map((d) => d.updatedAt))) : "—"}</dd></div>
           </dl>
           {hasAllowance ? (
-            <p className="workspace-credits">Credits: {account.data!.usage.newDiagrams.remaining} new diagrams and {account.data!.usage.savedEdits.remaining} saved edits available today.</p>
+            <p className="workspace-credits text-[12.5px] text-[color:var(--text-muted)]">Credits: {account.data!.usage.newDiagrams.remaining} new diagrams and {account.data!.usage.savedEdits.remaining} saved edits available today.</p>
           ) : account.data ? (
-            <p className="workspace-credits">
+            <p className="workspace-credits text-[12.5px] text-[color:var(--text-muted)]">
               {account.isPending ? "Loading credits…" : <>Credits unavailable. <AppLink href="/account">Account & allowance</AppLink></>}
             </p>
           ) : account.isPending ? (
-            <p className="workspace-credits">Loading credits…</p>
+            <p className="workspace-credits text-[12.5px] text-[color:var(--text-muted)]">Loading credits…</p>
           ) : (
-            <p className="workspace-credits"><AppLink href="/account">Account & allowance</AppLink></p>
+            <p className="workspace-credits text-[12.5px] text-[color:var(--text-muted)]"><AppLink href="/account">Account & allowance</AppLink></p>
           )}
         </aside>
       </div>

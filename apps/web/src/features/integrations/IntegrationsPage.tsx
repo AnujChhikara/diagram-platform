@@ -1,6 +1,5 @@
 import { usePageMeta } from "../../app/meta.ts";
 import { AppLink } from "../../components/AppLink.tsx";
-import "./integrations.css";
 
 type Integration = {
   name: string;
@@ -39,10 +38,11 @@ function initials(name: string): string {
 }
 
 function AppMark({ name, className = "app-mark" }: { name: string; className?: string }) {
+  const small = className.includes("app-mark-small");
   return (
-    <svg className={className} viewBox="0 0 40 40" role="img" aria-label={`${name} app mark`}>
-      <rect x="2" y="2" width="36" height="36" rx="11" className="app-mark-bg" />
-      <text x="20" y="26" textAnchor="middle" className="app-mark-text">
+    <svg className={`${className} ${small ? "w-[30px] h-[30px]" : "w-9 h-9"} flex-none`} viewBox="0 0 40 40" role="img" aria-label={`${name} app mark`}>
+      <rect x="2" y="2" width="36" height="36" rx="11" className="app-mark-bg fill-[var(--surface-2)] stroke-[var(--border-strong)] stroke-1" />
+      <text x="20" y="26" textAnchor="middle" className={`app-mark-text ${small ? "text-[10px]" : "text-[12px]"} font-bold fill-[var(--text)] font-mono`}>
         {initials(name)}
       </text>
     </svg>
@@ -80,21 +80,29 @@ function SyncIcon() {
   );
 }
 
+const CONTAINER = "mx-auto w-[min(1200px,calc(100%-48px))] max-[899px]:w-[calc(100%-32px)]";
+
+const badgeColor = (availability: Integration["availability"]): string => {
+  if (availability === "Guide") return "text-[#1f6b3a] border-[rgba(31,107,58,0.3)] bg-[rgba(31,107,58,0.08)]";
+  if (availability === "MCP") return "text-[#1f4f8a] border-[rgba(31,79,138,0.3)] bg-[rgba(31,79,138,0.08)]";
+  return "text-[var(--text-faint)]";
+};
+
 export function IntegrationsPage() {
   usePageMeta("Integrations · dg", "Connect dg to your stack.");
 
   return (
-    <main id="main" className="integrations-page">
-      <section className="integrations-hero">
-        <img className="integrations-backdrop" src="/images/alpine-panorama.webp" alt="" aria-hidden="true" />
-        <div className="container integrations-hero-grid">
+    <main id="main" className="integrations-page pb-16">
+      <section className="integrations-hero relative overflow-hidden pt-[72px] pb-16">
+        <img className="integrations-backdrop absolute inset-0 w-full h-full object-cover opacity-[0.24] [filter:saturate(0.85)_contrast(1.05)]" src="/images/alpine-panorama.webp" alt="" aria-hidden="true" />
+        <div className={`container integrations-hero-grid ${CONTAINER} relative grid grid-cols-[minmax(0,1fr)_minmax(0,360px)] gap-10 items-center max-[900px]:grid-cols-1`}>
           <div className="integrations-hero-copy">
             <p className="eyebrow">Integrations</p>
-            <h1>Connect dg to your stack.</h1>
+            <h1 className="text-[clamp(34px,5vw,56px)] tracking-[-0.04em] leading-[1.05] mt-[10px] mb-4">Connect dg to your stack.</h1>
             <p className="lead">
               Export, share and automate diagrams across docs, wikis and AI workflows. Guides show what works today; planned connectors are marked clearly.
             </p>
-            <div className="integrations-actions">
+            <div className="integrations-actions flex flex-wrap gap-3 mt-5">
               <a className="btn btn-primary" href="#integrations">
                 Browse all integrations
               </a>
@@ -104,14 +112,14 @@ export function IntegrationsPage() {
             </div>
           </div>
           <div className="integrations-hub" aria-hidden="true">
-            <svg viewBox="0 0 320 320" className="integrations-hub-svg" role="img" aria-label="dg connected to your tools">
+            <svg viewBox="0 0 320 320" className="integrations-hub-svg w-full h-auto block" role="img" aria-label="dg connected to your tools">
               <defs>
                 <radialGradient id="hub-glow" cx="50%" cy="50%" r="50%">
                   <stop offset="0%" stopColor="rgba(255,255,255,0.9)" />
                   <stop offset="100%" stopColor="rgba(255,255,255,0)" />
                 </radialGradient>
               </defs>
-              <g className="hub-lines">
+              <g className="hub-lines [&>line]:stroke-[var(--border-strong)] [&>line]:stroke-1 [&>line]:opacity-70">
                 {HUB_TOOLS.map((_, index) => {
                   const angle = (index / HUB_TOOLS.length) * Math.PI * 2 - Math.PI / 2;
                   const x = 160 + Math.cos(angle) * 124;
@@ -119,8 +127,8 @@ export function IntegrationsPage() {
                   return <line key={index} x1="160" y1="160" x2={x} y2={y} />;
                 })}
               </g>
-              <circle cx="160" cy="160" r="44" className="hub-center" />
-              <text x="160" y="168" textAnchor="middle" className="hub-center-text">
+              <circle cx="160" cy="160" r="44" className="hub-center fill-[var(--surface)] stroke-[var(--border-strong)] stroke-[1.5]" />
+              <text x="160" y="168" textAnchor="middle" className="hub-center-text text-[20px] font-bold fill-[var(--text)]">
                 dg
               </text>
               {HUB_TOOLS.map((tool, index) => {
@@ -129,11 +137,11 @@ export function IntegrationsPage() {
                 const y = 160 + Math.sin(angle) * 124;
                 return (
                   <g key={tool} transform={`translate(${x}, ${y})`}>
-                    <rect x="-28" y="-28" width="56" height="56" rx="16" className="hub-tile" />
-                    <text y="-2" textAnchor="middle" className="hub-tile-mark">
+                    <rect x="-28" y="-28" width="56" height="56" rx="16" className="hub-tile fill-[var(--surface)] stroke-[var(--border-strong)] stroke-[1.2]" />
+                    <text y="-2" textAnchor="middle" className="hub-tile-mark text-[15px] font-bold fill-[var(--text)]">
                       {initials(tool)}
                     </text>
-                    <text y="16" textAnchor="middle" className="hub-tile-text">
+                    <text y="16" textAnchor="middle" className="hub-tile-text text-[9px] fill-[var(--text-muted)]">
                       {tool}
                     </text>
                   </g>
@@ -144,79 +152,79 @@ export function IntegrationsPage() {
         </div>
       </section>
 
-      <section className="container integrations-capabilities" aria-labelledby="capabilities-title">
+      <section className={`container integrations-capabilities ${CONTAINER} pt-10 pb-6`} aria-labelledby="capabilities-title">
         <h2 id="capabilities-title" className="visually-hidden">
           Capabilities
         </h2>
-        <div className="capability-grid">
-          <article className="capability-card">
-            <span className="capability-icon" aria-hidden="true">
+        <div className="capability-grid grid grid-cols-3 gap-4 max-[900px]:grid-cols-1">
+          <article className="capability-card p-[22px] border border-[var(--border)] rounded-[14px] bg-[var(--surface)] grid gap-2.5">
+            <span className="capability-icon w-10 h-10 grid place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--text)] [&>svg]:w-[22px] [&>svg]:h-[22px]" aria-hidden="true">
               <ImportExportIcon />
             </span>
-            <h3>Import and export</h3>
-            <p>Bring in Mermaid, PlantUML, draw.io and D2; export SVG, PNG, PDF and Mermaid.</p>
-            <AppLink className="capability-link" href="/docs#export">
+            <h3 className="text-lg m-0">Import and export</h3>
+            <p className="text-[var(--text-muted)] text-sm m-0">Bring in Mermaid, PlantUML, draw.io and D2; export SVG, PNG, PDF and Mermaid.</p>
+            <AppLink className="capability-link text-sm font-semibold" href="/docs#export">
               Read the export guide →
             </AppLink>
           </article>
-          <article className="capability-card">
-            <span className="capability-icon" aria-hidden="true">
+          <article className="capability-card p-[22px] border border-[var(--border)] rounded-[14px] bg-[var(--surface)] grid gap-2.5">
+            <span className="capability-icon w-10 h-10 grid place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--text)] [&>svg]:w-[22px] [&>svg]:h-[22px]" aria-hidden="true">
               <EmbedIcon />
             </span>
-            <h3>Embed diagrams anywhere</h3>
-            <p>Commit SVGs, paste PNGs, or share view-only links.</p>
-            <AppLink className="capability-link" href="/docs#export">
+            <h3 className="text-lg m-0">Embed diagrams anywhere</h3>
+            <p className="text-[var(--text-muted)] text-sm m-0">Commit SVGs, paste PNGs, or share view-only links.</p>
+            <AppLink className="capability-link text-sm font-semibold" href="/docs#export">
               Read the sharing guide →
             </AppLink>
           </article>
-          <article className="capability-card">
-            <span className="capability-icon" aria-hidden="true">
+          <article className="capability-card p-[22px] border border-[var(--border)] rounded-[14px] bg-[var(--surface)] grid gap-2.5">
+            <span className="capability-icon w-10 h-10 grid place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--text)] [&>svg]:w-[22px] [&>svg]:h-[22px]" aria-hidden="true">
               <SyncIcon />
             </span>
-            <h3>Keep docs in sync</h3>
-            <p>Source travels with exports; agents update diagrams through MCP.</p>
-            <AppLink className="capability-link" href="/agents">
+            <h3 className="text-lg m-0">Keep docs in sync</h3>
+            <p className="text-[var(--text-muted)] text-sm m-0">Source travels with exports; agents update diagrams through MCP.</p>
+            <AppLink className="capability-link text-sm font-semibold" href="/agents">
               Read the agent guide →
             </AppLink>
           </article>
         </div>
       </section>
 
-      <section className="container integrations-list" id="integrations" aria-labelledby="integrations-title">
-        <h2 id="integrations-title">Popular integrations</h2>
-        <ul className="integration-grid" role="list">
+      <section className={`container integrations-list ${CONTAINER} pt-6 pb-0`} id="integrations" aria-labelledby="integrations-title">
+        <h2 id="integrations-title" className="text-[clamp(22px,3vw,28px)] m-0 mb-4">Popular integrations</h2>
+        <ul className="integration-grid grid grid-cols-4 gap-4 list-none m-0 mb-2 p-0 max-[900px]:grid-cols-2 max-[640px]:grid-cols-1" role="list">
           {POPULAR.map((item) => (
-            <li className="integration-card" key={item.name}>
-              <div className="integration-head">
+            <li className="integration-card p-[18px] border border-[var(--border)] rounded-xl bg-[var(--surface)] grid gap-2.5" key={item.name}>
+              <div className="integration-head flex items-center justify-between gap-2">
                 <AppMark name={item.name} />
-                <h3>{item.name}</h3>
-                <span className={`integration-badge integration-badge-${item.availability.toLowerCase()}`}>
+                <h3 className="flex-1 text-base m-0">{item.name}</h3>
+                <span className={`integration-badge text-[11px] px-2 py-[3px] rounded-full border border-[var(--border)] text-[var(--text-muted)] bg-[var(--surface-2)] whitespace-nowrap ${badgeColor(item.availability)}`}>
                   {item.availability}
                 </span>
               </div>
-              <p>{item.detail}</p>
-              <AppLink className="integration-link" href={item.href}>
+              <p className="text-[var(--text-muted)] text-[13.5px] m-0 leading-[1.45]">{item.detail}</p>
+              <AppLink className="integration-link text-[13.5px] font-semibold" href={item.href}>
                 Open guide →
               </AppLink>
             </li>
           ))}
         </ul>
 
-        <h2 className="integrations-more-title">More integrations</h2>
-        <ul className="integration-rows" role="list">
+        <h2 className="integrations-more-title mt-8 text-[clamp(22px,3vw,28px)] m-0 mb-4">More integrations</h2>
+        <ul className="integration-rows list-none m-0 p-0 grid gap-3" role="list">
           {MORE.map((item) => (
-            <li className="integration-row" key={item.name}>
-              <div className="integration-row-main">
+            <li className="integration-row grid grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-center p-4 border border-[var(--border)] rounded-xl bg-[var(--surface)] max-[640px]:grid-cols-1" key={item.name}>
+              <div className="integration-row-main flex items-center gap-3 min-w-0">
                 <AppMark name={item.name} className="app-mark app-mark-small" />
                 <div>
-                  <h3>{item.name}</h3>
-                  <p>{item.detail}</p>
+                  <h3 className="text-base m-0 mb-1">{item.name}</h3>
+                  <p className="text-[var(--text-muted)] text-[13.5px] m-0">{item.detail}</p>
                 </div>
               </div>
-              <span className={`integration-badge integration-badge-${item.availability.toLowerCase()}`}>
+              <span className={`integration-badge text-[11px] px-2 py-[3px] rounded-full border border-[var(--border)] text-[var(--text-muted)] bg-[var(--surface-2)] whitespace-nowrap ${badgeColor(item.availability)}`}>
                 {item.availability}
               </span>
-              <AppLink className="integration-link" href={item.href}>
+              <AppLink className="integration-link text-[13.5px] font-semibold" href={item.href}>
                 {item.availability === "Planned" ? "Learn more →" : "Open guide →"}
               </AppLink>
             </li>

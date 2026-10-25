@@ -29,7 +29,7 @@ export async function workspaces(signal?: AbortSignal): Promise<{ teams: Team[];
 
 export function spaceSelect(teams: readonly Team[], current: string, onChange: (space: string) => void, navigate?: (path: string) => void): HTMLSelectElement {
   const select = document.createElement("select");
-  select.className = "select space-select";
+  select.className = "select space-select h-[34px] pl-[10px] pr-[30px] rounded-[var(--radius)] border border-[var(--border-strong)] bg-[var(--surface)] text-[color:var(--text)] font-inherit text-[13.5px] font-medium appearance-none cursor-pointer transition-colors duration-150 hover:border-[var(--text-faint)] bg-[linear-gradient(45deg,transparent_50%,currentColor_50%),linear-gradient(135deg,currentColor_50%,transparent_50%)] bg-[position:right_15px_center,right_10px_center] bg-[size:5px_5px] bg-no-repeat";
   select.setAttribute("aria-label", "Workspace");
   select.append(new Option("Personal", PERSONAL, false, current === PERSONAL));
   for (const team of teams) select.append(new Option(`${team.name}${team.role === "viewer" ? " (view only)" : ""}`, team.space, false, team.space === current));

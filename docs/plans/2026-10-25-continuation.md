@@ -1,5 +1,11 @@
 # Saved continuation — 25 October 2026
 
+## Latest local UI iteration
+
+After the production release below, the user requested local-only page-by-page acceptance and now whole-app Tailwind migration. The first homepage revisions are saved in `ffea929` and `bff59c8`; the supplied exact image is `apps/web/public/images/home-mountains.png`, brand is DG. The Tailwind migration replaces all 18 page/component CSS files with utilities across shared/public/private/editor/viewer UI, with root theme/reset and runtime-highlight utilities retained in two CSS entry files. Tailwind and official Vite plugin are exact-pinned at4.3.3. Imperative dialogs/toasts/editor/canvas/workspace controls are included. User HomePage edits present at dispatch were preserved as input.
+
+Local build passes. User explicitly handles visual verification; no browser review or test suite was run for this migration. Port5191 is development HMR;5192 is the built preview. Production remains the reviewed580b02e release described below; do not deploy the local UI iteration before user acceptance. See `docs/workflows/tailwind-migration.md`. Implementation used free OpenCode; one Docs JSX syntax repair was supplied by Antigravity and mechanically applied by the controller.
+
 ## Current result
 
 The complete mockup UI is live at https://diagrams.madebetter.dev/ from `580b02e`. Worker version `3e4c8285-1f06-4461-84fa-63e9c49f7275` serves 100% traffic; deployment `792fa064-ce4a-448d-974f-f9ff43c554d2`, 2026-10-25 05:02:24 UTC. Migration 0012 remains applied; this UI release adds no migration. Public alpine shell/home, eight real templates, integrations/pricing pages, agent presentation and private workspace layout are implemented. Compact list rows, workspace selection, keyboard/touch menus and mobile overflow fixes are included. Existing Inter/IBM Plex Mono and complete LiveExample source are preserved.

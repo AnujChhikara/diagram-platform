@@ -26,8 +26,8 @@ export function EmbedPage() {
    if (!response.ok) throw new CloudError(response.status, 'The owner may have stopped sharing this diagram.');
    return response.text();
  }, [token, snapshot]);
- if (info.status === 'pending') return <main id="main" className="embed-page"><p role="status">Loading diagram…</p></main>;
- if (info.status === 'error') return <main id="main" className="embed-page"><p role="alert">This shared diagram is unavailable.</p><button className="btn" onClick={() => void info.refetch()}>Retry</button></main>;
+ if (info.status === 'pending') return <main id="main" className="embed-page w-full max-w-none h-dvh p-0 m-0 flex flex-col"><p role="status">Loading diagram…</p></main>;
+ if (info.status === 'error') return <main id="main" className="embed-page w-full max-w-none h-dvh p-0 m-0 flex flex-col"><p role="alert">This shared diagram is unavailable.</p><button className="btn" onClick={() => void info.refetch()}>Retry</button></main>;
  const title = info.data.title ?? info.data.name;
- return <main id="main" className="embed-page"><ShareViewer onThemeChange={setPreviewTheme} fetchSvg={fetchSvg} fallbackUrl={`/s/${token}.png?theme=${previewTheme}${snapshot ? `&snapshot=${snapshot}` : ""}`} title={title} kindName={info.data.kind} initialTheme={info.data.theme ?? 'auto'} themeLocked={Boolean(snapshot)} /><a className="embed-attribution" href={`/s/${token}${suffix}`} target="_blank" rel="noopener noreferrer">Open {title} in dg ↗</a></main>;
+ return <main id="main" className="embed-page w-full max-w-none h-dvh p-0 m-0 flex flex-col"><ShareViewer onThemeChange={setPreviewTheme} fetchSvg={fetchSvg} fallbackUrl={`/s/${token}.png?theme=${previewTheme}${snapshot ? `&snapshot=${snapshot}` : ""}`} title={title} kindName={info.data.kind} initialTheme={info.data.theme ?? 'auto'} themeLocked={Boolean(snapshot)} /><a className="embed-attribution block px-3 py-1.5 text-[12px] text-[color:var(--text-muted)] text-right" href={`/s/${token}${suffix}`} target="_blank" rel="noopener noreferrer">Open {title} in dg ↗</a></main>;
 }

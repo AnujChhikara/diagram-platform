@@ -222,20 +222,19 @@ function Teams({ userId }: { userId: string }) {
   };
 
   return (
-    <main id="main" className="container teams">
+    <main id="main" className="mx-auto w-full max-w-[1200px] px-6 py-12 pb-24 teams">
       <div className="teams-head">
         <div>
-          <h1>Teams</h1>
-          <p className="teams-lead">Share a workspace of diagrams with the people you work with. Owners manage members; editors change diagrams; viewers look.</p>
+          <h1 className="text-[clamp(28px,3.4vw,36px)] tracking-[-0.035em]">Teams</h1>
+          <p className="teams-lead mt-2 mb-7 max-w-[44em] text-[color:var(--text-muted)]">Share a workspace of diagrams with the people you work with. Owners manage members; editors change diagrams; viewers look.</p>
         </div>
       </div>
 
       {inviteToken ? <InviteCard userId={userId} token={inviteToken} onAccept={(token) => accept.mutate(token)} pending={accept.isPending} /> : null}
-
-      {teams.isError ? <div role="alert"><p>{teams.error instanceof Error ? teams.error.message : "Could not load your teams"}</p><button className="btn" type="button" onClick={() => void teams.refetch()}>Try again</button></div> : teams.isPending ? <LoadingRows label="Loading your teams…" /> : <div className="teams-layout">
-        <aside className="teams-list-pane">
+      {teams.isError ? <div role="alert"><p>{teams.error instanceof Error ? teams.error.message : "Could not load your teams"}</p><button className="btn" type="button" onClick={() => void teams.refetch()}>Try again</button></div> : teams.isPending ? <LoadingRows label="Loading your teams…" /> : <div className="teams-layout grid grid-cols-[280px_minmax(0,1fr)] gap-6 items-start max-[820px]:grid-cols-1">
+        <aside className="teams-list-pane grid gap-3">
           <form
-            className="team-create"
+            className="team-create flex gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               const name = newName.trim();
@@ -245,7 +244,7 @@ function Teams({ userId }: { userId: string }) {
           >
             <input
               type="text"
-              className="team-create-name"
+              className="team-create-name flex-1 min-w-0 h-[34px] px-2.5 border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface)] text-[color:var(--text)] text-sm font-[inherit]"
               name="name"
               maxLength={60}
               placeholder="New team name"
@@ -258,32 +257,32 @@ function Teams({ userId }: { userId: string }) {
               Create
             </button>
           </form>
-          <ul className="team-list" role="list">
+          <ul className="team-list grid gap-1 m-0 p-0 list-none" role="list">
             {roster.map((item) => (
               <li key={item.id}>
-                <button className="team-item" type="button" aria-current={item.id === activeId} onClick={() => select(item.id)}>
+                <button className={"team-item grid gap-0.5 w-full p-2.5 px-3 border border-transparent rounded-[var(--radius)] bg-transparent text-[color:var(--text)] text-left cursor-pointer " + (item.id === activeId ? "border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-sm)]" : "hover:bg-[var(--surface-2)]")} type="button" aria-current={item.id === activeId} onClick={() => select(item.id)}>
                   <strong>{item.name}</strong>
-                  <span>{`${ROLE_LABEL[item.role]} · ${item.members} member${item.members === 1 ? "" : "s"}`}</span>
+                  <span className="text-[color:var(--text-faint)] text-[12.5px]">{`${ROLE_LABEL[item.role]} · ${item.members} member${item.members === 1 ? "" : "s"}`}</span>
                 </button>
               </li>
             ))}
-            {roster.length === 0 ? <li className="team-empty">No teams yet. Create one, or open an invite link someone sent you.</li> : null}
+            {roster.length === 0 ? <li className="team-empty text-[color:var(--text-faint)] text-sm p-2 px-1">No teams yet. Create one, or open an invite link someone sent you.</li> : null}
           </ul>
         </aside>
 
-        <section className="team-detail" aria-live="polite">
+        <section className="team-detail grid gap-4 min-w-0" aria-live="polite">
           {!team ? (
-            <div className="detail-empty">
+            <div className="detail-empty text-[color:var(--text-faint)] text-sm p-2 px-1">
               <p>{roster.length ? "Pick a team to see its members and invite links." : "Create your first team on the left."}</p>
             </div>
           ) : (
             <>
-              <div className="detail-title">
+              <div className="detail-title flex items-start justify-between gap-4 flex-wrap">
                 <div>
-                  <h2>{team.name}</h2>
-                  <p>{ROLE_SENTENCE[team.role]}</p>
+                  <h2 className="text-2xl tracking-[-0.03em]">{team.name}</h2>
+                  <p className="mt-1 text-[color:var(--text-muted)] text-sm">{ROLE_SENTENCE[team.role]}</p>
                 </div>
-                <div className="detail-actions">
+                <div className="detail-actions flex gap-2">
                   {team.role === "owner" ? (
                     <button className="btn" type="button" onClick={() => void onRenameTeam(team)}>
                       Rename
@@ -295,21 +294,21 @@ function Teams({ userId }: { userId: string }) {
                 </div>
               </div>
 
-              <section className="team-section">
-                <h3>{members.data ? `Members (${members.data.length})` : "Members"}</h3>
+              <section className="team-section grid gap-3 p-[18px_20px] border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)]">
+                <h3 className="text-[15px]">{members.data ? `Members (${members.data.length})` : "Members"}</h3>
                 {members.isPending ? <LoadingRows label="Loading members…" /> : members.isError ? <div role="alert"><p>{members.error instanceof Error ? members.error.message : "Could not load members"}</p><button className="btn" type="button" onClick={() => void members.refetch()}>Retry members</button></div> : null}
-                <ul className="member-list">
+                <ul className="member-list grid m-0 p-0 list-none">
                   {(members.data ?? []).map((member) => (
-                    <li className="member-row" key={member.userId}>
-                      <span className="avatar">{initials(member)}</span>
-                      <div className="member-who">
+                    <li className="member-row flex items-center gap-3 py-2.5 border-t border-[var(--border)] first:border-t-0" key={member.userId}>
+                      <span className="avatar inline-grid place-items-center w-9 h-9 rounded-full bg-[var(--surface-2)] text-sm font-semibold">{initials(member)}</span>
+                      <div className="member-who grid flex-1 min-w-0">
                         <strong>{`${member.name ?? member.email}${member.userId === userId ? " (you)" : ""}`}</strong>
-                        <span>{member.email}</span>
+                        <span className="text-[color:var(--text-faint)] text-[12.5px] break-words">{member.email}</span>
                       </div>
                       {team.role === "owner" ? (
                         <>
                           <select
-                            className="select member-role"
+                            className="select member-role w-auto"
                             aria-label={`Role for ${member.email}`}
                             value={member.role}
                             onChange={(event) => role.mutate({ teamId: team.id, userId: member.userId, role: event.target.value as Role })}
@@ -346,10 +345,10 @@ function Teams({ userId }: { userId: string }) {
               </section>
 
               {team.role === "owner" ? (
-                <section className="team-section">
-                  <h3>Invite people</h3>
-                  <p className="section-lead">Anyone with the link can join with the role you pick, for 7 days. Send it to them directly.</p>
-                  <div className="invite-create">
+                <section className="team-section grid gap-3 p-[18px_20px] border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)]">
+                  <h3 className="text-[15px]">Invite people</h3>
+                  <p className="section-lead text-[color:var(--text-muted)] text-[13.5px]">Anyone with the link can join with the role you pick, for 7 days. Send it to them directly.</p>
+                  <div className="invite-create flex gap-2">
                     <select className="select" aria-label="Role for people who join with the link" value={inviteRole} onChange={(event) => setInviteRole(event.target.value as Role)}>
                       <option value="editor">Editor</option>
                       <option value="viewer">Viewer</option>
@@ -359,10 +358,10 @@ function Teams({ userId }: { userId: string }) {
                     </button>
                   </div>
                   {freshInviteUrl ? (
-                    <div className="token-reveal">
-                      <p>New invite link. Copy it now; it isn't shown again.</p>
-                      <div className="share-row">
-                        <input type="text" readOnly value={freshInviteUrl} className="share-url" aria-label="Invite link" onFocus={(event) => event.currentTarget.select()} />
+                    <div className="token-reveal grid gap-2 p-3 rounded-[var(--radius)] bg-[var(--surface-2)] border border-[var(--border)]">
+                      <p className="text-[13.5px] font-[520]">New invite link. Copy it now; it isn't shown again.</p>
+                      <div className="share-row flex gap-2">
+                        <input type="text" readOnly value={freshInviteUrl} className="share-url flex-1 min-w-0 h-9 px-3 border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface)] text-sm" aria-label="Invite link" onFocus={(event) => event.currentTarget.select()} />
                         <button
                           className="btn btn-primary"
                           type="button"
@@ -382,10 +381,10 @@ function Teams({ userId }: { userId: string }) {
                   ) : null}
                   {invites.isPending ? <LoadingRows label="Loading invite links…" /> : invites.isError ? <div role="alert"><p>{invites.error instanceof Error ? invites.error.message : "Could not load invites"}</p><button className="btn" type="button" onClick={() => void invites.refetch()}>Retry invites</button></div> : null}
                   {(invites.data ?? []).length > 0 ? (
-                    <ul className="invite-list">
+                    <ul className="invite-list grid m-0 p-0 list-none">
                       {(invites.data ?? []).map((item: TeamInvite) => (
-                        <li className="invite-row" key={item.id}>
-                          <span>{`${ROLE_LABEL[item.role]} link · made ${timeAgo(item.createdAt)} · expires ${new Date(item.expiresAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`}</span>
+                        <li className="invite-row flex items-center gap-3 py-2.5 border-t border-[var(--border)] first:border-t-0" key={item.id}>
+                          <span className="flex-1 text-[color:var(--text-muted)] text-[13.5px]">{`${ROLE_LABEL[item.role]} link · made ${timeAgo(item.createdAt)} · expires ${new Date(item.expiresAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`}</span>
                           <button className="btn btn-ghost" type="button" onClick={() => revoke.mutate({ teamId: team.id, inviteId: item.id })}>
                             Revoke
                           </button>
@@ -396,9 +395,9 @@ function Teams({ userId }: { userId: string }) {
                 </section>
               ) : null}
 
-              <section className="team-section team-danger">
-                <h3>Leave or delete</h3>
-                <div className="danger-actions">
+              <section className="team-section team-danger grid gap-3 p-[18px_20px] border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)]">
+                <h3 className="text-[15px]">Leave or delete</h3>
+                <div className="danger-actions flex gap-2 flex-wrap">
                   <button className="btn btn-danger" type="button" onClick={() => void onLeave(team)}>
                     Leave team
                   </button>
@@ -413,6 +412,7 @@ function Teams({ userId }: { userId: string }) {
           )}
         </section>
       </div>}
+
     </main>
   );
 }
@@ -421,28 +421,28 @@ function InviteCard({ userId, token, onAccept, pending }: { userId: string; toke
   const invite = useQuery({ queryKey: [...keys.private.forUser(userId), "invite", token], queryFn: ({ signal }) => describeInvite(token, signal), staleTime: 60_000, retry: false });
   if (invite.status === "error") {
     return (
-      <section className="invite-card">
-        <h2>Team invite</h2>
+      <section className="invite-card grid justify-items-start gap-3 mb-6 p-[22px] border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface-2)]">
+        <h2 className="text-[18px]">Team invite</h2>
         <p>{invite.error instanceof Error ? invite.error.message : "This invite link doesn't work."}</p>
       </section>
     );
   }
   if (!invite.data) {
     return (
-      <section className="invite-card">
-        <h2>Team invite</h2>
+      <section className="invite-card grid justify-items-start gap-3 mb-6 p-[22px] border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface-2)]">
+        <h2 className="text-[18px]">Team invite</h2>
         <p>Checking the invite…</p>
       </section>
     );
   }
   const info = invite.data;
   return (
-    <section className="invite-card">
-      <h2>Team invite</h2>
+    <section className="invite-card grid justify-items-start gap-3 mb-6 p-[22px] border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface-2)]">
+      <h2 className="text-[18px]">Team invite</h2>
       <p>
         You're invited to join <strong>{info.team}</strong> as {info.role === "editor" ? "an editor" : "a viewer"}.
       </p>
-      {info.member ? <p className="section-lead">You're already a member of this team.</p> : null}
+      {info.member ? <p className="section-lead text-[color:var(--text-muted)] text-[13.5px]">You're already a member of this team.</p> : null}
       {!info.member ? (
         <button className="btn btn-primary" type="button" disabled={pending} onClick={() => onAccept(token)}>
           {`Join ${info.team}`}

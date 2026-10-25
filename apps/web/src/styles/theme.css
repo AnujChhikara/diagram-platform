@@ -1,0 +1,327 @@
+@import "@fontsource-variable/inter/opsz.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+@import "@fontsource/ibm-plex-mono/600.css";
+
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  --bg: light-dark(#f7f8f5, #0f191c);
+  --surface: light-dark(#ffffff, #162326);
+  --surface-2: light-dark(#f1f4f1, #1c2c30);
+  --surface-3: light-dark(#e6eee8, #25383d);
+  --border: light-dark(#dde5e0, #26383d);
+  --border-strong: light-dark(#c7d3cc, #354a4f);
+  --text: light-dark(#17231f, #eaf2ef);
+  --text-muted: light-dark(#52645d, #a8b8b2);
+  --text-faint: light-dark(#5f6f69, #7f948d);
+  --accent: light-dark(#24483f, #8fd1bf);
+  --accent-hover: light-dark(#1b3630, #a8e0d0);
+  --accent-text: light-dark(#ffffff, #0f191c);
+  --accent-soft: light-dark(#e8f0ec, #1a2f2b);
+  --construction: light-dark(#24483f, #8fd1bf);
+  --ink: light-dark(#17231f, #eaf2ef);
+  --pencil: light-dark(#b3382c, #f08a7d);
+  --pencil-soft: light-dark(#fbeeec, #2b1a17);
+  --teal: light-dark(#2f7a5f, #86d6a6);
+  --teal-soft: light-dark(#eef3f0, #16241d);
+  --amber: light-dark(#8a5a00, #e9bd6b);
+  --amber-soft: light-dark(#fbf3e3, #2c2417);
+  --danger: var(--pencil);
+  --danger-soft: var(--pencil-soft);
+  --shadow-color: light-dark(rgb(36 72 63 / 0.08), rgb(0 0 0 / 0.5));
+
+  --body-mountain-opacity: 0.07;
+  --footer-mountain-opacity: 0.24;
+  --body-mountain-filter: none;
+  --footer-mountain-filter: none;
+  --intro-mountain-filter: none;
+
+  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  /* Syntax highlighting tokens migrated from retired code.css. */
+  --hl-comment: light-dark(#7c8491, #7f9bb7);
+  --hl-keyword: light-dark(#1f45b8, #9fd1ff);
+  --hl-type: light-dark(#2e7a5a, #8fe0b0);
+  --hl-def: light-dark(#18202d, #ffffff);
+  --hl-variable: light-dark(#18202d, #e6eef6);
+  --hl-operator: light-dark(#c8372a, #ff8a7a);
+  --hl-string: light-dark(#8a5a00, #f2c56b);
+  --hl-text: light-dark(#4d5664, #b3c6d9);
+  --hl-property: light-dark(#2e86ab, #6fb7d6);
+  --hl-number: light-dark(#8a3ab9, #d6a8ff);
+  --hl-meta: light-dark(#8a3ab9, #d6a8ff);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --press: 160ms;
+
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 8px;
+  --shadow-sm: 0 1px 0 var(--shadow-color);
+  --shadow: 0 1px 2px var(--shadow-color), 0 14px 32px -22px var(--shadow-color);
+  --header-height: 56px;
+
+  accent-color: var(--accent);
+  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-width: thin;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  --body-mountain-opacity: 0.13;
+  --footer-mountain-opacity: 0.34;
+  --body-mountain-filter: brightness(0.48) saturate(0.85);
+  --footer-mountain-filter: brightness(0.52) saturate(0.85) contrast(1.05);
+  --intro-mountain-filter: brightness(0.72) saturate(1.08) contrast(1.12);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  --body-mountain-opacity: 0.07;
+  --footer-mountain-opacity: 0.24;
+  --body-mountain-filter: none;
+  --footer-mountain-filter: none;
+  --intro-mountain-filter: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+    --body-mountain-opacity: 0.13;
+    --footer-mountain-opacity: 0.34;
+    --body-mountain-filter: brightness(0.48) saturate(0.85);
+    --footer-mountain-filter: brightness(0.52) saturate(0.85) contrast(1.05);
+    --intro-mountain-filter: brightness(0.72) saturate(1.08) contrast(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+::view-transition-group(site-header) {
+  animation: none;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  -webkit-tap-highlight-color: transparent;
+  scrollbar-gutter: stable;
+}
+
+body {
+  position: relative;
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  font-feature-settings: "cv11", "ss01";
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+}
+
+body::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 620px;
+  z-index: 0;
+  pointer-events: none;
+  opacity: calc(var(--body-mountain-opacity) + 0.05);
+  background: url("/images/alpine-panorama.webp") center top / cover no-repeat;
+  filter: var(--body-mountain-filter);
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 72%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 0%, black 72%, transparent 100%);
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+#root > main {
+  flex: 1 0 auto;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: var(--text);
+  text-decoration-color: color-mix(in srgb, var(--text) 34%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration-color: var(--text);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  line-height: 1.14;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+code,
+kbd,
+pre,
+.cm-editor {
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+  font-feature-settings: "calt" 0, "liga" 0;
+}
+
+.cm-editor {
+  background: var(--surface);
+}
+
+code,
+kbd {
+  font-size: 0.86em;
+}
+
+:not(pre) > code {
+  background: var(--surface-2);
+  border-radius: 3px;
+  padding: 0.08em 0.32em;
+}
+
+kbd {
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0.02em 0.38em;
+  background: var(--surface);
+  font-size: 0.78em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  z-index: 50;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 600;
+  transform: translateY(-160%);
+}
+.skip-link:focus-visible {
+  transform: none;
+}
+
+table th {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+dialog {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  padding: 0;
+  width: min(440px, 100% - 32px);
+  box-shadow: var(--shadow);
+  overscroll-behavior: contain;
+}
+dialog[open] {
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+dialog::backdrop {
+  background: rgb(8 9 12 / 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.theme-toggle .to-light {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  .theme-toggle .to-dark { display: none; }
+  .theme-toggle .to-light { display: inline-grid; }
+}
+:root:has(> head > meta[name="color-scheme"][content="light"]) .theme-toggle {
+  .to-dark { display: inline-grid; }
+  .to-light { display: none; }
+}
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle {
+  .to-dark { display: none; }
+  .to-light { display: inline-grid; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .icon-btn {
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+  .btn:active:not(:focus-visible), .icon-btn:active:not(:focus-visible) { transform: none; }
+}

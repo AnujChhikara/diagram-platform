@@ -61,10 +61,10 @@ function PrivateView({ id, user }: { id: string; user: Account }) {
   if (info.status === "error") {
     const status = (info.error as { status?: number }).status;
     return (
-      <main id="main" className="container share">
-        <div className="share-missing">
-          <h1>{status === 404 ? "Diagram not found" : "Could not load the diagram"}</h1>
-          <p>{status === 403 ? "You don't have permission to view this diagram." : "The link may be old or you may need to sign in again."}</p>
+      <main id="main" className="w-[min(1200px,calc(100%-48px))] mx-auto py-[40px_88px] share">
+        <div className="share-missing grid justify-items-center gap-3 py-24 px-6 text-center">
+          <h1 className="text-[26px]">{status === 404 ? "Diagram not found" : "Could not load the diagram"}</h1>
+          <p className="text-[color:var(--text-muted)]">{status === 403 ? "You don't have permission to view this diagram." : "The link may be old or you may need to sign in again."}</p>
         </div>
       </main>
     );
@@ -76,17 +76,17 @@ function PrivateView({ id, user }: { id: string; user: Account }) {
   fallbackUrl.searchParams.set("theme", previewTheme === "auto" ? renderedScheme() : previewTheme);
 
   return (
-    <main id="main" className="container share">
-      <div className="share-head">
-        <div className="share-heading">
-          <p className="share-kicker">
-            <span className="pill share-kind">{kindName(data.kind)}</span> Private diagram {snapshot ? "· Frozen capture" : ""}
+    <main id="main" className="w-[min(1200px,calc(100%-48px))] mx-auto py-[40px_88px] share">
+      <div className="share-head flex items-end justify-between gap-6 flex-wrap mb-6">
+        <div className="share-heading grid gap-2 min-w-0">
+          <p className="share-kicker flex items-center gap-2 text-[color:var(--text-faint)] text-[13px]">
+            <span className="pill share-kind bg-[var(--surface-2)] text-[color:var(--text-muted)]">{kindName(data.kind)}</span> Private diagram {snapshot ? "· Frozen capture" : ""}
           </p>
-          <h1 className="share-title">{heading}</h1>
-          <p className="share-meta">{data.name}</p>
+          <h1 className="share-title text-[clamp(26px,3.6vw,38px)] tracking-[-0.035em] [overflow-wrap:anywhere]">{heading}</h1>
+          <p className="share-meta text-[color:var(--text-muted)] text-[14px]">{data.name}</p>
         </div>
       </div>
-      {info.data.role !== "viewer" && !snapshot && <div className="share-actions"><button className="btn" disabled={capture.isPending} onClick={() => capture.mutate()}>{capture.isPending ? "Capturing…" : "Create frozen link"}</button></div>}
+      {info.data.role !== "viewer" && !snapshot && <div className="share-actions flex flex-wrap gap-2"><button className="btn" disabled={capture.isPending} onClick={() => capture.mutate()}>{capture.isPending ? "Capturing…" : "Create frozen link"}</button></div>}
       {capture.isError && <p role="alert">{capture.error.message}</p>}
       {snapshot && <p>This link keeps the captured source, dependencies and image. Access still follows the diagram's workspace permissions.</p>}
       <ShareViewer onThemeChange={setPreviewTheme} fetchSvg={fetchSvg} fallbackUrl={fallbackUrl.toString()} title={heading} kindName={kindName(data.kind)} initialTheme={data.theme ?? "auto"} themeLocked={Boolean(snapshot)} />

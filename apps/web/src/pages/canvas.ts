@@ -92,7 +92,7 @@ export function createCanvas(host: CanvasHost): Canvas {
   const element = (handle: NodeHandle): HTMLButtonElement => {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "node-handle";
+    button.className = "node-handle absolute p-0 border-0 rounded-[8px] bg-transparent cursor-grab outline outline-[1.5px] outline-dashed outline-transparent outline-offset-[3px] touch-none transition-[outline-color,background-color] duration-120 ease-[var(--ease-out)] motion-reduce:transition-none data-[group]:rounded-t-[10px] data-[group]:rounded-b-none data-[active]:cursor-grabbing data-[active]:outline-2 data-[active]:outline-[var(--accent)] data-[active]:bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] hover:outline-[var(--accent)] [@media(hover:hover)_and_(pointer:fine)]:hover:outline-[var(--accent)] [.handle-layer[data-dragging]_&:not([data-active])]:invisible after:content-[''] after:absolute after:top-[-5px] after:right-[-5px] after:w-[9px] after:h-[9px] after:rounded-full after:bg-[var(--accent)] after:shadow-[0_0_0_2px_var(--bg)] after:opacity-0 after:scale-[0.6] after:transition-[opacity,transform] after:duration-120 after:ease-[var(--ease-out)] motion-reduce:after:transition-none data-[pinned]:after:opacity-[0.85] data-[pinned]:after:scale-100";
     button.dataset.id = handle.id;
     button.toggleAttribute("data-group", handle.group);
     button.toggleAttribute("data-pinned", handle.pinned);

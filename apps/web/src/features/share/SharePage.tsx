@@ -143,10 +143,10 @@ function SharedView() {
 
   if (shared.status === "error") {
     return (
-      <main id="main" className="container share">
-        <div className="share-missing">
-          <h1>This link doesn't work</h1>
-          <p>It may have been turned off by its owner, or the address is incomplete.</p>
+      <main id="main" className="w-[min(1200px,calc(100%-48px))] mx-auto py-[40px_88px] share">
+        <div className="share-missing grid justify-items-center gap-3 py-24 px-6 text-center">
+          <h1 className="text-[26px]">This link doesn't work</h1>
+          <p className="text-[color:var(--text-muted)]">It may have been turned off by its owner, or the address is incomplete.</p>
           <AppLink className="btn btn-primary" href="/">
             Go to dg
           </AppLink>
@@ -164,18 +164,18 @@ function SharedView() {
   const heading = info.title ?? info.name;
   const sourcelessPng = pngUrl(token, true, snapshot, previewTheme === "auto" ? renderedScheme() : previewTheme);
   return (
-    <main id="main" className="container share">
-      <div className="share-head">
-        <div className="share-heading">
-          <p className="share-kicker">
-            <span className="pill share-kind">{kindName(info.kind)}</span> Shared with you {snapshot ? "· Frozen capture" : ""}
+    <main id="main" className="w-[min(1200px,calc(100%-48px))] mx-auto py-[40px_88px] share">
+      <div className="share-head flex items-end justify-between gap-6 flex-wrap mb-6">
+        <div className="share-heading grid gap-2 min-w-0">
+          <p className="share-kicker flex items-center gap-2 text-[color:var(--text-faint)] text-[13px]">
+            <span className="pill share-kind bg-[var(--surface-2)] text-[color:var(--text-muted)]">{kindName(info.kind)}</span> Shared with you {snapshot ? "· Frozen capture" : ""}
           </p>
-          <h1 className="share-title">{heading}</h1>
-          <p className="share-meta" title={exactTime(info.updatedAt)}>
+          <h1 className="share-title text-[clamp(26px,3.6vw,38px)] tracking-[-0.035em] [overflow-wrap:anywhere]">{heading}</h1>
+          <p className="share-meta text-[color:var(--text-muted)] text-[14px]" title={exactTime(info.updatedAt)}>
             {info.name} · updated {timeAgo(info.updatedAt)}
           </p>
         </div>
-        <div className="share-actions">
+        <div className="share-actions flex flex-wrap gap-2">
           {session.status === "signed-in" && info.owned ? (
             <AppLink className="btn btn-primary share-open" href={`/editor?space=${encodeURIComponent(info.space ?? "")}&file=${encodeURIComponent(info.currentName ?? info.name)}`}>
               {snapshot ? "Open latest in editor" : "Open in editor"}
@@ -207,21 +207,21 @@ function SharedView() {
         title={heading}
         kindName={kindName(info.kind)}
       />
-      <p className="share-meta">Public link: anyone with this link or embed can view and copy the diagram source and its dependencies.</p>
-      <details className="share-source">
-        <summary>View source</summary>
-        <div className="share-source-body">
-          <button className="btn btn-ghost share-copy-source" type="button" onClick={() => void copyText(info.source, "Source copied")}>
+      <p className="share-meta text-[color:var(--text-muted)] text-[14px]">Public link: anyone with this link or embed can view and copy the diagram source and its dependencies.</p>
+      <details className="share-source mt-5 border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)]">
+        <summary className="px-4 py-3 font-[560] text-[14px] cursor-pointer">View source</summary>
+        <div className="share-source-body relative px-4 pb-4">
+          <button className="btn btn-ghost share-copy-source absolute top-2 right-6 h-[30px] text-[13px]" type="button" onClick={() => void copyText(info.source, "Source copied")}>
             Copy source
           </button>
-          <pre className="code-block">
+          <pre className="code-block max-h-[420px]">
             <code dangerouslySetInnerHTML={{ __html: highlightToHtml(info.source) }} />
           </pre>
         </div>
       </details>
-      <section className="share-cta">
+      <section className="share-cta flex items-center justify-between gap-4 flex-wrap mt-8 p-[18px_20px] border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface-2)] text-[color:var(--text-muted)]">
         <p>
-          <strong>Made with dg.</strong> Diagrams you write as text, sharp in Google Docs and readable by AI agents.
+          <strong className="text-[var(--text)]">Made with dg.</strong> Diagrams you write as text, sharp in Google Docs and readable by AI agents.
         </p>
         <AppLink className="text-link" href="/">
           See how it works

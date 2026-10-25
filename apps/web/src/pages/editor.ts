@@ -48,13 +48,13 @@ const DEFAULT_FILE = "place-order.dg";
 const COLLAPSED_KEY = "dg:collapsed-folders";
 const FILE_NAME = /^(?:[A-Za-z0-9][\w.-]{0,40}\/){0,4}[A-Za-z0-9][\w.-]{0,78}\.dg$/;
 const MORE_ICON =
-  '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
+  '<svg class="w-[15px] h-[15px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
 const CHEVRON_ICON =
-  '<svg class="folder-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+  '<svg class="folder-chevron flex-none w-[14px] h-[14px] transition-[rotate] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none [.folder-toggle[aria-expanded=true]_&]:rotate-90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 const FOLDER_ICON =
-  '<svg class="folder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+  '<svg class="folder-icon flex-none w-[14px] h-[14px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const FILE_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
+  '<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
 const RETIRED_EXAMPLES = ["takeover.dg", "admit.dg", "call-path.dg", "eval-turn.dg"];
 const RETIRED_MODEL = /^model sai\b/m;
 const SPLIT_KEY = "dg:split";
@@ -434,8 +434,10 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
       })());
     }, options.navigate);
     switcher.title = current.name;
-    $(".files-pane").prepend(Object.assign(document.createElement("div"), { className: "space-bar" }));
-    $(".space-bar").append(switcher);
+    const spaceBar = Object.assign(document.createElement("div"), { className: "space-bar p-[10px_10px_2px]" });
+    $(".files-pane").prepend(spaceBar);
+    switcher.classList.add("w-full", "h-8", "font-semibold");
+    spaceBar.append(switcher);
     historyButton.hidden = false;
     if (viewOnly) {
       root.dataset.viewOnly = "";
@@ -519,12 +521,12 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
 
   function versionRow(id: string, version: Version, latest: boolean): HTMLLIElement {
     const item = document.createElement("li");
-    const button = Object.assign(document.createElement("button"), { type: "button", className: "version-item" });
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "version-item grid grid-cols-[1fr_auto] gap-x-2 gap-y-0.5 w-full p-[8px_10px] border-0 rounded-[var(--radius)] bg-transparent text-[color:var(--text)] font-inherit text-start cursor-pointer hover:bg-[var(--surface-2)] [&[aria-current=true]]:bg-[var(--accent-soft)]" });
     button.title = exactTime(version.createdAt);
-    const name = Object.assign(document.createElement("span"), { className: "version-name", textContent: `Version ${version.version}` });
-    if (latest) name.append(Object.assign(document.createElement("span"), { className: "version-tag", textContent: "Current" }));
-    const when = Object.assign(document.createElement("span"), { className: "version-when", textContent: timeAgo(version.createdAt) });
-    const size = Object.assign(document.createElement("span"), { className: "version-size", textContent: sizeLabel(version.size) });
+    const name = Object.assign(document.createElement("span"), { className: "version-name text-[13.5px] font-[560]", textContent: `Version ${version.version}` });
+    if (latest) name.append(Object.assign(document.createElement("span"), { className: "version-tag ms-1.5 px-1.5 py-px rounded-full bg-[var(--teal-soft)] text-[color:var(--teal)] text-[11px] font-semibold", textContent: "Current" }));
+    const when = Object.assign(document.createElement("span"), { className: "version-when text-[12.5px] text-[color:var(--text-muted)]", textContent: timeAgo(version.createdAt) });
+    const size = Object.assign(document.createElement("span"), { className: "version-size row-span-2 col-start-2 self-center font-[var(--font-mono)] text-[11.5px] text-[color:var(--text-faint)]", textContent: sizeLabel(version.size) });
     button.append(name, when, size);
     listen(button, "click", () => ignore(viewVersion(id, version, button, latest)));
     item.append(button);
@@ -536,7 +538,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     await lifetime.wait(sync.flush());
     const id = sync.idOf(name);
     if (!id) {
-      versionList.replaceChildren(Object.assign(document.createElement("li"), { className: "history-empty", textContent: "This file hasn't been saved yet." }));
+      versionList.replaceChildren(Object.assign(document.createElement("li"), { className: "history-empty p-4 text-[color:var(--text-faint)] text-[13px]", textContent: "This file hasn't been saved yet." }));
       return;
     }
     const versions = await lifetime.wait(options.queryClient.fetchQuery({
@@ -602,24 +604,32 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
 
   function fileRow(name: string, nested: boolean): HTMLLIElement {
     const item = document.createElement("li");
-    item.className = "file-item";
+    item.className = "file-item flex items-center rounded-[var(--radius)] transition-colors duration-120 [&+&]:mt-px hover:bg-[var(--surface-2)] [&[aria-current=true]]:bg-[var(--surface-3)] group";
     item.dataset.name = name;
     if (nested) item.classList.add("file-nested");
     if (name === workspace.active) item.setAttribute("aria-current", "true");
+    const active = name === workspace.active;
     const open = document.createElement("button");
     open.type = "button";
-    open.className = "file-open";
+    open.className = active
+      ? "file-open flex flex-1 items-center gap-[9px] min-w-0 py-1.5 px-2.5 border-0 bg-transparent text-[color:var(--text)] font-inherit text-[13.5px] text-start cursor-pointer font-[560] " + (nested ? "ps-[26px]" : "")
+      : "file-open flex flex-1 items-center gap-[9px] min-w-0 py-1.5 px-2.5 border-0 bg-transparent text-[color:var(--text-muted)] font-inherit text-[13.5px] text-start cursor-pointer " + (nested ? "ps-[26px]" : "");
     const icon = document.createElement("span");
-    icon.className = "file-icon";
+    icon.className = active
+      ? "file-icon flex-none grid w-[15px] h-[15px] text-[color:var(--text)] [&_svg]:w-full [&_svg]:h-full"
+      : "file-icon flex-none grid w-[15px] h-[15px] text-[color:var(--text-faint)] [&_svg]:w-full [&_svg]:h-full";
     icon.innerHTML = FILE_ICON;
-    const label = Object.assign(document.createElement("span"), { className: "file-label", textContent: baseName(name) });
+    const label = Object.assign(document.createElement("span"), { className: "file-label overflow-hidden text-ellipsis whitespace-nowrap", textContent: baseName(name) });
     open.title = `${name} · ${kindOf(workspace.files[name]!)} · double-click to rename`;
     open.append(icon, label);
     listen(open, "click", () => openFile(name));
     listen(open, "dblclick", () => startRename(name));
     const more = document.createElement("button");
     more.type = "button";
-    more.className = "icon-btn file-more";
+    const viewOnly = root.dataset.viewOnly !== undefined;
+    more.className = viewOnly
+      ? "icon-btn file-more flex-none w-[26px] h-[26px] me-1 opacity-0 hidden group-hover:opacity-100 group-focus-within:opacity-100 group-aria-[current=true]:opacity-100"
+      : "icon-btn file-more flex-none w-[26px] h-[26px] me-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-aria-[current=true]:opacity-100 " + (active ? "opacity-100" : "");
     more.title = `More for ${name}`;
     more.innerHTML = MORE_ICON;
     more.append(Object.assign(document.createElement("span"), { className: "visually-hidden", textContent: `More actions for ${name}` }));
@@ -630,14 +640,14 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
 
   function folderRow(folder: string, count: number): HTMLLIElement {
     const item = document.createElement("li");
-    item.className = "folder-item";
+    item.className = "folder-item [&+&]:mt-1 [.file-item+&]:mt-1";
     const toggle = document.createElement("button");
     toggle.type = "button";
-    toggle.className = "folder-toggle";
+    toggle.className = "folder-toggle flex items-center gap-1.5 w-full py-1.5 px-2 border-0 rounded-[var(--radius)] bg-transparent text-[color:var(--text-muted)] font-inherit text-[13px] font-[560] text-start cursor-pointer hover:bg-[var(--surface-2)] hover:text-[color:var(--text)]";
     const open = !collapsedFolders.has(folder);
     toggle.setAttribute("aria-expanded", String(open));
     toggle.innerHTML = `${CHEVRON_ICON}${FOLDER_ICON}`;
-    toggle.append(Object.assign(document.createElement("span"), { className: "folder-name", textContent: folder }), Object.assign(document.createElement("span"), { className: "folder-count", textContent: String(count) }));
+    toggle.append(Object.assign(document.createElement("span"), { className: "folder-name overflow-hidden text-ellipsis whitespace-nowrap", textContent: folder }), Object.assign(document.createElement("span"), { className: "folder-count ms-auto text-[color:var(--text-faint)] text-[11.5px] font-normal", textContent: String(count) }));
     listen(toggle, "click", () => {
       if (collapsedFolders.has(folder)) collapsedFolders.delete(folder);
       else collapsedFolders.add(folder);
@@ -698,7 +708,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     const item = fileList.querySelector<HTMLElement>(`[data-name="${CSS.escape(name)}"]`);
     const label = item?.querySelector(".file-label");
     if (!item || !label) return;
-    const input = Object.assign(document.createElement("input"), { type: "text", value: name, className: "file-rename" });
+    const input = Object.assign(document.createElement("input"), { type: "text", value: name, className: "file-rename flex-1 min-w-0 h-6 px-1.5 border border-[var(--accent)] rounded-[var(--radius-sm)] bg-[var(--surface)] text-[color:var(--text)] font-inherit text-[13px]" });
     input.setAttribute("aria-label", `New name for ${name}`);
     label.replaceWith(input);
     input.focus();
@@ -864,11 +874,11 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     problemsList.append(
       ...notes.map((note) => {
         const row = document.createElement("li");
-        row.className = "problem";
+        row.className = "problem flex items-center gap-2 rounded-[var(--radius-sm)] hover:bg-[var(--surface-2)]";
         row.dataset.severity = "note";
         const text = document.createElement("span");
-        text.className = "problem-jump";
-        text.append(Object.assign(document.createElement("span"), { className: "problem-code", textContent: "Layout" }), Object.assign(document.createElement("span"), { textContent: note }));
+        text.className = "problem-jump flex-1 grid grid-cols-[auto_auto_1fr] gap-2.5 items-baseline py-1.5 px-2 border-0 bg-transparent text-[color:var(--text)] font-inherit text-[13px] text-start";
+        text.append(Object.assign(document.createElement("span"), { className: "problem-code font-[var(--font-mono)] text-[12px] font-semibold text-[color:var(--danger)]", textContent: "Layout" }), Object.assign(document.createElement("span"), { textContent: note }));
         row.append(text);
         return row;
       }),
@@ -895,13 +905,13 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     problemsList.replaceChildren(
       ...ordered.map((item) => {
         const row = document.createElement("li");
-        row.className = "problem";
+        row.className = "problem flex items-center gap-2 rounded-[var(--radius-sm)] hover:bg-[var(--surface-2)]";
         row.dataset.severity = item.severity;
         const jump = document.createElement("button");
         jump.type = "button";
-        jump.className = "problem-jump";
-        const code = Object.assign(document.createElement("span"), { className: "problem-code", textContent: item.code });
-        const position = Object.assign(document.createElement("span"), { className: "problem-position", textContent: `${item.line}:${item.column}` });
+        jump.className = "problem-jump flex-1 grid grid-cols-[auto_auto_1fr] gap-2.5 items-baseline py-1.5 px-2 border-0 bg-transparent text-[color:var(--text)] font-inherit text-[13px] text-start cursor-pointer";
+        const code = Object.assign(document.createElement("span"), { className: `problem-code font-[var(--font-mono)] text-[12px] font-semibold ${item.severity === "warning" ? "text-[color:var(--amber)]" : "text-[color:var(--danger)]"}`, textContent: item.code });
+        const position = Object.assign(document.createElement("span"), { className: "problem-position font-[var(--font-mono)] text-[12px] text-[color:var(--text-faint)]", textContent: `${item.line}:${item.column}` });
         const message = Object.assign(document.createElement("span"), { textContent: item.message });
         jump.append(code, position, message);
         listen(jump, "click", () => jumpTo(item));
@@ -909,7 +919,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
         if (item.fix) {
           const fix = Object.assign(document.createElement("button"), {
             type: "button",
-            className: "btn problem-fix",
+            className: "btn problem-fix h-7 text-[12.5px] me-1",
             textContent: `Use "${item.fix.text}"`,
           });
           listen(fix, "click", () => applyFix(item));

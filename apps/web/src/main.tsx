@@ -7,18 +7,7 @@ import { createQueryClient } from "./app/query-client.ts";
 import { initTheme } from "./shared/theme.ts";
 import { loadPolyfills } from "./shared/ui.ts";
 
-import "./styles/base.css";
-import "./styles/code.css";
-import "./styles/home.css";
-import "./styles/docs.css";
-import "./styles/agents.css";
-import "./styles/diagrams.css";
-import "./styles/publishing.css";
-import "./styles/teams.css";
-import "./styles/share.css";
-import "./styles/editor.css";
-import "./styles/app.css";
-import "./styles/account.css";
+import "./styles/tailwind.css";
 
 const queryClient = createQueryClient();
 

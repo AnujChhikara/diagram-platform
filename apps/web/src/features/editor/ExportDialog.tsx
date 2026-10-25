@@ -6,7 +6,6 @@ import type { Diagnostic, Files } from "../../shared/api.ts";
 import { keys } from "../../app/keys.ts";
 import { optimizeDraft, type OptimizeContentBox, type OptimizeDirection, type OptimizePlacement, type OptimizeProposal } from "../../shared/optimize-api.ts";
 import { requestExportFile, requestExportPreview, type PresetExportPayload } from "./export-client.ts";
-import "./export-dialog.css";
 
 export type ExportSnapshot = {
   id: string;
@@ -334,162 +333,162 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
 
   return <dialog
     ref={dialogRef}
-    className="export-dialog"
+    className="export-dialog w-[min(560px,calc(100vw-24px))] max-h-[min(88dvh,820px)] overflow-x-hidden overflow-y-auto overscroll-contain motion-reduce:transition-opacity motion-reduce:duration-100 motion-reduce:transform-none"
     aria-labelledby="preset-export-title"
     aria-describedby="preset-export-description"
     onCancel={(event) => { event.preventDefault(); dismiss(); }}
     onClose={dismiss}
     onClick={(event) => { if (event.target === event.currentTarget) dismiss(); }}
   >
-    <div className="export-dialog-body">
-      <header className="export-dialog-header">
-        <div>
-          <p className="export-eyebrow">PRESET EXPORT</p>
-          <h2 id="preset-export-title">Export for…</h2>
-          <p id="preset-export-description">Shape this diagram for a destination. Your current source stays unchanged.</p>
+    <div className="export-dialog-body grid gap-4 min-w-0 p-[clamp(16px,4vw,24px)]">
+      <header className="export-dialog-header flex items-start justify-between gap-[14px] min-w-0">
+        <div className="min-w-0">
+          <p className="export-eyebrow m-0 mb-1 text-[color:var(--pencil)] font-mono text-[10px] font-semibold tracking-[0.09em]">PRESET EXPORT</p>
+          <h2 id="preset-export-title" className="m-0 text-[21px] leading-[1.25]">Export for…</h2>
+          <p id="preset-export-description" className="mt-1.5 mb-0 text-[color:var(--text-muted)] text-[13px] leading-[1.45]">Shape this diagram for a destination. Your current source stays unchanged.</p>
         </div>
-        <button className="export-close" type="button" data-export-close aria-label="Close export dialog" onClick={dismiss}>
+        <button className="export-close flex-none grid place-items-center w-11 h-11 m-[-5px_-5px_0_0] border border-transparent rounded-[var(--radius)] bg-transparent text-[color:var(--text-muted)] font-inherit text-[25px] leading-none cursor-pointer hover:border-[var(--border)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] focus-visible:border-[var(--border)] focus-visible:bg-[var(--surface-2)] focus-visible:text-[var(--text)]" type="button" data-export-close aria-label="Close export dialog" onClick={dismiss}>
           <span aria-hidden="true">×</span>
         </button>
       </header>
 
-      <div className="export-fields">
-        <label className="export-field">
+      <div className="export-fields grid grid-cols-2 gap-3 max-[480px]:grid-cols-1">
+        <label className="export-field grid gap-1.5 min-w-0 text-[color:var(--text-muted)] text-[12.5px] font-[560]">
           Destination
-          <select value={preset.id} disabled={busy} onChange={(event) => choosePreset(event.target.value)}>
+          <select className="w-full min-w-0 h-11 px-0 pl-[11px] pr-[34px] border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface)] text-[var(--text)] font-inherit text-[13px] appearance-none bg-[linear-gradient(45deg,transparent_50%,currentColor_50%),linear-gradient(135deg,currentColor_50%,transparent_50%)] bg-[position:right_15px_center,right_10px_center] bg-[size:5px_5px] bg-no-repeat cursor-pointer hover:border-[var(--text-faint)]" value={preset.id} disabled={busy} onChange={(event) => choosePreset(event.target.value)}>
             {PRESETS.map((item) => <option key={item.id} value={item.id}>{item.destination} · {item.name}</option>)}
           </select>
         </label>
-        <label className="export-field">
+        <label className="export-field grid gap-1.5 min-w-0 text-[color:var(--text-muted)] text-[12.5px] font-[560]">
           File format
-          <select value={selectedFormat} disabled={busy} onChange={(event) => { setFormat(event.target.value as ExportFormat); setDownloadError(""); }}>
+          <select className="w-full min-w-0 h-11 px-0 pl-[11px] pr-[34px] border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface)] text-[var(--text)] font-inherit text-[13px] appearance-none bg-[linear-gradient(45deg,transparent_50%,currentColor_50%),linear-gradient(135deg,currentColor_50%,transparent_50%)] bg-[position:right_15px_center,right_10px_center] bg-[size:5px_5px] bg-no-repeat cursor-pointer hover:border-[var(--text-faint)]" value={selectedFormat} disabled={busy} onChange={(event) => { setFormat(event.target.value as ExportFormat); setDownloadError(""); }}>
             {formats.map((item) => <option key={item} value={item}>{item.toUpperCase()}</option>)}
           </select>
         </label>
       </div>
 
-      <fieldset className="export-options" disabled={busy}>
-        <legend>Output options</legend>
-        <label className="export-field">
+      <fieldset className="export-options flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0 m-0 p-3 border border-[var(--border)] rounded-[var(--radius)] max-[480px]:items-stretch" disabled={busy}>
+        <legend className="px-[5px] text-[color:var(--text-muted)] text-[12px] font-semibold">Output options</legend>
+        <label className="export-field flex-[1_1_150px] grid gap-1.5 min-w-0 text-[color:var(--text-muted)] text-[12.5px] font-[560]">
           Theme
-          <select value={theme} onChange={(event) => setTheme(event.target.value as typeof theme)}>
+          <select className="w-full min-w-0 h-11 px-0 pl-[11px] pr-[34px] border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface)] text-[var(--text)] font-inherit text-[13px] appearance-none bg-[linear-gradient(45deg,transparent_50%,currentColor_50%),linear-gradient(135deg,currentColor_50%,transparent_50%)] bg-[position:right_15px_center,right_10px_center] bg-[size:5px_5px] bg-no-repeat cursor-pointer hover:border-[var(--text-faint)]" value={theme} onChange={(event) => setTheme(event.target.value as typeof theme)}>
             <option value="auto">Automatic</option>
             <option value="light">Light</option>
             <option value="dark">Dark</option>
           </select>
         </label>
-        {preset.supportsTransparency && selectedFormat !== "jpeg" ? <label className="export-check">
-          <input type="checkbox" checked={!background} onChange={(event) => setBackground(!event.target.checked)} />
+        {preset.supportsTransparency && selectedFormat !== "jpeg" ? <label className="export-check flex items-center gap-[9px] min-h-11 text-[var(--text)] text-[13px] cursor-pointer">
+          <input className="flex-none w-[18px] h-[18px] m-0 accent-[var(--pencil)]" type="checkbox" checked={!background} onChange={(event) => setBackground(!event.target.checked)} />
           <span>Transparent background</span>
         </label> : null}
-        {selectedFormat !== "jpeg" ? <label className="export-check export-source-option">
-          <input type="checkbox" checked={includeSource} onChange={(event) => setIncludeSource(event.target.checked)} />
+        {selectedFormat !== "jpeg" ? <label className="export-check export-source-option flex items-center gap-[9px] min-h-11 text-[var(--text)] text-[13px] cursor-pointer basis-full">
+          <input className="flex-none w-[18px] h-[18px] m-0 accent-[var(--pencil)]" type="checkbox" checked={includeSource} onChange={(event) => setIncludeSource(event.target.checked)} />
           <span>Include editable source</span>
         </label> : null}
-        {selectedFormat === "svg" ? <label className="export-check">
-          <input type="checkbox" checked={embedFonts} onChange={(event) => setEmbedFonts(event.target.checked)} />
+        {selectedFormat === "svg" ? <label className="export-check flex items-center gap-[9px] min-h-11 text-[var(--text)] text-[13px] cursor-pointer">
+          <input className="flex-none w-[18px] h-[18px] m-0 accent-[var(--pencil)]" type="checkbox" checked={embedFonts} onChange={(event) => setEmbedFonts(event.target.checked)} />
           <span>Embed fonts</span>
         </label> : null}
       </fieldset>
-      {source ? <p className="export-privacy-note" role="note">
+      {source ? <p className="export-privacy-note m-[-7px_0_0] p-[10px_12px] border-l-[3px] border-l-[var(--pencil)] rounded-[0_var(--radius)_var(--radius)_0] bg-[var(--pencil-soft)] text-[var(--text)] text-[12.5px] leading-[1.5]" role="note">
         Anyone with this file can inspect the editable diagram source and its included dependencies. Sharing remains off.
       </p> : null}
 
-      {unsupportedPdf ? <p className="export-notice" role="note">PDF exports are not available in the cloud runtime. Choose an available format or use local Node.</p> : null}
-      {unsupportedCloudRaster ? <p className="export-notice" role="note">Raster export is disabled for this destination in the cloud runtime. Choose SVG or use local Node.</p> : null}
+      {unsupportedPdf ? <p className="export-notice m-[-7px_0_0] p-[10px_12px] border-l-[3px] border-l-[var(--amber)] rounded-[0_var(--radius)_var(--radius)_0] bg-[var(--amber-soft)] text-[var(--text)] text-[12.5px] leading-[1.5]" role="note">PDF exports are not available in the cloud runtime. Choose an available format or use local Node.</p> : null}
+      {unsupportedCloudRaster ? <p className="export-notice m-[-7px_0_0] p-[10px_12px] border-l-[3px] border-l-[var(--amber)] rounded-[0_var(--radius)_var(--radius)_0] bg-[var(--amber-soft)] text-[var(--text)] text-[12.5px] leading-[1.5]" role="note">Raster export is disabled for this destination in the cloud runtime. Choose SVG or use local Node.</p> : null}
 
       {snapshot.valid && preview.isPending ? <span className="visually-hidden" role="status">Loading export estimate</span> : null}
-      <section className="export-preview" aria-labelledby="export-preview-title" aria-live="polite" aria-busy={preview.isFetching}>
-        <h3 id="export-preview-title">Placement &amp; estimate</h3>
-        {!snapshot.valid ? <div className="export-preview-message" role="status">Fix the source diagnostics below to preview this export.</div> : null}
+      <section className="export-preview min-w-0 min-h-[164px] p-[13px_14px] border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface-2)]" aria-labelledby="export-preview-title" aria-live="polite" aria-busy={preview.isFetching}>
+        <h3 id="export-preview-title" className="m-0 mb-[9px] text-[12px] font-[650] tracking-[0.01em]">Placement &amp; estimate</h3>
+        {!snapshot.valid ? <div className="export-preview-message grid min-h-[100px] content-center text-[color:var(--text-muted)] text-[13px]" role="status">Fix the source diagnostics below to preview this export.</div> : null}
         {snapshot.valid && preview.isPending ? <>
-          <div className="export-skeleton" aria-hidden="true">
-            <span></span><span></span><span></span>
+          <div className="export-skeleton grid gap-2.5 py-1" aria-hidden="true">
+            <span className="block w-[76%] h-3 rounded-[4px] bg-[var(--surface-3)] animate-[export-skeleton-pulse_1.1s_ease-in-out_infinite_alternate] motion-reduce:animate-none motion-reduce:opacity-70"></span><span className="block w-[93%] h-3 rounded-[4px] bg-[var(--surface-3)] animate-[export-skeleton-pulse_1.1s_ease-in-out_infinite_alternate] motion-reduce:animate-none motion-reduce:opacity-70" style={{ animationDelay: "100ms" }}></span><span className="block w-[56%] h-3 rounded-[4px] bg-[var(--surface-3)] animate-[export-skeleton-pulse_1.1s_ease-in-out_infinite_alternate] motion-reduce:animate-none motion-reduce:opacity-70" style={{ animationDelay: "180ms" }}></span>
           </div>
         </> : null}
-        {preview.isError ? <p className="export-preview-message" role="alert">{preview.error instanceof Error ? preview.error.message : "Could not load an export estimate."}</p> : null}
-        {preview.data?.ok === false ? <p className="export-preview-message" role="alert">The export service could not compile this source. Review the diagnostics before trying again.</p> : null}
-        {preview.data && !exactPreview ? <p className="export-preview-message" role="alert">The export service returned a preview for different settings. Change an option or retry.</p> : null}
-        {preview.data?.ok && exactPreview ? <div className="export-estimate">
-          <p><strong>{preview.data.preset.name}</strong><span>{preview.data.preset.destination}</span></p>
-          <p>Diagram <b>{Math.round(preview.data.dimensions.diagram.width)} × {Math.round(preview.data.dimensions.diagram.height)} CSS px</b></p>
-          <p>Estimated file <b>{preview.data.dimensions.estimated.width.toLocaleString()} × {preview.data.dimensions.estimated.height.toLocaleString()} {preview.data.dimensions.estimated.unit}</b></p>
-          {preview.data.placement.targetWidth || preview.data.placement.targetHeight ? <p>Placement <b>{preview.data.placement.targetWidth ?? "auto"} × {preview.data.placement.targetHeight ?? "auto"} CSS px</b></p> : null}
-          {preview.data.placement.contentWidth !== undefined || preview.data.placement.contentHeight !== undefined ? <p>Content area <b>{preview.data.placement.contentWidth ?? "auto"} × {preview.data.placement.contentHeight ?? "auto"} CSS px</b></p> : null}
-          <p className="export-margins">Margins (CSS px): {preview.data.placement.margins.top} top · {preview.data.placement.margins.right} right · {preview.data.placement.margins.bottom} bottom · {preview.data.placement.margins.left} left</p>
+        {preview.isError ? <p className="export-preview-message grid min-h-[100px] content-center text-[color:var(--text-muted)] text-[13px]" role="alert">{preview.error instanceof Error ? preview.error.message : "Could not load an export estimate."}</p> : null}
+        {preview.data?.ok === false ? <p className="export-preview-message grid min-h-[100px] content-center text-[color:var(--text-muted)] text-[13px]" role="alert">The export service could not compile this source. Review the diagnostics before trying again.</p> : null}
+        {preview.data && !exactPreview ? <p className="export-preview-message grid min-h-[100px] content-center text-[color:var(--text-muted)] text-[13px]" role="alert">The export service returned a preview for different settings. Change an option or retry.</p> : null}
+        {preview.data?.ok && exactPreview ? <div className="export-estimate grid gap-1 text-[color:var(--text-muted)] text-[12px] leading-[1.45]">
+          <p className="flex justify-between gap-3 min-w-0 m-0 first:mb-[3px] first:text-[var(--text)]"><strong>{preview.data.preset.name}</strong><span className="text-[color:var(--text-faint)] text-end">{preview.data.preset.destination}</span></p>
+          <p className="flex justify-between gap-3 min-w-0 m-0">Diagram <b className="text-[var(--text)] font-mono text-[11.5px] font-medium text-end">{Math.round(preview.data.dimensions.diagram.width)} × {Math.round(preview.data.dimensions.diagram.height)} CSS px</b></p>
+          <p className="flex justify-between gap-3 min-w-0 m-0">Estimated file <b className="text-[var(--text)] font-mono text-[11.5px] font-medium text-end">{preview.data.dimensions.estimated.width.toLocaleString()} × {preview.data.dimensions.estimated.height.toLocaleString()} {preview.data.dimensions.estimated.unit}</b></p>
+          {preview.data.placement.targetWidth || preview.data.placement.targetHeight ? <p className="flex justify-between gap-3 min-w-0 m-0">Placement <b className="text-[var(--text)] font-mono text-[11.5px] font-medium text-end">{preview.data.placement.targetWidth ?? "auto"} × {preview.data.placement.targetHeight ?? "auto"} CSS px</b></p> : null}
+          {preview.data.placement.contentWidth !== undefined || preview.data.placement.contentHeight !== undefined ? <p className="flex justify-between gap-3 min-w-0 m-0">Content area <b className="text-[var(--text)] font-mono text-[11.5px] font-medium text-end">{preview.data.placement.contentWidth ?? "auto"} × {preview.data.placement.contentHeight ?? "auto"} CSS px</b></p> : null}
+          <p className="export-margins block mt-1 text-[color:var(--text-faint)] text-[11px]">Margins (CSS px): {preview.data.placement.margins.top} top · {preview.data.placement.margins.right} right · {preview.data.placement.margins.bottom} bottom · {preview.data.placement.margins.left} left</p>
         </div> : null}
-        {preview.data?.ok && exactPreview && warnings.length ? <ul className="export-warnings" aria-label="Export quality warnings">
+        {preview.data?.ok && exactPreview && warnings.length ? <ul className="export-warnings grid gap-1.5 m-[11px_0_0] pl-[18px] text-[color:var(--amber)] text-[12px] leading-[1.45]" aria-label="Export quality warnings">
           {warnings.map((warning) => <li key={warning}>{warning}</li>)}
           {preview.data.qualityReport.findings.filter((finding) => finding.severity === "warning" || finding.severity === "error").map((finding, index) =>
             <li key={`${finding.category}-${index}`}>{finding.message}</li>)}
         </ul> : null}
-        {preview.data && exactPreview && preview.data.presetExportImplemented === false ? <p className="export-notice" role="status">This preset and format are not available for download in this runtime. {preview.data.estimateNote}</p> : null}
-        {preview.data && exactPreview && preview.data.formatRuntimeCapability.renderable === false ? <p className="export-notice" role="status">{preview.data.formatRuntimeCapability.reason ?? `${selectedFormat.toUpperCase()} is unavailable in this runtime.`}</p> : null}
+        {preview.data && exactPreview && preview.data.presetExportImplemented === false ? <p className="export-notice m-[10px_0_0] p-[10px_12px] border-l-[3px] border-l-[var(--amber)] rounded-[0_var(--radius)_var(--radius)_0] bg-[var(--amber-soft)] text-[var(--text)] text-[12.5px] leading-[1.5]" role="status">This preset and format are not available for download in this runtime. {preview.data.estimateNote}</p> : null}
+        {preview.data && exactPreview && preview.data.formatRuntimeCapability.renderable === false ? <p className="export-notice m-[10px_0_0] p-[10px_12px] border-l-[3px] border-l-[var(--amber)] rounded-[0_var(--radius)_var(--radius)_0] bg-[var(--amber-soft)] text-[var(--text)] text-[12.5px] leading-[1.5]" role="status">{preview.data.formatRuntimeCapability.reason ?? `${selectedFormat.toUpperCase()} is unavailable in this runtime.`}</p> : null}
       </section>
 
-      {layoutOptimizer ? <section className="layout-check" aria-labelledby="layout-check-title" aria-live="polite" aria-busy={checkRunning}>
-        <div className="layout-check-head">
-          <div>
-            <h3 id="layout-check-title">Layout check</h3>
-            <p className="layout-check-intro">Advisory only. Checks whether turning this diagram improves the preset&apos;s default placement. Nothing is saved or exported.</p>
+      {layoutOptimizer ? <section className="layout-check min-w-0 min-h-[150px] p-[13px_14px] border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface-2)]" aria-labelledby="layout-check-title" aria-live="polite" aria-busy={checkRunning}>
+        <div className="layout-check-head flex items-start justify-between gap-3 max-[480px]:flex-col max-[480px]:items-stretch">
+          <div className="min-w-0">
+            <h3 id="layout-check-title" className="m-0 text-[12px] font-[650] tracking-[0.01em]">Layout check</h3>
+            <p className="layout-check-intro max-w-[44ch] mt-1 mb-0 text-[color:var(--text-muted)] text-[12px] leading-[1.45]">Advisory only. Checks whether turning this diagram improves the preset&apos;s default placement. Nothing is saved or exported.</p>
           </div>
-          <button className="btn layout-check-button" type="button" disabled={!snapshot.valid || checkRunning || busy} onClick={runLayoutCheck}>
+          <button className="btn layout-check-button flex-none min-h-9 px-3 text-[12px] max-[480px]:w-full" type="button" disabled={!snapshot.valid || checkRunning || busy} onClick={runLayoutCheck}>
             {checkRunning ? "Checking…" : checkRequest ? "Check again" : "Check layout"}
           </button>
         </div>
-        {checkRequest && layoutCheck.isPending ? <div className="layout-check-skeleton" aria-hidden="true">
-          <span></span><span></span><span></span>
+        {checkRequest && layoutCheck.isPending ? <div className="layout-check-skeleton grid gap-[9px] content-center min-h-[86px]" aria-hidden="true">
+          <span className="block w-[84%] h-3 rounded-[4px] bg-[var(--surface-3)] animate-[export-skeleton-pulse_1.1s_ease-in-out_infinite_alternate] motion-reduce:animate-none motion-reduce:opacity-70"></span><span className="block w-[95%] h-3 rounded-[4px] bg-[var(--surface-3)] animate-[export-skeleton-pulse_1.1s_ease-in-out_infinite_alternate] motion-reduce:animate-none motion-reduce:opacity-70" style={{ animationDelay: "100ms" }}></span><span className="block w-[62%] h-3 rounded-[4px] bg-[var(--surface-3)] animate-[export-skeleton-pulse_1.1s_ease-in-out_infinite_alternate] motion-reduce:animate-none motion-reduce:opacity-70" style={{ animationDelay: "180ms" }}></span>
         </div> : null}
-        {layoutCheck.isError ? <p className="layout-check-message" role="alert">{layoutCheck.error instanceof Error ? layoutCheck.error.message : "Could not check this layout."}</p> : null}
-        {layoutCheck.data?.ok === false ? <p className="layout-check-message" role="alert">The layout service could not compile this source. Review the diagnostics and try again.</p> : null}
+        {layoutCheck.isError ? <p className="layout-check-message m-0 text-[color:var(--text-muted)] text-[12px] leading-[1.45]" role="alert">{layoutCheck.error instanceof Error ? layoutCheck.error.message : "Could not check this layout."}</p> : null}
+        {layoutCheck.data?.ok === false ? <p className="layout-check-message m-0 text-[color:var(--text-muted)] text-[12px] leading-[1.45]" role="alert">The layout service could not compile this source. Review the diagnostics and try again.</p> : null}
         {checked && checkedBefore && checkedAfter ? <>
-          <div className="layout-compare">
-            <div className="layout-column layout-current" data-layout="current">
-              <span className="layout-column-label">Current</span>
-              <p><span>Smallest text</span><b data-metric="smallest">{pointsLabel(checkedBefore.smallestTextPoints)}</b></p>
-              <p><span>Severe errors</span><b data-metric="errors">{placementCounts(checkedBefore).errors}</b></p>
-              <p><span>Warnings</span><b data-metric="warnings">{placementCounts(checkedBefore).warnings}</b></p>
+          <div className="layout-compare grid grid-cols-2 gap-[9px] max-[480px]:grid-cols-1">
+            <div className="layout-column layout-current grid gap-[5px] min-w-0 p-[9px_10px] border border-[var(--border)] rounded-[calc(var(--radius)-2px)] bg-[var(--surface)]" data-layout="current">
+              <span className="layout-column-label mb-0.5 text-[color:var(--text-muted)] font-mono text-[10px] font-semibold tracking-[0.06em] uppercase">Current</span>
+              <p className="flex items-baseline justify-between gap-2.5 m-0 text-[color:var(--text-muted)] text-[11.5px] leading-[1.35]"><span>Smallest text</span><b className="text-[var(--text)] font-mono text-[11.5px] font-medium text-end" data-metric="smallest">{pointsLabel(checkedBefore.smallestTextPoints)}</b></p>
+              <p className="flex items-baseline justify-between gap-2.5 m-0 text-[color:var(--text-muted)] text-[11.5px] leading-[1.35]"><span>Severe errors</span><b className="text-[var(--text)] font-mono text-[11.5px] font-medium text-end" data-metric="errors">{placementCounts(checkedBefore).errors}</b></p>
+              <p className="flex items-baseline justify-between gap-2.5 m-0 text-[color:var(--text-muted)] text-[11.5px] leading-[1.35]"><span>Warnings</span><b className="text-[var(--text)] font-mono text-[11.5px] font-medium text-end" data-metric="warnings">{placementCounts(checkedBefore).warnings}</b></p>
             </div>
-            <div className="layout-column layout-proposed" data-layout="proposed">
-              <span className="layout-column-label">Proposed{checked.optimization.changed && directionSupported ? ` · ${proposedDirection}` : ""}</span>
-              <p><span>Smallest text</span><b data-metric="smallest">{pointsLabel(checkedAfter.smallestTextPoints)}</b></p>
-              <p><span>Severe errors</span><b data-metric="errors">{placementCounts(checkedAfter).errors}</b></p>
-              <p><span>Warnings</span><b data-metric="warnings">{placementCounts(checkedAfter).warnings}</b></p>
+            <div className="layout-column layout-proposed grid gap-[5px] min-w-0 p-[9px_10px] border border-[var(--pencil)] rounded-[calc(var(--radius)-2px)] bg-[var(--pencil-soft)]" data-layout="proposed">
+              <span className="layout-column-label mb-0.5 text-[color:var(--text-muted)] font-mono text-[10px] font-semibold tracking-[0.06em] uppercase">Proposed{checked.optimization.changed && directionSupported ? ` · ${proposedDirection}` : ""}</span>
+              <p className="flex items-baseline justify-between gap-2.5 m-0 text-[color:var(--text-muted)] text-[11.5px] leading-[1.35]"><span>Smallest text</span><b className="text-[var(--text)] font-mono text-[11.5px] font-medium text-end" data-metric="smallest">{pointsLabel(checkedAfter.smallestTextPoints)}</b></p>
+              <p className="flex items-baseline justify-between gap-2.5 m-0 text-[color:var(--text-muted)] text-[11.5px] leading-[1.35]"><span>Severe errors</span><b className="text-[var(--text)] font-mono text-[11.5px] font-medium text-end" data-metric="errors">{placementCounts(checkedAfter).errors}</b></p>
+              <p className="flex items-baseline justify-between gap-2.5 m-0 text-[color:var(--text-muted)] text-[11.5px] leading-[1.35]"><span>Warnings</span><b className="text-[var(--text)] font-mono text-[11.5px] font-medium text-end" data-metric="warnings">{placementCounts(checkedAfter).warnings}</b></p>
             </div>
           </div>
           {checked.optimization.changed && directionSupported
-            ? <p className="layout-check-verdict" data-state="proposal">Turning <b>{proposedDirection}</b> improves the checked placement.</p>
-            : <p className="layout-check-verdict" data-state="none">No direction change is recommended for this diagram. The current direction is kept.</p>}
+            ? <p className="layout-check-verdict m-0 text-[var(--text)] text-[12.5px] leading-[1.45] [&[data-state=proposal]>b]:text-[var(--pencil)] [&[data-state=proposal]>b]:capitalize" data-state="proposal">Turning <b>{proposedDirection}</b> improves the checked placement.</p>
+            : <p className="layout-check-verdict m-0 text-[var(--text)] text-[12.5px] leading-[1.45]" data-state="none">No direction change is recommended for this diagram. The current direction is kept.</p>}
           {checked.optimization.recommendations.length ? <div className="layout-recommendations">
-            <h4>Remaining recommendations</h4>
-            <ul>{checked.optimization.recommendations.map((recommendation, index) => <li key={`${index}-${recommendation}`}>{recommendation}</li>)}</ul>
+            <h4 className="m-0 mb-[5px] text-[color:var(--text-muted)] text-[11.5px] font-[650]">Remaining recommendations</h4>
+            <ul className="grid gap-[5px] m-0 pl-[17px] text-[color:var(--text-muted)] text-[11.5px] leading-[1.45]">{checked.optimization.recommendations.map((recommendation, index) => <li key={`${index}-${recommendation}`}>{recommendation}</li>)}</ul>
           </div> : null}
-          {checked.optimization.changed && directionSupported && applyScopeMessage ? <p className="layout-check-message" role="status">{applyScopeMessage}</p> : null}
-          {checked.optimization.changed && directionSupported && !applyScopeMessage && applyAvailability ? <p className="layout-check-message" role="status">{applyAvailability}</p> : null}
-          {canApply ? <div className="layout-apply-row">
-            <button className="btn btn-primary layout-apply" type="button" disabled={applying || busy} data-direction={proposedDirection} onClick={() => void applyRecommendation()}>
+          {checked.optimization.changed && directionSupported && applyScopeMessage ? <p className="layout-check-message m-0 text-[color:var(--text-muted)] text-[12px] leading-[1.45]" role="status">{applyScopeMessage}</p> : null}
+          {checked.optimization.changed && directionSupported && !applyScopeMessage && applyAvailability ? <p className="layout-check-message m-0 text-[color:var(--text-muted)] text-[12px] leading-[1.45]" role="status">{applyAvailability}</p> : null}
+          {canApply ? <div className="layout-apply-row flex flex-wrap items-center gap-x-3 gap-y-2">
+            <button className="btn btn-primary layout-apply min-h-10 active:scale-[0.98]" type="button" disabled={applying || busy} data-direction={proposedDirection} onClick={() => void applyRecommendation()}>
               {applying ? "Applying…" : `Apply direction ${proposedDirection}`}
             </button>
-            <span className="layout-apply-note">Changes this file&apos;s source. Saving follows the editor&apos;s normal save status.</span>
+            <span className="layout-apply-note flex-[1_1_180px] text-[color:var(--text-faint)] text-[11.5px] leading-[1.4]">Changes this file&apos;s source. Saving follows the editor&apos;s normal save status.</span>
           </div> : null}
-          {applyError ? <p className="export-download-error layout-apply-error" role="alert">{applyError}</p> : null}
+          {applyError ? <p className="export-download-error layout-apply-error m-0 p-[10px_12px] border-l-[3px] border-l-[var(--danger)] rounded-[0_var(--radius)_var(--radius)_0] bg-[var(--danger-soft)] text-[var(--text)] text-[12.5px] leading-[1.5]" role="alert">{applyError}</p> : null}
         </> : null}
       </section> : null}
 
-      {diagnostics.length ? <section className="export-diagnostics" aria-label="Compile diagnostics">
-        <h3>Compile diagnostics</h3>
-        <ul>{diagnostics.map((diagnostic, index) => <li key={`${diagnostic.code}-${diagnostic.line}-${index}`} data-severity={diagnostic.severity}>
-          <span>{diagnostic.code} · {diagnostic.line}:{diagnostic.column}</span> {diagnostic.message}
+      {diagnostics.length ? <section className="export-diagnostics min-w-0" aria-label="Compile diagnostics">
+        <h3 className="m-0 mb-[9px] text-[12px] font-[650] tracking-[0.01em]">Compile diagnostics</h3>
+        <ul className="grid gap-1.5 m-[11px_0_0] pl-[18px] text-[color:var(--text-muted)] text-[12px] leading-[1.45] [overflow-wrap:anywhere]">{diagnostics.map((diagnostic, index) => <li key={`${diagnostic.code}-${diagnostic.line}-${index}`} data-severity={diagnostic.severity} className="data-[severity=error]:text-[var(--danger)]">
+          <span className="text-[color:var(--text-faint)] font-mono text-[11px]">{diagnostic.code} · {diagnostic.line}:{diagnostic.column}</span> {diagnostic.message}
         </li>)}</ul>
       </section> : null}
 
-      {downloadError ? <p className="export-download-error" role="alert">{downloadError}</p> : null}
-      <p className="export-status" role="status" aria-live="polite">
+      {downloadError ? <p className="export-download-error m-0 p-[10px_12px] border-l-[3px] border-l-[var(--danger)] rounded-[0_var(--radius)_var(--radius)_0] bg-[var(--danger-soft)] text-[var(--text)] text-[12.5px] leading-[1.5]" role="alert">{downloadError}</p> : null}
+      <p className="export-status min-h-5 m-[-5px_0_0] text-[color:var(--text-faint)] text-[12px]" role="status" aria-live="polite">
         {downloading ? "Preparing your file…" : readyToDownload ? "Ready to download." : "Download is unavailable until this exact preset export is ready."}
       </p>
-      <footer className="export-dialog-actions">
-        <button className="btn" type="button" disabled={false} onClick={dismiss}>Cancel</button>
-        <button className="btn btn-primary" type="button" disabled={!readyToDownload || busy} onClick={() => void download()}>
+      <footer className="export-dialog-actions flex justify-end gap-[9px] pt-1 border-t border-[var(--border)]">
+        <button className="btn min-w-[104px] min-h-11 justify-center active:scale-[0.98]" type="button" disabled={false} onClick={dismiss}>Cancel</button>
+        <button className="btn btn-primary min-w-[104px] min-h-11 justify-center active:scale-[0.98]" type="button" disabled={!readyToDownload || busy} onClick={() => void download()}>
           {downloading ? "Preparing…" : "Download"}
         </button>
       </footer>
