@@ -143,7 +143,7 @@ function AgentsContent() {
   return (
     <main id="main">
       <section
-        className="agents-hero-split relative overflow-hidden py-[88px] pb-16 text-start max-[720px]:py-14 max-[720px]:pb-10"
+        className="agents-hero-split relative overflow-hidden pt-[120px] pb-16 text-start max-[720px]:pt-[72px] max-[720px]:pb-10"
         aria-labelledby="agents-title"
       >
         <div className="agents-hero-grid grid grid-cols-[minmax(0,1fr)_minmax(0,460px)] gap-10 items-start w-[min(1120px,calc(100%-48px))] mx-auto relative z-10 max-[900px]:grid-cols-1 max-[640px]:w-[calc(100%-32px)]">
@@ -250,7 +250,7 @@ function AgentsContent() {
         </div>
       </section>
 
-      <section className="agents-band py-14 border-t border-[var(--border)]" aria-labelledby="tools-title">
+      <section className="agents-band py-14" aria-labelledby="tools-title">
         <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
           <h2 id="tools-title" className="text-[clamp(24px,3vw,30px)]">Works with your tools</h2>
           <div className="tool-tile-grid grid grid-cols-5 gap-3 mt-5 max-[900px]:grid-cols-3 max-[640px]:grid-cols-2">
@@ -272,7 +272,7 @@ function AgentsContent() {
         </div>
       </section>
 
-      <section className="agents-band py-14 border-t border-[var(--border)]" aria-labelledby="workflows-title">
+      <section className="agents-band py-14" aria-labelledby="workflows-title">
         <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
           <h2 id="workflows-title" className="text-[clamp(24px,3vw,30px)]">Built for real workflows</h2>
           <div className="workflow-card-grid grid grid-cols-2 gap-4 mt-5 max-[640px]:grid-cols-1">
@@ -291,7 +291,7 @@ function AgentsContent() {
         </div>
       </section>
 
-      <section className="agents-band py-14 border-t border-[var(--border)]" aria-labelledby="process-title">
+      <section className="agents-band py-14" aria-labelledby="process-title">
         <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
           <h2 id="process-title" className="text-[clamp(24px,3vw,30px)]">From prompt to validated diagram</h2>
           <ol className="agent-process-list list-none m-0 p-0 grid grid-cols-5 gap-3 mt-5 max-[900px]:grid-cols-3 max-[640px]:grid-cols-1">
@@ -311,7 +311,7 @@ function AgentsContent() {
         </p>
       </div>
 
-      <section className="agents-band py-14 border-t border-[var(--border)]" aria-labelledby="setup-title" id="agent-setup">
+      <section className="agents-band py-14" aria-labelledby="setup-title" id="agent-setup">
         <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
           <h2 id="setup-title" className="text-[clamp(24px,3vw,30px)]">Set it up</h2>
           <ol className="setup-steps grid grid-cols-[minmax(0,1fr)] min-w-0 m-0 mt-6 p-0 list-none [counter-reset:step]">
@@ -402,7 +402,7 @@ function AgentsContent() {
         </div>
       </section>
 
-      <section className="agents-band py-14 border-t border-[var(--border)]" aria-labelledby="try-title">
+      <section className="agents-band py-14" aria-labelledby="try-title">
         <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
           <h2 id="try-title" className="text-[clamp(24px,3vw,30px)]">Then just ask</h2>
           <ul className="prompt-list list-none m-0 mt-5 p-0 grid gap-2.5">
@@ -415,7 +415,7 @@ function AgentsContent() {
         </div>
       </section>
 
-      <section className="agents-band py-14 border-t border-[var(--border)]" aria-labelledby="tools-title">
+      <section className="agents-band py-14" aria-labelledby="tools-title">
         <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
           <h2 id="tools-title" className="text-[clamp(24px,3vw,30px)]">What the agent gets</h2>
           <div className="table-wrap overflow-x-auto">
@@ -482,7 +482,7 @@ function AgentsContent() {
         </div>
       </section>
 
-      <section className="agents-band py-14 border-t border-[var(--border)]" aria-labelledby="nomcp-title">
+      <section className="agents-band py-14" aria-labelledby="nomcp-title">
         <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
           <h2 id="nomcp-title" className="text-[clamp(24px,3vw,30px)]">No MCP? One other way</h2>
           <div className="ways grid grid-cols-[minmax(0,1fr)] gap-5 mt-5">
