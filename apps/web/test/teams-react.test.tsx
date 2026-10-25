@@ -7,6 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { TeamsPage } from "../src/features/teams/TeamsPage.tsx";
 import * as cloud from "../src/shared/cloud.ts";
 import { keys } from "../src/app/keys.ts";
+import type { AccountSummary } from "../src/shared/account-api.ts";
 
 let accountId = "user-a";
 vi.mock("../src/components/AuthGate.tsx", () => ({ AuthGate: ({ children }: { children: (user: { id: string }) => React.ReactNode }) => children({ id: accountId }) }));
@@ -15,7 +16,27 @@ vi.mock("../src/shared/confirm.ts", () => ({ promptDialog: vi.fn(), confirmDialo
 vi.mock("../src/shared/ui.ts", () => ({ toast: vi.fn() }));
 const team: cloud.Team = { id: "t1", space: "space1", name: "First team", role: "owner", members: 2 };
 const second: cloud.Team = { ...team, id: "t2", space: "space2", name: "Second team" };
+function makeAccountSummary(userId: string): AccountSummary {
+  return {
+    user: { id: userId, email: `${userId}@example.com`, name: userId, avatarUrl: null },
+    plan: { id: "contact", name: "Contact", teamWorkspaces: true },
+    usage: {
+      day: "2026-10-25",
+      resetAt: Date.UTC(2026, 9, 26),
+      newDiagrams: { used: 0, limit: 20, remaining: 20 },
+      savedEdits: { used: 0, limit: 1000, remaining: 1000 },
+    },
+    storage: {
+      diagrams: 0,
+      sourceBytes: 0,
+      diagramLimit: 500,
+      sourceBytesPerDiagramLimit: 262144,
+    },
+  };
+}
 function mount(path = "/teams", client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })) {
+  client.setQueryData(keys.private.account("user-a"), makeAccountSummary("user-a"));
+  client.setQueryData(keys.private.account("user-b"), makeAccountSummary("user-b"));
   const view = () => <QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><TeamsPage /></MemoryRouter></QueryClientProvider>;
   return { ...render(view()), view, client };
 }

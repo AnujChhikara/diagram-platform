@@ -6,7 +6,7 @@ const require = createRequire(realpathSync(resolve(import.meta.dirname, '../../n
 const { Miniflare } = require('miniflare');
 export const alice: User = { id: 'alice', email: 'alice@example.test', name: 'Alice', avatarUrl: null };
 export const bob: User = { id: 'bob', email: 'bob@example.test', name: 'Bob', avatarUrl: null };
-export async function database() {
+export async function database(options: { teamAccess?: boolean } = {}) {
   const mf = new Miniflare({ workers: [{ config: {
     name: 'v1-foundation', compatibilityDate: '2026-10-01',
     env: { DB: { type: 'd1', id: 'test' }, BUCKET: { type: 'r2', name: 'sources' } },
@@ -19,6 +19,11 @@ export async function database() {
     for (const statement of statements) await DB.prepare(statement).run();
   }
   for (const user of [alice, bob]) await DB.prepare('INSERT INTO users VALUES (?,?,?,?,NULL,0,0)').bind(user.id, user.id, user.email, user.name).run();
+  if (options.teamAccess) {
+    for (const user of [alice, bob]) {
+      await DB.prepare('INSERT OR REPLACE INTO account_plan_assignments (user_id, plan_id) VALUES (?, ?)').bind(user.id, 'contact').run();
+    }
+  }
   const limit = { limit: async () => ({ success: true }) };
   const env = { DB, BUCKET: await mf.getR2Bucket('BUCKET'), JOBS: { send: async () => {}, sendBatch: async () => {} }, APP_URL: 'http://localhost', SESSION_SECRET: 'local-test-only', API_RATE_LIMITER: limit, WRITE_RATE_LIMITER: limit, AUTH_RATE_LIMITER: limit, EXPORT_RATE_LIMITER: limit } as unknown as Env;
   return { env, close: () => mf.dispose() };

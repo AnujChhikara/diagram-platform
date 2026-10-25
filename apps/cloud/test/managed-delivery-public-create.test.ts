@@ -17,7 +17,7 @@ const carol: User = { id: 'carol', email: 'carol@example.test', name: 'Carol', a
 const dummyKey = base64url(new Uint8Array(32).fill(7));
 
 beforeAll(async () => {
-  harness = await database();
+  harness = await database({ teamAccess: true });
   baseBucket = harness.env.BUCKET;
   await harness.env.DB.prepare('INSERT INTO users VALUES (?,?,?,?,NULL,0,0)').bind(carol.id, carol.id, carol.email, carol.name).run();
   harness.env.DELIVERY_TOKEN_KEYS = JSON.stringify({ '1': dummyKey });

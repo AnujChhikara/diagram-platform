@@ -16,10 +16,11 @@ let originalDb: any;
 const carol: User = { id: 'carol', email: 'carol@example.test', name: 'Carol', avatarUrl: null };
 
 beforeAll(async () => {
-  harness = await database();
+  harness = await database({ teamAccess: true });
   baseBucket = harness.env.BUCKET;
   originalDb = harness.env.DB;
   await harness.env.DB.prepare('INSERT INTO users VALUES (?,?,?,?,NULL,0,0)').bind(carol.id, carol.id, carol.email, carol.name).run();
+  await harness.env.DB.prepare('INSERT OR REPLACE INTO account_plan_assignments (user_id, plan_id) VALUES (?, ?)').bind(carol.id, 'contact').run();
 });
 
 afterAll(async () => harness?.close());

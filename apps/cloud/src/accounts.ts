@@ -27,18 +27,39 @@ export function writeError(error: unknown): never {
   throw error;
 }
 
+export async function hasTeamAccess(env: Env, user: User): Promise<boolean> {
+  const row = await env.DB.prepare(`SELECT p.team_workspaces
+    FROM account_plans p
+    WHERE p.id = COALESCE((SELECT plan_id FROM account_plan_assignments WHERE user_id = ?), 'free')`)
+    .bind(user.id)
+    .first<{ team_workspaces: number }>();
+  return Boolean(row?.team_workspaces);
+}
+
+export async function requireTeamAccess(env: Env, user: User): Promise<void> {
+  const allowed = await hasTeamAccess(env, user);
+  if (!allowed) {
+    throw new HttpError(403, 'team workspaces require a paid Contact plan');
+  }
+}
+
 export async function accountSummary(env: Env, user: User) {
   const { day, resetAt } = usageDay();
   // One statement gives a consistent snapshot of plan, usage and storage.
-  const row = await env.DB.prepare(`SELECT p.id, p.name, p.daily_new_diagrams, p.daily_saved_edits,
+  const row = await env.DB.prepare(`SELECT p.id, p.name, p.team_workspaces, p.daily_new_diagrams, p.daily_saved_edits,
     COALESCE(u.new_diagrams, 0) AS new_diagrams, COALESCE(u.saved_edits, 0) AS saved_edits,
     (SELECT COUNT(*) FROM diagrams WHERE space = ?) AS diagrams,
     (SELECT COALESCE(SUM(size), 0) FROM diagrams WHERE space = ?) AS source_bytes
     FROM account_plans p LEFT JOIN account_daily_usage u ON u.user_id = ? AND u.day = ?
     WHERE p.id = COALESCE((SELECT plan_id FROM account_plan_assignments WHERE user_id = ?), 'free')`)
     .bind(`u:${user.id}`, `u:${user.id}`, user.id, day, user.id)
-    .first<{ id: string; name: string; daily_new_diagrams: number; daily_saved_edits: number; new_diagrams: number; saved_edits: number; diagrams: number; source_bytes: number }>();
+    .first<{ id: string; name: string; team_workspaces: number; daily_new_diagrams: number; daily_saved_edits: number; new_diagrams: number; saved_edits: number; diagrams: number; source_bytes: number }>();
   if (!row) throw new HttpError(500, 'account plan is unavailable');
   const allowance = (used: number, limit: number) => ({ used, limit, remaining: Math.max(0, limit - used) });
-  return { user, plan: { id: row.id, name: row.name }, usage: { day, resetAt, newDiagrams: allowance(row.new_diagrams, row.daily_new_diagrams), savedEdits: allowance(row.saved_edits, row.daily_saved_edits) }, storage: { diagrams: row.diagrams, sourceBytes: row.source_bytes, sourceBytesLimit: MAX_WORKSPACE_SOURCE_BYTES, diagramLimit: MAX_DIAGRAMS_PER_SPACE, sourceBytesPerDiagramLimit: MAX_SOURCE_BYTES } };
+  return {
+    user,
+    plan: { id: row.id, name: row.name, teamWorkspaces: Boolean(row.team_workspaces) },
+    usage: { day, resetAt, newDiagrams: allowance(row.new_diagrams, row.daily_new_diagrams), savedEdits: allowance(row.saved_edits, row.daily_saved_edits) },
+    storage: { diagrams: row.diagrams, sourceBytes: row.source_bytes, sourceBytesLimit: MAX_WORKSPACE_SOURCE_BYTES, diagramLimit: MAX_DIAGRAMS_PER_SPACE, sourceBytesPerDiagramLimit: MAX_SOURCE_BYTES },
+  };
 }

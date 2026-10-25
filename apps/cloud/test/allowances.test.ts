@@ -116,6 +116,7 @@ describe('failure, calendar and graph accounting', () => {
  });
  it('charges the acting editor across personal/team workspaces and enforces viewer roles', async () => {
   await env.DB.prepare("INSERT OR IGNORE INTO users VALUES ('bob','bob','bob@example.test','Bob',NULL,0,0)").run();
+  await env.DB.prepare("INSERT OR REPLACE INTO account_plan_assignments(user_id,plan_id) VALUES ('alice','contact'),('bob','contact')").run();
   await env.DB.prepare("INSERT OR IGNORE INTO teams VALUES ('team','Team','alice',0)").run();
   await env.DB.prepare("INSERT OR REPLACE INTO team_members VALUES ('team','alice','owner',0),('team','bob','editor',0)").run();
   const bob={...user,id:'bob',email:'bob@example.test'};
@@ -131,11 +132,11 @@ describe('failure, calendar and graph accounting', () => {
   await expect(createDiagram(env,bob,'t:team','forbidden.dg','flow')).rejects.toMatchObject({status:403});
  });
  it('uses a real assigned plan and adjustable free defaults', async () => {
-  await env.DB.prepare("INSERT INTO account_plans VALUES ('future','Future',2,3)").run();
+  await env.DB.prepare("INSERT INTO account_plans (id,name,daily_new_diagrams,daily_saved_edits) VALUES ('future','Future',2,3)").run();
   await env.DB.prepare("INSERT INTO account_plan_assignments VALUES ('alice','future')").run();
   const snapshot=await accountSummary(env,user);
   expect(snapshot.user).toEqual(user);
-  expect(snapshot.plan).toEqual({id:'future',name:'Future'});
+  expect(snapshot.plan).toEqual({id:'future',name:'Future',teamWorkspaces:false});
   expect(snapshot.usage.newDiagrams.limit).toBe(2);
   expect(snapshot.usage.savedEdits.limit).toBe(3);
   await createDiagrams(env,user,'u:alice',[['one.dg','flow'],['two.dg','flow']]);

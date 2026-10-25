@@ -1,3 +1,4 @@
+import { requireTeamAccess } from "./accounts.ts";
 import type { Env, User } from "./env.ts";
 import { HttpError } from "./http.ts";
 
@@ -30,7 +31,9 @@ export async function roleIn(env: Env, user: User, space: string): Promise<Role 
   if (space === personalSpace(user)) return "owner";
   const team = teamOf(space);
   if (!team) return undefined;
-  const row = await env.DB.prepare("SELECT role FROM team_members WHERE team_id = ? AND user_id = ?").bind(team, user.id).first<{ role: Role }>();
+  const row = await env.DB.prepare(
+    "SELECT m.role FROM team_members m JOIN account_plans p ON p.id = COALESCE((SELECT plan_id FROM account_plan_assignments WHERE user_id = m.user_id), 'free') WHERE m.team_id = ? AND m.user_id = ? AND p.team_workspaces = 1"
+  ).bind(team, user.id).first<{ role: Role }>();
   return row?.role;
 }
 
@@ -39,6 +42,9 @@ export function allows(role: Role | undefined, need: Need): boolean {
 }
 
 export async function requireRole(env: Env, user: User, space: string, need: Need): Promise<Role> {
+  if (teamOf(space)) {
+    await requireTeamAccess(env, user);
+  }
   const role = await roleIn(env, user, space);
   if (!role) throw new HttpError(404, "workspace not found");
   if (!allows(role, need)) throw new HttpError(403, need === "manage" ? "only a team owner can do this" : "viewers can look but not change anything; ask an owner for editor access");

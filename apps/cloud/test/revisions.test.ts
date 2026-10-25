@@ -118,6 +118,7 @@ describe("revision preconditions", () => {
 
   it("rejects writes from viewers before reaching conflict logic", async () => {
     await env.DB.prepare("INSERT OR IGNORE INTO users VALUES ('bob','bob','bob@example.test','Bob',NULL,0,0)").run();
+    await env.DB.prepare("INSERT OR REPLACE INTO account_plan_assignments(user_id,plan_id) VALUES ('alice','contact'),('bob','contact')").run();
     await env.DB.prepare("INSERT OR IGNORE INTO teams VALUES ('team','Team','alice',0)").run();
     await env.DB.prepare("INSERT OR REPLACE INTO team_members VALUES ('team','alice','owner',0),('team','bob','viewer',0)").run();
     const bob: User = { id: "bob", email: "bob@example.test", name: "Bob", avatarUrl: null };

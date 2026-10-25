@@ -11,7 +11,7 @@ import { sha256 } from '../src/crypto.ts';
 const RENDERER_VERSION = '2';
 
 let harness: Awaited<ReturnType<typeof database>>;
-beforeAll(async () => { harness = await database(); });
+beforeAll(async () => { harness = await database({ teamAccess: true }); });
 afterAll(async () => harness?.close());
 
 beforeEach(async () => {

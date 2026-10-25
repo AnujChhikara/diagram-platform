@@ -13,7 +13,8 @@ vi.mock("../src/features/editor/EditorPage.tsx", () => ({EditorPage:()=> <main>W
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 it("retains the same header and cached session across navigation, legacy links, back and forward", async () => {
   const client = createQueryClient();
-  const fetcher = vi.fn(async () => Response.json({cloud:true,user:null,google:true}));
+  const user = { id: "nav-user", email: "nav@example.test", name: "Nav", avatarUrl: null };
+  const fetcher = vi.fn(async () => Response.json({cloud:true,user,google:true}));
   vi.stubGlobal("fetch", fetcher);
   vi.stubGlobal("scrollTo", vi.fn());
   HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -21,9 +22,9 @@ it("retains the same header and cached session across navigation, legacy links, 
   function History() { navigate = useNavigate(); return null; }
   render(<QueryClientProvider client={client}><MemoryRouter><App /><History /></MemoryRouter></QueryClientProvider>);
   await screen.findByText("Homepage");
-  await waitFor(()=>expect(screen.getByText("Sign in")).toBeTruthy());
+  await screen.findByRole("button", { name: "Account: nav@example.test" });
   const header = document.querySelector(".site-header");
-  fireEvent.click(within(screen.getByRole("navigation", {name:"Main"})).getByRole("link",{name:"Docs"}));
+  fireEvent.click(within(document.getElementById("account-menu")!).getByRole("link", { name: "Docs", hidden: true }));
   await screen.findByText("Documentation");
   expect(document.querySelector(".site-header")).toBe(header);
   fireEvent.click(within(screen.getByRole("navigation", {name:"Main"})).getByRole("link",{name:"Editor"}));

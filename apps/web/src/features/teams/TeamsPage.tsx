@@ -1,4 +1,5 @@
 import { LoadingRows } from "../../components/Loading.tsx";
+import { fetchAccount } from "../../shared/account-api.ts";
 import { usePageMeta } from "../../app/meta.ts";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -61,9 +62,73 @@ export function TeamsPage() {
         </>
       }
     >
-      {(user) => <Teams key={user.id} userId={user.id} />}
+      {(user) => <PaidTeamAccess key={user.id} userId={user.id} />}
     </AuthGate>
   );
+}
+
+function PaidTeamAccess({ userId }: { userId: string }) {
+  const accountQuery = useQuery({
+    queryKey: keys.private.account(userId),
+    queryFn: ({ signal }) => fetchAccount(signal),
+    staleTime: 30_000,
+  });
+
+  if (accountQuery.isPending) {
+    return <LoadingRows label="Checking team access" rows={3} />;
+  }
+
+  if (accountQuery.isError) {
+    return (
+      <div className="teams-page">
+        <div className="teams-error-panel">
+          <p className="teams-error-message">
+            {accountQuery.error instanceof Error
+              ? accountQuery.error.message
+              : "Could not load your account information."}
+          </p>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => accountQuery.refetch()}
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (accountQuery.data?.plan.teamWorkspaces !== true) {
+    const returnQuery = window.location.search;
+    const hasInvite = new URLSearchParams(returnQuery).has("invite");
+
+    return (
+      <div className="teams-page">
+        <div className="max-w-[800px] p-8 rounded border border-[var(--border)] bg-[var(--surface)]">
+          <h1 className="gate-title">Team workspaces are a paid feature</h1>
+          <p className="gate-lead mt-2">
+            Shared workspaces bring your team diagrams, member roles, and version history together.
+          </p>
+          {hasInvite && (
+            <p className="teams-invite-hint mt-3 text-sm text-[var(--text-muted)]">
+              Keep this invitation link to join after team access is enabled.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-3 mt-6">
+            <a className="btn btn-primary" href="mailto:anuj.dev.in@gmail.com">
+              Contact to Chat
+            </a>
+            <AppLink className="btn btn-secondary" href="/#pricing">
+              View Pricing
+            </AppLink>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return <Teams userId={userId} />;
 }
 
 function Teams({ userId }: { userId: string }) {

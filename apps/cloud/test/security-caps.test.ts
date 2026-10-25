@@ -14,7 +14,10 @@ let runtime: { dispose(): Promise<void> };
 let env: Env;
 const user = (id: string): User => ({ id, email: `${id}@example.test`, name: id, avatarUrl: null });
 async function seed(id: string): Promise<User> {
-  await env.DB.prepare("INSERT INTO users (id,google_sub,email,created_at,last_login_at) VALUES (?,?,?,0,0)").bind(id, id, `${id}@example.test`).run();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO users (id,google_sub,email,created_at,last_login_at) VALUES (?,?,?,0,0)").bind(id, id, `${id}@example.test`),
+    env.DB.prepare("INSERT OR REPLACE INTO account_plan_assignments (user_id, plan_id) VALUES (?, ?)").bind(id, "contact")
+  ]);
   return user(id);
 }
 async function total(table: string, where: string, ...values: unknown[]): Promise<number> {

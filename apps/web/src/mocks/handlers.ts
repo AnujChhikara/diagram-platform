@@ -78,7 +78,7 @@ function requireUser(): Account | Response {
 
 function roleIn(space: string): Role | undefined {
   if (space === PERSONAL_SPACE) return "owner";
-  return store().teams.find((team) => teamSpace(team.id) === space)?.members.find((member) => member.userId === MOCK_USER.id)?.role;
+  return undefined;
 }
 
 function requireAccess(id: unknown, need: "read" | "write"): Access | Response {
@@ -89,12 +89,8 @@ function requireAccess(id: unknown, need: "read" | "write"): Access | Response {
   return { row, role };
 }
 
-function requireTeam(id: unknown, need: "member" | "manager"): { team: (ReturnType<typeof store>)["teams"][number]; role: Role } | Response {
-  const team = store().teams.find((candidate) => candidate.id === id);
-  const role = team?.members.find((member) => member.userId === MOCK_USER.id)?.role;
-  if (!team || !role) return notFound("team not found");
-  if (need === "manager" && role === "viewer") return HttpResponse.json({ error: "you have read-only access here" }, { status: 403 });
-  return { team, role };
+function requireTeam(_id: unknown, _need: "member" | "manager"): { team: (ReturnType<typeof store>)["teams"][number]; role: Role } | Response {
+  return HttpResponse.json({ error: "team workspaces require a paid plan" }, { status: 403 });
 }
 
 const summary = (row: MockDiagram) => ({
@@ -162,7 +158,7 @@ function accountSummary() {
   const allowance = (used: number, capped: number) => ({ used, limit: capped, remaining: Math.max(0, capped - used) });
   return {
     user: MOCK_USER,
-    plan: { id: "free", name: "Free" },
+    plan: { id: "free", name: "Free", teamWorkspaces: false },
     usage: {
       day: day.day,
       resetAt: Date.parse(`${day.day}T00:00:00Z`) + 86_400_000,
@@ -419,25 +415,13 @@ const teamHandlers: RequestHandler[] = [
   http.get("/api/teams", () => {
     const guard = requireUser();
     if (guard instanceof Response) return guard;
-    const data = store();
-    return json({ teams: data.teams.filter((team) => team.members.some((member) => member.userId === MOCK_USER.id)).map(teamSummary) });
+    return json({ teams: [] });
   }),
 
-  http.post("/api/teams", ({ request }) => {
+  http.post("/api/teams", () => {
     const guard = requireUser();
     if (guard instanceof Response) return guard;
-    const name = readBody(request).name;
-    if (typeof name !== "string" || !TEAM_NAME_PATTERN.test(name)) return json({ error: "team names are 1-60 letters, digits, spaces or dashes" }, 400);
-    const data = store();
-    const team = {
-      id: crypto.randomUUID(),
-      name,
-      members: [{ userId: MOCK_USER.id, name: MOCK_USER.name, email: MOCK_USER.email, avatarUrl: MOCK_USER.avatarUrl, role: "owner" as Role, joinedAt: Date.now() }],
-      invites: [],
-    };
-    data.teams.push(team);
-    saveStore(data);
-    return json(teamSummary(team), 201);
+    return HttpResponse.json({ error: "team workspaces require a paid plan" }, { status: 403 });
   }),
 
   http.patch("/api/teams/:id", ({ request, params }) => {
@@ -543,21 +527,10 @@ const teamHandlers: RequestHandler[] = [
     return notFound("this invite link doesn't work any more; ask for a new one");
   }),
 
-  http.post("/api/invites/:invite/accept", ({ params }) => {
+  http.post("/api/invites/:invite/accept", () => {
     const guard = requireUser();
     if (guard instanceof Response) return guard;
-    const data = store();
-    for (const team of data.teams) {
-      const invite = team.invites.find((candidate) => candidate.token === params.invite);
-      if (invite && invite.expiresAt > Date.now()) {
-        if (!team.members.some((member) => member.userId === MOCK_USER.id)) {
-          team.members.push({ userId: MOCK_USER.id, name: MOCK_USER.name, email: MOCK_USER.email, avatarUrl: MOCK_USER.avatarUrl, role: invite.role, joinedAt: Date.now() });
-          saveStore(data);
-        }
-        return json(teamSummary(team), 201);
-      }
-    }
-    return notFound("this invite link doesn't work any more; ask for a new one");
+    return HttpResponse.json({ error: "team workspaces require a paid plan" }, { status: 403 });
   }),
 ];
 

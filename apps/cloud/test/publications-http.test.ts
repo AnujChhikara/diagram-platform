@@ -18,10 +18,11 @@ let production: Env;
 let enabled: Env;
 
 beforeAll(async () => {
- harness = await database();
+ harness = await database({ teamAccess: true });
  const { env } = harness;
  const session = async (token: string, userId: string) => env.DB.prepare('INSERT INTO sessions VALUES (?,?,?,?)').bind(await sha256(token), userId, Date.now(), Date.now()+3600000).run();
  await env.DB.prepare('INSERT INTO users VALUES (?,?,?,?,NULL,0,0)').bind(carol.id, carol.id, carol.email, carol.name).run();
+ await env.DB.prepare('INSERT OR REPLACE INTO account_plan_assignments (user_id, plan_id) VALUES (?, ?)').bind(carol.id, 'contact').run();
  await session('publications-alice', alice.id);
  await session('publications-bob', bob.id);
  await session('publications-carol', carol.id);

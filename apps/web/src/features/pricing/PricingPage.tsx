@@ -45,7 +45,7 @@ export function PricingSection() {
               <li className="flex items-start gap-2.5"><span className="text-[var(--text-muted)] font-semibold select-none">✓</span><span><strong>1,000 saved edits</strong> per day</span></li>
               <li className="flex items-start gap-2.5"><span className="text-[var(--text-muted)] font-semibold select-none">✓</span><span>All diagram kinds, reusable models &amp; templates</span></li>
               <li className="flex items-start gap-2.5"><span className="text-[var(--text-muted)] font-semibold select-none">✓</span><span>Full text editor, live validation, SVG/PNG exports</span></li>
-              <li className="flex items-start gap-2.5"><span className="text-[var(--text-muted)] font-semibold select-none">✓</span><span>Team workspaces, member roles &amp; URL sharing</span></li>
+              <li className="flex items-start gap-2.5"><span className="text-[var(--text-muted)] font-semibold select-none">✓</span><span>Personal workspace &amp; URL sharing</span></li>
               <li className="flex items-start gap-2.5"><span className="text-[var(--text-muted)] font-semibold select-none">✓</span><span>External agent &amp; MCP workflow (bring own model)</span></li>
             </ul>
           </div>
@@ -69,6 +69,7 @@ export function PricingSection() {
             <p className="text-sm text-[var(--bg)] opacity-80 m-0 mb-6">Limits, support and scope are agreed with you by email.</p>
             <p className="text-xs font-semibold uppercase tracking-wider text-[var(--bg)] opacity-70 m-0 mb-3">Everything in Free, plus options to discuss:</p>
             <ul className="list-none m-0 p-0 grid gap-3 text-[14.5px] text-[var(--bg)] opacity-95">
+              <li className="flex items-start gap-2.5"><span className="font-bold select-none">+</span><span>Team workspaces, member roles &amp; collaboration</span></li>
               <li className="flex items-start gap-2.5"><span className="font-bold select-none">+</span><span>Higher daily diagram creation and edit allowances</span></li>
               <li className="flex items-start gap-2.5"><span className="font-bold select-none">+</span><span>Larger storage allowances for extensive libraries</span></li>
               <li className="flex items-start gap-2.5"><span className="font-bold select-none">+</span><span>Team rollout &amp; workflow onboarding assistance</span></li>
@@ -78,7 +79,7 @@ export function PricingSection() {
           </div>
           <div className="mt-8 pt-6 border-t border-[color-mix(in_srgb,var(--bg)_20%,transparent)] flex flex-col gap-2.5">
             <a className="btn bg-[var(--bg)] text-[var(--text)] hover:opacity-90 w-full h-12 inline-flex items-center justify-center font-medium rounded-lg transition-opacity no-underline" href="mailto:anuj.dev.in@gmail.com?subject=dg%20Contact%20plan">
-              Contact Anuj
+              Contact to Chat
             </a>
             <p className="text-xs text-center text-[var(--bg)] opacity-75 m-0">
               or write directly to <a href="mailto:anuj.dev.in@gmail.com" className="text-[var(--bg)] underline font-medium">anuj.dev.in@gmail.com</a>
@@ -87,7 +88,7 @@ export function PricingSection() {
         </article>
       </section>
 
-      <section className={`${CONTAINER} mt-16 max-w-[880px]`} aria-labelledby="faq-heading">
+      <section className={`${CONTAINER} mt-16`} aria-labelledby="faq-heading">
         <h3 id="faq-heading" className="text-2xl font-bold tracking-tight mb-6 text-[var(--text)]">Frequently asked questions</h3>
         <div className="grid gap-3">
           <details className="border border-[var(--border)] rounded-xl p-4 bg-[var(--surface)] text-[var(--text)]">

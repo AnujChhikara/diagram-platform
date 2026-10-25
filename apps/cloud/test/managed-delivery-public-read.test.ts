@@ -18,10 +18,11 @@ const carol: User = { id: 'carol', email: 'carol@example.test', name: 'Carol', a
 const dummyKey = base64url(new Uint8Array(32).fill(7));
 
 beforeAll(async () => {
-  harness = await database();
+  harness = await database({ teamAccess: true });
   baseBucket = harness.env.BUCKET;
   originalDb = harness.env.DB;
   await harness.env.DB.prepare('INSERT INTO users VALUES (?,?,?,?,NULL,0,0)').bind(carol.id, carol.id, carol.email, carol.name).run();
+  await harness.env.DB.prepare('INSERT OR REPLACE INTO account_plan_assignments (user_id, plan_id) VALUES (?, ?)').bind(carol.id, 'contact').run();
   harness.env.DELIVERY_TOKEN_KEYS = JSON.stringify({ '1': dummyKey });
   harness.env.DELIVERY_TOKEN_KEY_VERSION = '1';
 });

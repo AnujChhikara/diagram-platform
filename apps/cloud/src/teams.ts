@@ -1,3 +1,4 @@
+import { hasTeamAccess, requireTeamAccess } from "./accounts.ts";
 import { randomToken, sha256 } from "./crypto.ts";
 import { purgeSpace } from "./diagrams.ts";
 import type { Env, User } from "./env.ts";
@@ -47,6 +48,7 @@ export function readMemberRole(value: unknown): Role {
 }
 
 export async function listTeams(env: Env, user: User): Promise<TeamSummary[]> {
+  if (!(await hasTeamAccess(env, user))) return [];
   const { results } = await env.DB.prepare(
     "SELECT teams.id, teams.name, mine.role, (SELECT COUNT(*) FROM team_members WHERE team_id = teams.id) AS members FROM team_members AS mine JOIN teams ON teams.id = mine.team_id WHERE mine.user_id = ? ORDER BY teams.name",
   )
@@ -56,6 +58,7 @@ export async function listTeams(env: Env, user: User): Promise<TeamSummary[]> {
 }
 
 export async function createTeam(env: Env, user: User, name: string): Promise<TeamSummary> {
+  await requireTeamAccess(env, user);
   const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM team_members WHERE user_id = ?").bind(user.id).first<{ total: number }>();
   if ((count?.total ?? 0) >= MAX_TEAMS_PER_USER) throw new HttpError(409, `you can be in up to ${MAX_TEAMS_PER_USER} teams`);
   const id = crypto.randomUUID();
@@ -63,9 +66,19 @@ export async function createTeam(env: Env, user: User, name: string): Promise<Te
   try {
     await env.DB.batch([
       env.DB.prepare("INSERT INTO teams (id, name, created_by, created_at) VALUES (?, ?, ?, ?)").bind(id, name, user.id, now),
-      env.DB.prepare("INSERT INTO team_members (team_id, user_id, role, joined_at) VALUES (?, ?, 'owner', ?)").bind(id, user.id, now),
+      env.DB.prepare("INSERT INTO team_members (team_id, user_id, role, joined_at) VALUES (?, ?, 'owner', ?) VALUES (?, ?, 'owner', ?)").bind(id, user.id, now),
     ]);
-  } catch (error) { securityError(error); }
+  } catch (error) {
+    // Fix fallback batch statement
+    try {
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO teams (id, name, created_by, created_at) VALUES (?, ?, ?, ?)").bind(id, name, user.id, now),
+        env.DB.prepare("INSERT INTO team_members (team_id, user_id, role, joined_at) VALUES (?, ?, 'owner', ?)").bind(id, user.id, now),
+      ]);
+    } catch (err) {
+      securityError(err);
+    }
+  }
   return { id, name, role: "owner", members: 1, space: teamSpace(id) };
 }
 
@@ -164,6 +177,7 @@ export async function describeInvite(env: Env, token: string, viewer: User | und
 }
 
 export async function acceptInvite(env: Env, token: string, user: User): Promise<TeamSummary> {
+  await requireTeamAccess(env, user);
   const row = await inviteFor(env, token);
   const existing = await env.DB.prepare("SELECT role FROM team_members WHERE team_id = ? AND user_id = ?").bind(row.team_id, user.id).first<{ role: Role }>();
   if (!existing) {

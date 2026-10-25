@@ -8,12 +8,14 @@ import { AppLink } from "./AppLink.tsx";
 import { MoonIcon, SunIcon } from "./Icons.tsx";
 
 export function ThemeToggle() {
+  const scheme = useScheme();
+  const label = scheme === "dark" ? "Switch to light theme" : "Switch to dark theme";
   return (
     <button
       type="button"
       className="icon-btn theme-toggle"
       onClick={toggleScheme}
-      aria-label="Toggle color theme"
+      aria-label={label}
     >
       <span className="to-dark inline-flex items-center" aria-hidden="true">
         <MoonIcon className="w-4 h-4" />
@@ -21,7 +23,7 @@ export function ThemeToggle() {
       <span className="to-light inline-flex items-center" aria-hidden="true">
         <SunIcon className="w-4 h-4" />
       </span>
-      <span className="visually-hidden">Toggle theme</span>
+      <span className="visually-hidden">{label}</span>
     </button>
   );
 }

@@ -52,3 +52,8 @@ Follow-up photo scope: the supplied mountain photograph appears only in the home
 ### Homepage discovery and navigation refinement
 
 Antigravity implementation after free OpenCode worker stalled: simplified auth-aware primary navigation; account-menu secondary links/theme; authentic large integration logos; mountain ridge placement; four real catalog previews; pricing embedded at home bottom with legacy URL redirect. Existing live example preserved. Local review only; no deployment. Build/types and mobile/desktop signed-in/out browser checks passed; production remains unchanged.
+
+
+### Paid team entitlement and pricing refinement
+
+User explicitly requested backend enforcement, not only pricing copy. Migration 0013 introduces team_workspaces plan capability (Free false, Contact true); per-account guards cover creation, joining and central team role checks, with data retained on downgrade. Frontend cached account gate and local mock Free restrictions added. FAQ width aligns with cards; CTA renamed Contact to Chat; team roles/collaboration moved to paid list. Production and real plan assignments remain unchanged. Migration must be applied before deploying this backend.
