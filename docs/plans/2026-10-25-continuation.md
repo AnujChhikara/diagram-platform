@@ -57,3 +57,8 @@ Antigravity implementation after free OpenCode worker stalled: simplified auth-a
 ### Paid team entitlement and pricing refinement
 
 User explicitly requested backend enforcement, not only pricing copy. Migration 0013 introduces team_workspaces plan capability (Free false, Contact true); per-account guards cover creation, joining and central team role checks, with data retained on downgrade. Frontend cached account gate and local mock Free restrictions added. FAQ width aligns with cards; CTA renamed Contact to Chat; team roles/collaboration moved to paid list. Production and real plan assignments remain unchanged. Migration must be applied before deploying this backend.
+
+
+### Public-page section alignment and agent logos
+
+Aligned each public page to its existing hero: Agents 1120px across all bands; Home 1520px across highlights, pricing, FAQ and its footer; Templates/Integrations retain 1200px. Standard outer gutters are 24px, reducing to 16px at 640px. Editor/workspace and readable documentation columns remain purpose-specific. Replaced all five agent-tool placeholders with authentic local logo vectors (Claude Code, Cursor, VS Code, OpenCode, Gemini CLI). No production deployment.

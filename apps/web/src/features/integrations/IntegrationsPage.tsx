@@ -88,7 +88,7 @@ function SyncIcon() {
   );
 }
 
-const CONTAINER = "mx-auto w-[min(1200px,calc(100%-48px))] max-[899px]:w-[calc(100%-32px)]";
+const CONTAINER = "mx-auto w-[min(1200px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]";
 
 const badgeColor = (availability: Integration["availability"]): string => {
   if (availability === "Guide") return "text-[#1f6b3a] border-[rgba(31,107,58,0.3)] bg-[rgba(31,107,58,0.08)]";

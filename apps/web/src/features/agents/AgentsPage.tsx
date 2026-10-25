@@ -251,18 +251,21 @@ function AgentsContent() {
       </section>
 
       <section className="agents-band py-14 border-t border-[var(--border)]" aria-labelledby="tools-title">
-        <div className="mx-auto w-[min(880px,calc(100%-48px))] max-[720px]:w-[calc(100%-32px)]">
+        <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
           <h2 id="tools-title" className="text-[clamp(24px,3vw,30px)]">Works with your tools</h2>
           <div className="tool-tile-grid grid grid-cols-5 gap-3 mt-5 max-[900px]:grid-cols-3 max-[640px]:grid-cols-2">
-            {["Claude Code", "Cursor", "VS Code", "OpenCode", "Gemini CLI"].map((tool) => (
-              <div className="tool-tile grid justify-items-center gap-2 py-[18px] px-2.5 border border-[var(--border)] rounded-xl bg-[var(--surface)] text-center text-[13.5px] font-[550]" key={tool}>
-                <span className="tool-tile-icon [&>svg]:w-[22px] [&>svg]:h-[22px] text-[var(--text-muted)]" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="4" y="4" width="16" height="16" rx="4" />
-                    <path d="M8 12h8M12 8v8" />
-                  </svg>
+            {[
+              { label: "Claude Code", src: "/images/integrations/claude-icon.svg" },
+              { label: "Cursor", src: "/images/integrations/cursor-icon.svg" },
+              { label: "VS Code", src: "/images/integrations/visual-studio-code.svg" },
+              { label: "OpenCode", src: "/images/integrations/opencode-icon.svg" },
+              { label: "Gemini CLI", src: "/images/integrations/google-gemini-icon.svg" },
+            ].map((tool) => (
+              <div className="tool-tile grid justify-items-center gap-2 py-[18px] px-2.5 border border-[var(--border)] rounded-xl bg-[var(--surface)] text-center text-[13.5px] font-[550]" key={tool.label}>
+                <span className="tool-tile-icon w-8 h-8 rounded-md bg-white flex items-center justify-center shadow-sm overflow-hidden" aria-hidden="true">
+                  <img src={tool.src} alt="" className="w-6 h-6 object-contain" />
                 </span>
-                <span>{tool}</span>
+                <span>{tool.label}</span>
               </div>
             ))}
           </div>
@@ -270,7 +273,7 @@ function AgentsContent() {
       </section>
 
       <section className="agents-band py-14 border-t border-[var(--border)]" aria-labelledby="workflows-title">
-        <div className="mx-auto w-[min(880px,calc(100%-48px))] max-[720px]:w-[calc(100%-32px)]">
+        <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
           <h2 id="workflows-title" className="text-[clamp(24px,3vw,30px)]">Built for real workflows</h2>
           <div className="workflow-card-grid grid grid-cols-2 gap-4 mt-5 max-[640px]:grid-cols-1">
             {[
@@ -289,7 +292,7 @@ function AgentsContent() {
       </section>
 
       <section className="agents-band py-14 border-t border-[var(--border)]" aria-labelledby="process-title">
-        <div className="mx-auto w-[min(880px,calc(100%-48px))] max-[720px]:w-[calc(100%-32px)]">
+        <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
           <h2 id="process-title" className="text-[clamp(24px,3vw,30px)]">From prompt to validated diagram</h2>
           <ol className="agent-process-list list-none m-0 p-0 grid grid-cols-5 gap-3 mt-5 max-[900px]:grid-cols-3 max-[640px]:grid-cols-1">
             {["Describe", "Analyse", "Generate", "Validate", "Keep in sync"].map((step, index) => (
@@ -302,14 +305,14 @@ function AgentsContent() {
         </div>
       </section>
 
-      <div className="mx-auto w-[min(880px,calc(100%-48px))] max-[720px]:w-[calc(100%-32px)]">
+      <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
         <p className="band-lead text-[var(--text-muted)] my-2.5 mb-6">
           These labels describe a manual loop you run in your own agent. dg does not generate diagrams itself, run agents in the background, or keep anything in sync automatically.
         </p>
       </div>
 
       <section className="agents-band py-14 border-t border-[var(--border)]" aria-labelledby="setup-title" id="agent-setup">
-        <div className="mx-auto w-[min(880px,calc(100%-48px))] max-[720px]:w-[calc(100%-32px)]">
+        <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
           <h2 id="setup-title" className="text-[clamp(24px,3vw,30px)]">Set it up</h2>
           <ol className="setup-steps grid grid-cols-[minmax(0,1fr)] min-w-0 m-0 mt-6 p-0 list-none [counter-reset:step]">
             <li className="relative min-w-0 pl-[46px] pb-9 last:pb-0 [counter-increment:step] before:content-[counter(step)] before:absolute before:left-0 before:top-0 before:w-[30px] before:h-[30px] before:grid before:place-items-center before:border before:border-[var(--border-strong)] before:rounded-full before:bg-[var(--surface)] before:font-mono before:text-[13px] before:z-10 after:content-[''] after:absolute after:left-[15px] after:top-[34px] after:bottom-[6px] after:border-l after:border-[var(--border)] last:after:hidden">
@@ -400,7 +403,7 @@ function AgentsContent() {
       </section>
 
       <section className="agents-band py-14 border-t border-[var(--border)]" aria-labelledby="try-title">
-        <div className="mx-auto w-[min(880px,calc(100%-48px))] max-[720px]:w-[calc(100%-32px)]">
+        <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
           <h2 id="try-title" className="text-[clamp(24px,3vw,30px)]">Then just ask</h2>
           <ul className="prompt-list list-none m-0 mt-5 p-0 grid gap-2.5">
             <li className="py-3 px-4 border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)] text-[var(--text)] before:content-['›'] before:mr-2.5 before:text-[var(--text-faint)] before:font-mono before:font-[500]">Draw a sequence diagram of a password reset and save it as docs/reset.svg.</li>
@@ -413,7 +416,7 @@ function AgentsContent() {
       </section>
 
       <section className="agents-band py-14 border-t border-[var(--border)]" aria-labelledby="tools-title">
-        <div className="mx-auto w-[min(880px,calc(100%-48px))] max-[720px]:w-[calc(100%-32px)]">
+        <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
           <h2 id="tools-title" className="text-[clamp(24px,3vw,30px)]">What the agent gets</h2>
           <div className="table-wrap overflow-x-auto">
             <p className="band-lead text-[var(--text-muted)] my-2.5 mb-6">Every tool works on the signed-in account. Saving checks the diagram first, and each save is a version you can undo from the editor's History.</p>
@@ -480,7 +483,7 @@ function AgentsContent() {
       </section>
 
       <section className="agents-band py-14 border-t border-[var(--border)]" aria-labelledby="nomcp-title">
-        <div className="mx-auto w-[min(880px,calc(100%-48px))] max-[720px]:w-[calc(100%-32px)]">
+        <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
           <h2 id="nomcp-title" className="text-[clamp(24px,3vw,30px)]">No MCP? One other way</h2>
           <div className="ways grid grid-cols-[minmax(0,1fr)] gap-5 mt-5">
             <div className="way grid content-start justify-items-start gap-3 p-[22px] border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)]">

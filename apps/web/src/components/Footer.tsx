@@ -27,7 +27,7 @@ export function Footer() {
   );
   return (
     <footer className="site-footer relative isolate border-t border-[var(--border)] py-18 pb-9 text-[var(--text-muted)] text-sm before:content-[''] before:absolute before:inset-0 before:-z-10 before:pointer-events-none before:opacity-[var(--footer-mountain-opacity)] before:[filter:var(--footer-mountain-filter)] before:bg-[linear-gradient(180deg,var(--bg)_0%,color-mix(in_srgb,var(--bg)_62%,transparent)_42%,transparent_72%),url(/images/home-mountains.png)] before:bg-bottom before:bg-cover before:bg-no-repeat max-[720px]:py-10 max-[720px]:pb-6">
-      <div className="footer-grid mx-auto w-[min(1200px,calc(100%-48px))] max-[720px]:w-[calc(100%-32px)] grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] gap-10 gap-x-12 items-start max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:gap-8">
+      <div className="footer-grid mx-auto w-[min(1520px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)] grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] gap-10 gap-x-12 items-start max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:gap-8">
         <div className="footer-lead grid gap-3 items-start min-w-0 max-[720px]:gap-2.5">
           <AppLink className="footer-wordmark text-[var(--text)] no-underline text-[clamp(72px,8vw,96px)] font-bold leading-[0.88] tracking-[-0.05em] max-[720px]:text-[clamp(56px,18vw,72px)]" href="/" translate="no">
             dg
@@ -62,7 +62,7 @@ export function Footer() {
         </div>
       </div>
 
-      <div className="footer-base mx-auto w-[min(1200px,calc(100%-48px))] max-[720px]:w-[calc(100%-32px)] flex justify-between items-center gap-2 gap-x-6 flex-wrap mt-8 pt-5 border-t border-[var(--border)] text-[12.5px] text-[var(--text-muted)] max-[720px]:flex-col max-[720px]:items-start max-[720px]:gap-1.5">
+      <div className="footer-base mx-auto w-[min(1520px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)] flex justify-between items-center gap-2 gap-x-6 flex-wrap mt-8 pt-5 border-t border-[var(--border)] text-[12.5px] text-[var(--text-muted)] max-[720px]:flex-col max-[720px]:items-start max-[720px]:gap-1.5">
 
         <p className="footer-license m-0">Inter and IBM Plex Mono are used under the SIL Open Font License.</p>
       </div>

@@ -98,7 +98,7 @@ export function HomePage() {
       </section>
 
       <section className="mk-strip py-14 bg-[var(--surface)]" aria-label="Integrations workflow strip">
-        <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)] flex flex-col items-start text-left">
+        <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1520px] max-[640px]:w-[calc(100%_-_32px)] flex flex-col items-start text-left">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)] mb-8">
             Integrates with your workflow
           </p>
@@ -125,7 +125,7 @@ export function HomePage() {
       </section>
 
       <section className="mk-features py-24 max-[640px]:py-18" aria-labelledby="features-title">
-        <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)]">
+        <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1520px] max-[640px]:w-[calc(100%_-_32px)]">
           <div className="mk-section-head grid gap-[14px] max-w-[44em] mb-10">
             <h2 id="features-title" className="text-[clamp(26px,3vw,40px)] font-semibold tracking-[-0.035em]">
               Everything you need to keep diagrams in sync
@@ -153,7 +153,7 @@ export function HomePage() {
       </section>
 
       <section className="mk-agents py-24 bg-[var(--surface)] max-[640px]:py-18" aria-labelledby="agents-title">
-        <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)] mk-agents-grid grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-12 items-center max-[900px]:grid-cols-1">
+        <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1520px] max-[640px]:w-[calc(100%_-_32px)] mk-agents-grid grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-12 items-center max-[900px]:grid-cols-1">
           <div className="mk-agents-copy grid gap-[18px] min-w-0">
             <p className="mk-eyebrow inline-flex items-center gap-2 py-[5px] px-[13px] border border-[var(--border)] rounded-full bg-[var(--surface)] text-[var(--text-muted)] text-[12.5px] font-[520] tracking-[0.01em] w-fit">
               AI that diagrams with you
@@ -180,7 +180,7 @@ export function HomePage() {
       </section>
 
       <section className="mk-templates py-24" aria-labelledby="templates-preview-title">
-        <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)]">
+        <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1520px] max-[640px]:w-[calc(100%_-_32px)]">
           <div className="flex flex-wrap items-end justify-between gap-4 mb-10">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)] mb-2">

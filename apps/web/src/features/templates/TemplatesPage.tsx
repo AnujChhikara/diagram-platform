@@ -199,7 +199,7 @@ export function TemplatesPage() {
         </div>
       </section>
 
-      <div className="templates-back mt-6 mx-auto w-[min(1200px,calc(100%-48px))] max-[899px]:w-[calc(100%-32px)]">
+      <div className="templates-back mt-6 mx-auto w-[min(1200px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
         <AppLink className="btn" href="/docs">
           View docs
         </AppLink>
