@@ -80,7 +80,7 @@ function PaidTeamAccess({ userId }: { userId: string }) {
 
   if (accountQuery.isError) {
     return (
-      <main id="main" className="mx-auto w-full max-w-[1200px] px-6 py-12 pb-24 teams-page">
+      <main id="main" className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)] py-12 pb-24 teams-page">
         <div className="teams-error-panel">
           <p className="teams-error-message">
             {accountQuery.error instanceof Error
@@ -104,12 +104,14 @@ function PaidTeamAccess({ userId }: { userId: string }) {
     const hasInvite = new URLSearchParams(returnQuery).has("invite");
 
     return (
-      <main id="main" className="mx-auto w-full max-w-[1200px] px-6 py-12 pb-24 teams-page">
-        <div className="max-w-[800px] p-8 rounded border border-[var(--border)] bg-[var(--surface)]">
-          <h1 className="gate-title">Team workspaces are a paid feature</h1>
-          <p className="gate-lead mt-2">
-            Shared workspaces bring your team diagrams, member roles, and version history together.
-          </p>
+      <main id="main" className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)] py-12 pb-24 teams-page">
+        <div className="max-w-[800px] p-8 rounded-2xl border border-[var(--border)] bg-[var(--surface)] flex flex-col gap-6">
+          <div>
+            <h1 className="gate-title text-[28px] font-bold tracking-tight">Team workspaces are a paid feature</h1>
+            <p className="gate-lead mt-2 max-w-[56ch] text-[color:var(--text-muted)] text-base leading-relaxed">
+              Shared workspaces bring your team diagrams, member roles, and version history together.
+            </p>
+          </div>
           {hasInvite && (
             <p className="teams-invite-hint mt-3 text-sm text-[var(--text-muted)]">
               Keep this invitation link to join after team access is enabled.
@@ -287,7 +289,7 @@ function Teams({ userId }: { userId: string }) {
   };
 
   return (
-    <main id="main" className="mx-auto w-full max-w-[1200px] px-6 py-12 pb-24 teams">
+    <main id="main" className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)] py-12 pb-24 teams">
       <div className="teams-head">
         <div>
           <h1 className="text-[clamp(28px,3.4vw,36px)] tracking-[-0.035em]">Teams</h1>
@@ -297,9 +299,9 @@ function Teams({ userId }: { userId: string }) {
 
       {inviteToken ? <InviteCard userId={userId} token={inviteToken} onAccept={(token) => accept.mutate(token)} pending={accept.isPending} /> : null}
       {teams.isError ? <div role="alert"><p>{teams.error instanceof Error ? teams.error.message : "Could not load your teams"}</p><button className="btn" type="button" onClick={() => void teams.refetch()}>Try again</button></div> : teams.isPending ? <LoadingRows label="Loading your teams…" /> : <div className="teams-layout grid grid-cols-[280px_minmax(0,1fr)] gap-6 items-start max-[820px]:grid-cols-1">
-        <aside className="teams-list-pane grid gap-3">
+        <aside className="teams-list-pane grid gap-4 p-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
           <form
-            className="team-create flex gap-2"
+            className="team-create flex flex-col sm:flex-row gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               const name = newName.trim();
@@ -309,7 +311,7 @@ function Teams({ userId }: { userId: string }) {
           >
             <input
               type="text"
-              className="team-create-name flex-1 min-w-0 h-[34px] px-2.5 border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface)] text-[color:var(--text)] text-sm font-[inherit]"
+              className="team-create-name flex-none sm:flex-1 min-w-0 h-[44px] min-h-[44px] shrink-0 px-3.5 border border-[var(--border-strong)] rounded-xl bg-[var(--surface)] text-[color:var(--text)] text-sm font-[inherit]"
               name="name"
               maxLength={60}
               placeholder="New team name"
@@ -318,7 +320,7 @@ function Teams({ userId }: { userId: string }) {
               value={newName}
               onChange={(event) => setNewName(event.target.value)}
             />
-            <button className="btn btn-primary" type="submit" disabled={create.isPending}>
+            <button className="btn btn-primary h-[44px] px-4" type="submit" disabled={create.isPending}>
               Create
             </button>
           </form>
@@ -335,7 +337,7 @@ function Teams({ userId }: { userId: string }) {
           </ul>
         </aside>
 
-        <section className="team-detail grid gap-4 min-w-0" aria-live="polite">
+        <section className="team-detail grid gap-6 min-w-0 p-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)]" aria-live="polite">
           {!team ? (
             <div className="detail-empty text-[color:var(--text-faint)] text-sm p-2 px-1">
               <p>{roster.length ? "Pick a team to see its members and invite links." : "Create your first team on the left."}</p>
@@ -359,21 +361,21 @@ function Teams({ userId }: { userId: string }) {
                 </div>
               </div>
 
-              <section className="team-section grid gap-3 p-[18px_20px] border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)]">
+              <section className="team-section grid gap-4 p-5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]">
                 <h3 className="text-[15px]">{members.data ? `Members (${members.data.length})` : "Members"}</h3>
                 {members.isPending ? <LoadingRows label="Loading members…" /> : members.isError ? <div role="alert"><p>{members.error instanceof Error ? members.error.message : "Could not load members"}</p><button className="btn" type="button" onClick={() => void members.refetch()}>Retry members</button></div> : null}
                 <ul className="member-list grid m-0 p-0 list-none">
                   {(members.data ?? []).map((member) => (
-                    <li className="member-row flex items-center gap-3 py-2.5 border-t border-[var(--border)] first:border-t-0" key={member.userId}>
-                      <span className="avatar inline-grid place-items-center w-9 h-9 rounded-full bg-[var(--surface-2)] text-sm font-semibold">{initials(member)}</span>
-                      <div className="member-who grid flex-1 min-w-0">
+                    <li className="member-row flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 py-3 border-t border-[var(--border)] first:border-t-0" key={member.userId}>
+                      <span className="avatar flex-none inline-grid place-items-center w-9 h-9 rounded-full bg-[var(--surface-2)] text-sm font-semibold">{initials(member)}</span>
+                      <div className="member-who grid flex-[1_1_calc(100%_-_48px)] sm:flex-1 min-w-0 pr-2">
                         <strong>{`${member.name ?? member.email}${member.userId === userId ? " (you)" : ""}`}</strong>
-                        <span className="text-[color:var(--text-faint)] text-[12.5px] break-words">{member.email}</span>
+                        <span className="text-[color:var(--text-faint)] text-[12.5px] break-all sm:break-words">{member.email}</span>
                       </div>
                       {team.role === "owner" ? (
                         <>
                           <select
-                            className="select member-role w-auto"
+                            className="select member-role w-auto h-[44px] max-[640px]:ml-12"
                             aria-label={`Role for ${member.email}`}
                             value={member.role}
                             onChange={(event) => role.mutate({ teamId: team.id, userId: member.userId, role: event.target.value as Role })}
@@ -410,15 +412,15 @@ function Teams({ userId }: { userId: string }) {
               </section>
 
               {team.role === "owner" ? (
-                <section className="team-section grid gap-3 p-[18px_20px] border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)]">
+                <section className="team-section grid gap-4 p-5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]">
                   <h3 className="text-[15px]">Invite people</h3>
                   <p className="section-lead text-[color:var(--text-muted)] text-[13.5px]">Anyone with the link can join with the role you pick, for 7 days. Send it to them directly.</p>
-                  <div className="invite-create flex gap-2">
-                    <select className="select" aria-label="Role for people who join with the link" value={inviteRole} onChange={(event) => setInviteRole(event.target.value as Role)}>
+                  <div className="invite-create flex flex-col sm:flex-row gap-2">
+                    <select className="select h-[44px]" aria-label="Role for people who join with the link" value={inviteRole} onChange={(event) => setInviteRole(event.target.value as Role)}>
                       <option value="editor">Editor</option>
                       <option value="viewer">Viewer</option>
                     </select>
-                    <button className="btn" type="button" disabled={invite.isPending} onClick={() => invite.mutate({ teamId: team.id, role: inviteRole })}>
+                    <button className="btn h-[44px] px-4" type="button" disabled={invite.isPending} onClick={() => invite.mutate({ teamId: team.id, role: inviteRole })}>
                       Create invite link
                     </button>
                   </div>
@@ -426,7 +428,7 @@ function Teams({ userId }: { userId: string }) {
                     <div className="token-reveal grid gap-2 p-3 rounded-[var(--radius)] bg-[var(--surface-2)] border border-[var(--border)]">
                       <p className="text-[13.5px] font-[520]">New invite link. Copy it now; it isn't shown again.</p>
                       <div className="share-row flex gap-2">
-                        <input type="text" readOnly value={freshInviteUrl} className="share-url flex-1 min-w-0 h-9 px-3 border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface)] text-sm" aria-label="Invite link" onFocus={(event) => event.currentTarget.select()} />
+                        <input type="text" readOnly value={freshInviteUrl} className="share-url flex-1 min-w-0 h-[44px] px-3.5 border border-[var(--border-strong)] rounded-xl bg-[var(--surface)] text-sm" aria-label="Invite link" onFocus={(event) => event.currentTarget.select()} />
                         <button
                           className="btn btn-primary"
                           type="button"
@@ -460,7 +462,7 @@ function Teams({ userId }: { userId: string }) {
                 </section>
               ) : null}
 
-              <section className="team-section team-danger grid gap-3 p-[18px_20px] border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)]">
+              <section className="team-section team-danger grid gap-4 p-5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]">
                 <h3 className="text-[15px]">Leave or delete</h3>
                 <div className="danger-actions flex gap-2 flex-wrap">
                   <button className="btn btn-danger" type="button" onClick={() => void onLeave(team)}>
@@ -486,7 +488,7 @@ function InviteCard({ userId, token, onAccept, pending }: { userId: string; toke
   const invite = useQuery({ queryKey: [...keys.private.forUser(userId), "invite", token], queryFn: ({ signal }) => describeInvite(token, signal), staleTime: 60_000, retry: false });
   if (invite.status === "error") {
     return (
-      <section className="invite-card grid justify-items-start gap-3 mb-6 p-[22px] border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface-2)]">
+      <section className="invite-card grid justify-items-start gap-4 mb-6 p-6 border border-[var(--border)] rounded-2xl bg-[var(--surface)]">
         <h2 className="text-[18px]">Team invite</h2>
         <p>{invite.error instanceof Error ? invite.error.message : "This invite link doesn't work."}</p>
       </section>
@@ -494,7 +496,7 @@ function InviteCard({ userId, token, onAccept, pending }: { userId: string; toke
   }
   if (!invite.data) {
     return (
-      <section className="invite-card grid justify-items-start gap-3 mb-6 p-[22px] border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface-2)]">
+      <section className="invite-card grid justify-items-start gap-4 mb-6 p-6 border border-[var(--border)] rounded-2xl bg-[var(--surface)]">
         <h2 className="text-[18px]">Team invite</h2>
         <p>Checking the invite…</p>
       </section>
@@ -502,7 +504,7 @@ function InviteCard({ userId, token, onAccept, pending }: { userId: string; toke
   }
   const info = invite.data;
   return (
-    <section className="invite-card grid justify-items-start gap-3 mb-6 p-[22px] border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface-2)]">
+    <section className="invite-card grid justify-items-start gap-4 mb-6 p-6 border border-[var(--border)] rounded-2xl bg-[var(--surface)]">
       <h2 className="text-[18px]">Team invite</h2>
       <p>
         You're invited to join <strong>{info.team}</strong> as {info.role === "editor" ? "an editor" : "a viewer"}.
