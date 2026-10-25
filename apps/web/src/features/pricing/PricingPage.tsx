@@ -3,17 +3,6 @@ import { AppLink } from "../../components/AppLink.tsx";
 
 const CONTAINER = "mx-auto w-[min(1120px,calc(100%-48px))] max-[899px]:w-[calc(100%-32px)]";
 
-const COMPARISON_ROWS = [
-  { feature: "Daily saved diagram creation", free: "20 newly saved / day", contact: "Custom, by agreement" },
-  { feature: "Daily saved edits", free: "1,000 saved edits / day", contact: "Custom, by agreement" },
-  { feature: "Diagram kinds & models", free: "All kinds & reusable models", contact: "All kinds & reusable models" },
-  { feature: "Editor, preview & exports", free: "Full editor, live validation, SVG/PNG", contact: "Full editor, live validation, SVG/PNG" },
-  { feature: "External agents & MCP workflow", free: "Included (bring your own model)", contact: "Included + workflow consultation" },
-  { feature: "Team workspaces & roles", free: "Included", contact: "Included + rollout guidance" },
-  { feature: "Storage allowances", free: "Standard allowance", contact: "Tailored storage terms" },
-  { feature: "Support arrangements", free: "Documentation & guides", contact: "Direct channel by agreement" },
-];
-
 export function PricingSection() {
   return (
     <div className="pricing-section-container pb-20">
@@ -96,30 +85,6 @@ export function PricingSection() {
             </p>
           </div>
         </article>
-      </section>
-
-      <section className={`${CONTAINER} mt-16`} aria-labelledby="comparison-heading">
-        <h3 id="comparison-heading" className="text-2xl font-bold tracking-tight mb-6 text-[var(--text)]">Detailed comparison</h3>
-        <div className="overflow-x-auto border border-[var(--border)] rounded-xl bg-[var(--surface)]">
-          <table className="w-full min-w-[640px] text-left text-sm border-collapse">
-            <thead>
-              <tr className="border-b border-[var(--border)] bg-[var(--surface-muted,transparent)] text-[var(--text-muted)]">
-                <th scope="col" className="py-3.5 px-5 font-semibold">Capability</th>
-                <th scope="col" className="py-3.5 px-5 font-semibold w-1/3">Free</th>
-                <th scope="col" className="py-3.5 px-5 font-semibold w-1/3">Contact</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border)] text-[var(--text)]">
-              {COMPARISON_ROWS.map((row) => (
-                <tr key={row.feature} className="hover:bg-[var(--surface-hover,transparent)]">
-                  <th scope="row" className="py-3.5 px-5 font-normal">{row.feature}</th>
-                  <td className="py-3.5 px-5 text-[var(--text-muted)]">{row.free}</td>
-                  <td className="py-3.5 px-5 font-medium">{row.contact}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       </section>
 
       <section className={`${CONTAINER} mt-16 max-w-[880px]`} aria-labelledby="faq-heading">
