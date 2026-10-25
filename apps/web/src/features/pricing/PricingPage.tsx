@@ -14,19 +14,17 @@ const COMPARISON_ROWS = [
   { feature: "Support arrangements", free: "Documentation & guides", contact: "Direct channel by agreement" },
 ];
 
-export function PricingPage() {
-  usePageMeta("Pricing · dg", "Honest limits for every account, with bespoke terms and tailored limits available on request.");
-
+export function PricingSection() {
   return (
-    <main id="main" className="pricing-page pb-20">
+    <div className="pricing-section-container pb-20">
       <section className="pricing-hero pt-16 pb-12">
         <div className={CONTAINER}>
           <div className="flex flex-wrap items-center justify-between gap-6">
             <div className="max-w-[640px]">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)] m-0 mb-3">Pricing &amp; capacity</p>
-              <h1 className="text-[clamp(32px,4.5vw,52px)] font-bold tracking-[-0.035em] leading-[1.08] text-[var(--text)] m-0 mb-4">
+              <h2 className="text-[clamp(32px,4.5vw,52px)] font-bold tracking-[-0.035em] leading-[1.08] text-[var(--text)] m-0 mb-4">
                 Start with an idea.<br />Grow at your pace.
-              </h1>
+              </h2>
               <p className="text-[17px] leading-relaxed text-[var(--text-muted)] m-0">
                 Every account receives a generous daily allowance resetting at midnight UTC. When you need custom volume, tailored storage, or dedicated onboarding, we shape limits together.
               </p>
@@ -43,7 +41,7 @@ export function PricingPage() {
       </section>
 
       <section className={`pricing-grid ${CONTAINER} grid grid-cols-2 gap-6 max-[760px]:grid-cols-1`} aria-labelledby="plans-title">
-        <h2 id="plans-title" className="visually-hidden">Available Plans</h2>
+        <h3 id="plans-title" className="visually-hidden">Available Plans</h3>
 
         <article className="pricing-card pricing-card-free p-8 border border-[var(--border)] rounded-2xl bg-[var(--surface)] flex flex-col justify-between shadow-[var(--shadow-sm,0_2px_8px_rgba(0,0,0,0.04))]">
           <div>
@@ -101,7 +99,7 @@ export function PricingPage() {
       </section>
 
       <section className={`${CONTAINER} mt-16`} aria-labelledby="comparison-heading">
-        <h2 id="comparison-heading" className="text-2xl font-bold tracking-tight mb-6 text-[var(--text)]">Detailed comparison</h2>
+        <h3 id="comparison-heading" className="text-2xl font-bold tracking-tight mb-6 text-[var(--text)]">Detailed comparison</h3>
         <div className="overflow-x-auto border border-[var(--border)] rounded-xl bg-[var(--surface)]">
           <table className="w-full min-w-[640px] text-left text-sm border-collapse">
             <thead>
@@ -125,7 +123,7 @@ export function PricingPage() {
       </section>
 
       <section className={`${CONTAINER} mt-16 max-w-[880px]`} aria-labelledby="faq-heading">
-        <h2 id="faq-heading" className="text-2xl font-bold tracking-tight mb-6 text-[var(--text)]">Frequently asked questions</h2>
+        <h3 id="faq-heading" className="text-2xl font-bold tracking-tight mb-6 text-[var(--text)]">Frequently asked questions</h3>
         <div className="grid gap-3">
           <details className="border border-[var(--border)] rounded-xl p-4 bg-[var(--surface)] text-[var(--text)]">
             <summary className="font-medium select-none cursor-pointer">How do the daily limits work?</summary>
@@ -147,6 +145,15 @@ export function PricingPage() {
           </details>
         </div>
       </section>
+    </div>
+  );
+}
+
+export function PricingPage() {
+  usePageMeta("Pricing · dg", "Honest limits for every account, with bespoke terms and tailored limits available on request.");
+  return (
+    <main id="main" className="pricing-page pb-20">
+      <PricingSection />
     </main>
   );
 }

@@ -69,7 +69,7 @@ The Integrations page distinguishes guides that work today from planned connecti
 
 ### Pricing — `/pricing`
 
-The Pricing page details the default **Free** tier alongside an inquiry-based **Contact** tier. Every Free account receives an active allowance of **20 newly saved diagrams per day** and **1,000 saved edits per day** (resetting midnight UTC), including all diagram kinds, live text preview/validation, SVG/PNG exports, reusable models, external agent/MCP workflows, and team workspaces with member roles. For organizations requiring higher creation or edit throughput, increased storage allowances, team rollout assistance, priority support, or custom integrations, dg offers bespoke terms agreed directly via email (`anuj.dev.in@gmail.com`), without automated checkout or arbitrary paywalled base features. See section 9 for accounting and enforcement details.
+The homepage Pricing section details the default **Free** tier alongside an inquiry-based **Contact** tier. Every Free account receives an active allowance of **20 newly saved diagrams per day** and **1,000 saved edits per day** (resetting midnight UTC), including all diagram kinds, live text preview/validation, SVG/PNG exports, reusable models, external agent/MCP workflows, and team workspaces with member roles. For organizations requiring higher creation or edit throughput, increased storage allowances, team rollout assistance, priority support, or custom integrations, dg offers bespoke terms agreed directly via email (`anuj.dev.in@gmail.com`), without automated checkout or arbitrary paywalled base features. See section 9 for accounting and enforcement details.
 
 ## 4. The diagram language and shared capabilities
 
@@ -736,3 +736,8 @@ When implementation and older guide text differ, check the relevant source and m
 ### Product visual theme
 
 The product now uses an original alpine mountain backdrop, snowy light surfaces and pine/slate dark surfaces. Inter Variable and IBM Plex Mono remain the application fonts. Shared theme tokens cover navigation, docs, agents, diagrams, account, teams, dialogs and loading states; editing/render surfaces remain opaque for readability. Decorative imagery does not change diagram renderer themes or diagram content. The home live renderer is preserved. Design decisions and verification limits are documented in `docs/design/mountain-theme.md` and `docs/design/mountain-theme-review.md`.
+
+
+### Homepage navigation and discovery (local UI review)
+
+Primary navigation contains AI agents and Pricing; Editor appears after sign-in. The account menu holds Templates, Integrations, Docs and the device theme switch, with personal diagrams, team workspaces, account allowance and sign-out for authenticated users. Signed-out visitors can access secondary pages and sign-in from the same menu. The homepage includes a software-logo integration row, the existing agent highlight, four catalog templates with real lazily rendered previews, and the full Free/Contact pricing comparison near the bottom. `/pricing` redirects to `/#pricing`. Mountain photography remains confined to the homepage hero and shared footer. These UI changes are pending production acceptance.

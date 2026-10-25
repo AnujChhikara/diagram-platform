@@ -12,7 +12,7 @@ import { DIAGRAM_TEMPLATES, type DiagramTemplate } from "./catalog.ts";
 
 const FILTERS = ["All", "Architecture", "Data", "Infrastructure", "Application", "Security", "Product", "Team"] as const;
 
-function TemplatePreview({ template }: { template: DiagramTemplate }) {
+export function TemplatePreview({ template }: { template: DiagramTemplate }) {
   const scheme = useScheme();
   const containerRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);

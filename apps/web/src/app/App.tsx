@@ -13,7 +13,6 @@ const DocsPage = lazy(() => import("../features/docs/DocsPage.tsx").then((m) => 
 const AgentsPage = lazy(() => import("../features/agents/AgentsPage.tsx").then((m) => ({ default: m.AgentsPage })));
 const TemplatesPage = lazy(() => import("../features/templates/TemplatesPage.tsx").then((m) => ({ default: m.TemplatesPage })));
 const IntegrationsPage = lazy(() => import("../features/integrations/IntegrationsPage.tsx").then((m) => ({ default: m.IntegrationsPage })));
-const PricingPage = lazy(() => import("../features/pricing/PricingPage.tsx").then((m) => ({ default: m.PricingPage })));
 const DiagramsPage = lazy(() => import("../features/diagrams/DiagramsPage.tsx").then((m) => ({ default: m.DiagramsPage })));
 const AccountPage = lazy(() => import("../features/account/AccountPage.tsx").then((m) => ({ default: m.AccountPage })));
 const TeamsPage = lazy(() => import("../features/teams/TeamsPage.tsx").then((m) => ({ default: m.TeamsPage })));
@@ -46,8 +45,6 @@ function ScrollToHash() {
       return true;
     };
     if (scroll()) return;
-    // Lazy routes can arrive after any network delay. Observe their mount,
-    // then disconnect, instead of keeping a route-owned polling loop alive.
     const observer = new MutationObserver(() => { if (scroll()) observer.disconnect(); });
     observer.observe(document.getElementById("root") ?? document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
@@ -82,7 +79,7 @@ export function App() {
           <Route path={paths.agents} element={<AgentsPage />} />
           <Route path={paths.templates} element={<TemplatesPage />} />
           <Route path={paths.integrations} element={<IntegrationsPage />} />
-          <Route path={paths.pricing} element={<PricingPage />} />
+          <Route path={paths.pricing} element={<Navigate to="/#pricing" replace />} />
           <Route element={<WorkspaceLayout />}>
             <Route path={paths.diagrams} element={<DiagramsPage />} />
             <Route path={paths.account} element={<AccountPage />} />

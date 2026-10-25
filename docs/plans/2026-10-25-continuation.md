@@ -47,3 +47,8 @@ Isolated release checkout `/tmp/dg-reviewed-production-oct24` is at `580b02e`; r
 Strict constraints: never Artifact tools (even listing), never Remote Control/remote-triggered sessions, never inspect credential/environment secret values. Deliver repository files and terminal results.
 
 Follow-up photo scope: the supplied mountain photograph appears only in the homepage hero and shared footer. Removed the global body layer and copies from Agents, Templates, Integrations and workspace banners/promotions; removed empty artwork columns. Corrected invalid footer background-image utility syntax so its photograph actually renders. Build/type checking pass; public computed-image audit covers six pages at phone/desktop widths in both themes. Production remains unchanged.
+
+
+### Homepage discovery and navigation refinement
+
+Antigravity implementation after free OpenCode worker stalled: simplified auth-aware primary navigation; account-menu secondary links/theme; authentic large integration logos; mountain ridge placement; four real catalog previews; pricing embedded at home bottom with legacy URL redirect. Existing live example preserved. Local review only; no deployment. Build/types and mobile/desktop signed-in/out browser checks passed; production remains unchanged.

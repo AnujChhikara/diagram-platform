@@ -1,7 +1,9 @@
 import { AppLink } from "../../components/AppLink.tsx";
-import { GithubIcon } from "../../components/Icons.tsx";
 import { usePageMeta } from "../../app/meta.ts";
 import { LiveExample } from "./LiveExample.tsx";
+import { PricingSection } from "../pricing/PricingPage.tsx";
+import { DIAGRAM_TEMPLATES } from "../templates/catalog.ts";
+import { TemplatePreview } from "../templates/TemplatesPage.tsx";
 import {
   AgentPreviewArt,
   AiWorkflowsArt,
@@ -37,75 +39,30 @@ const FEATURES = [
   },
 ];
 
-const WORKFLOWS = [
-  {
-    label: "Markdown",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-        <path d="M14 2v6h6" />
-        <path d="M8 13h8M8 17h5" />
-      </svg>
-    ),
-  },
-  {
-    label: "GitHub",
-    icon: <GithubIcon />,
-  },
-  {
-    label: "Google Docs",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-        <path d="M14 2v6h6" />
-        <path d="M8 12h8M8 16h8M8 20h5" />
-      </svg>
-    ),
-  },
-  {
-    label: "MCP",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M12 2v4M8 6h8v4a4 4 0 0 1-8 0V6zM12 14v8" />
-      </svg>
-    ),
-  },
-  {
-    label: "AI agents",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <rect x="4" y="8" width="16" height="12" rx="3" />
-        <path d="M12 8V4M8 4h8" />
-        <circle cx="9" cy="14" r="1.2" fill="currentColor" />
-        <circle cx="15" cy="14" r="1.2" fill="currentColor" />
-      </svg>
-    ),
-  },
-  {
-    label: "CLI",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <rect x="3" y="4" width="18" height="16" rx="2" />
-        <path d="M7 9l3 3-3 3M13 15h4" />
-      </svg>
-    ),
-  },
+const INTEGRATIONS_ROW = [
+  { name: "GitHub", file: "/images/integrations/github-icon.svg" },
+  { name: "Notion", file: "/images/integrations/notion-icon.svg" },
+  { name: "Google Docs", file: "/images/integrations/google-docs.svg" },
+  { name: "VS Code", file: "/images/integrations/visual-studio-code.svg" },
 ];
 
 export function HomePage() {
   usePageMeta("dg: diagrams you write as text");
+
+  const previewTemplates = DIAGRAM_TEMPLATES.slice(0, 4);
+
   return (
     <main id="main">
       <section
-        className="mk-hero relative isolate overflow-clip py-24 pb-[88px] border-b border-[var(--border)] max-[640px]:py-16 max-[640px]:pb-18"
+        className="mk-hero relative isolate overflow-clip py-24 pb-[110px] border-b border-[var(--border)] max-[640px]:py-16 max-[640px]:pb-24"
         aria-labelledby="hero-title"
       >
         <div
-          className="absolute inset-0 -z-20 pointer-events-none bg-[url('/images/home-mountains.png')] bg-center bg-cover opacity-100 [mask-image:linear-gradient(to_bottom,black_0%,black_94%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_0%,black_94%,transparent_100%)]"
+          className="absolute inset-0 -z-20 pointer-events-none bg-[url('/images/home-mountains.png')] bg-no-repeat bg-[position:center_bottom] bg-[size:100%_auto] max-[768px]:bg-cover max-[768px]:bg-[position:center_bottom] [mask-image:linear-gradient(to_bottom,black_0%,black_88%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_0%,black_88%,transparent_100%)]"
           aria-hidden="true"
         />
         <div
-          className="absolute inset-0 -z-10 pointer-events-none bg-[linear-gradient(90deg,color-mix(in_srgb,var(--bg)_88%,transparent)_0%,color-mix(in_srgb,var(--bg)_76%,transparent)_20%,color-mix(in_srgb,var(--bg)_52%,transparent)_34%,color-mix(in_srgb,var(--bg)_24%,transparent)_48%,transparent_64%),linear-gradient(180deg,transparent_0%,color-mix(in_srgb,var(--bg)_6%,transparent)_72%,color-mix(in_srgb,var(--bg)_22%,transparent)_100%)] max-[1050px]:bg-[linear-gradient(180deg,color-mix(in_srgb,var(--bg)_88%,transparent)_0%,color-mix(in_srgb,var(--bg)_76%,transparent)_18%,color-mix(in_srgb,var(--bg)_48%,transparent)_35%,color-mix(in_srgb,var(--bg)_22%,transparent)_500px,transparent_720px)]"
+          className="absolute inset-0 -z-10 pointer-events-none bg-[linear-gradient(180deg,var(--bg)_0%,color-mix(in_srgb,var(--bg)_85%,transparent)_28%,color-mix(in_srgb,var(--bg)_40%,transparent)_60%,transparent_82%,var(--bg)_100%)]"
           aria-hidden="true"
         />
         <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1520px] max-[640px]:w-[calc(100%_-_32px)] mk-hero-grid grid grid-cols-[minmax(0,0.34fr)_minmax(0,0.66fr)] gap-10 items-center max-[1050px]:grid-cols-1">
@@ -139,22 +96,30 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="mk-strip border-y border-[var(--border)] py-6 bg-[color-mix(in_srgb,var(--surface)_72%,transparent)]" aria-label="Works with your workflow">
-        <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)] mk-strip-inner flex items-center gap-6 flex-wrap justify-between">
-          <p className="mk-strip-label font-mono text-[11.5px] font-[520] tracking-[0.08em] uppercase text-[var(--text-faint)]">
-            Works with your workflow
+      <section className="mk-strip border-b border-[var(--border)] py-14 bg-[var(--surface)]" aria-label="Integrations workflow strip">
+        <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)] flex flex-col items-center text-center">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)] mb-8">
+            Integrates with your workflow
           </p>
-          <ul className="mk-strip-items list-none m-0 p-0 flex flex-wrap gap-[10px]">
-            {WORKFLOWS.map(({ label, icon }) => (
-              <li
-                key={label}
-                className="mk-strip-item inline-flex items-center gap-2 py-2 px-[14px] border border-[var(--border)] rounded-full bg-[var(--surface)] text-[var(--text-muted)] text-[13px] font-[550] transition-colors duration-150 hover:border-[var(--border-strong)] hover:text-[var(--text)] hover:bg-[var(--surface-2)] [&>svg]:w-4 [&>svg]:h-4 [&>svg]:flex-none [&>svg]:text-[var(--accent)]"
+          <div className="w-full grid grid-cols-4 max-[899px]:grid-cols-2 gap-8 items-center justify-items-center mb-6">
+            {INTEGRATIONS_ROW.map(({ name, file }) => (
+              <AppLink
+                key={name}
+                href="/integrations"
+                className="group flex items-center justify-center gap-3.5 no-underline text-[var(--text)] hover:opacity-85 transition-opacity py-2"
               >
-                {icon}
-                <span className="leading-none">{label}</span>
-              </li>
+                <span className="flex items-center justify-center w-10 h-10 rounded-lg bg-white shadow-sm p-1.5 flex-none">
+                  <img src={file} alt="" className="w-7 h-7 object-contain block" />
+                </span>
+                <span className="text-[21px] font-semibold tracking-[-0.02em] text-[var(--text)]">
+                  {name}
+                </span>
+              </AppLink>
             ))}
-          </ul>
+          </div>
+          <p className="text-xs text-[var(--text-faint)] m-0 max-w-md">
+            Exports, embeds, and agent workflows. Availability varies by tool.
+          </p>
         </div>
       </section>
 
@@ -211,6 +176,53 @@ export function HomePage() {
             <AgentPreviewArt />
           </div>
         </div>
+      </section>
+
+      <section className="mk-templates py-24 border-b border-[var(--border)]" aria-labelledby="templates-preview-title">
+        <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)]">
+          <div className="flex flex-wrap items-end justify-between gap-4 mb-10">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)] mb-2">
+                Get started quickly
+              </p>
+              <h2 id="templates-preview-title" className="text-[clamp(26px,3vw,38px)] font-semibold tracking-[-0.035em] m-0">
+                Ready-to-use diagram templates
+              </h2>
+            </div>
+            <AppLink href="/templates" className="btn btn-outline font-medium text-sm">
+              Browse all templates →
+            </AppLink>
+          </div>
+
+          <div className="grid grid-cols-4 gap-5 max-[960px]:grid-cols-2 max-[640px]:grid-cols-1">
+            {previewTemplates.map((template) => (
+              <AppLink
+                key={template.id}
+                href="/templates"
+                className="group border border-[var(--border)] rounded-xl bg-[var(--surface)] p-4 flex flex-col justify-between no-underline text-[var(--text)] hover:border-[var(--border-strong)] hover:shadow-md transition-all"
+              >
+                <div>
+                  <TemplatePreview template={template} />
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-medium text-[var(--accent)] uppercase tracking-wider">
+                      {template.category}
+                    </span>
+                  </div>
+                  <h3 className="text-base font-semibold text-[var(--text)] mb-1 group-hover:text-[var(--accent)] transition-colors">
+                    {template.title}
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed m-0 line-clamp-2">
+                    {template.description}
+                  </p>
+                </div>
+              </AppLink>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="pricing" className="scroll-mt-[var(--header-height)]">
+        <PricingSection />
       </section>
     </main>
   );

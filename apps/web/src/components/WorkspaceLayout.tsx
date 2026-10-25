@@ -7,7 +7,7 @@ import { keys } from "../app/keys.ts";
 import { paths } from "../app/paths.ts";
 import { listTeams } from "../shared/cloud.ts";
 import { readStorage, writeStorage } from "../shared/ui.ts";
-import { AccountSlot, ThemeToggle } from "./AccountSlot.tsx";
+import { AccountSlot } from "./AccountSlot.tsx";
 import { AppLink } from "./AppLink.tsx";
 import { RouteSkeleton } from "./Loading.tsx";
 
@@ -239,7 +239,6 @@ export function WorkspaceLayout() {
             />
           </form>
           <div className="workspace-topbar-actions flex items-center gap-2 flex-none">
-            <ThemeToggle />
             <AppLink className="icon-btn workspace-help w-9 h-9" href={paths.docs} aria-label="Help and docs">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="9" />
