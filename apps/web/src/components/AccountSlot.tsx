@@ -13,15 +13,12 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className="icon-btn theme-toggle"
+      className="icon-btn theme-toggle w-11 h-11 min-w-11 min-h-11"
       onClick={toggleScheme}
       aria-label={label}
     >
-      <span className="to-dark inline-flex items-center" aria-hidden="true">
-        <MoonIcon className="w-4 h-4" />
-      </span>
-      <span className="to-light inline-flex items-center" aria-hidden="true">
-        <SunIcon className="w-4 h-4" />
+      <span className="inline-flex items-center" aria-hidden="true">
+        {scheme === "dark" ? <SunIcon className="w-4 h-4" /> : <MoonIcon className="w-4 h-4" />}
       </span>
       <span className="visually-hidden">{label}</span>
     </button>
