@@ -30,7 +30,7 @@ export function Footer() {
       <div className="footer-grid mx-auto w-[min(1200px,calc(100%-48px))] max-[720px]:w-[calc(100%-32px)] grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] gap-10 gap-x-12 items-start max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:gap-8">
         <div className="footer-lead grid gap-3 items-start min-w-0 max-[720px]:gap-2.5">
           <AppLink className="footer-wordmark text-[var(--text)] no-underline text-[clamp(72px,8vw,96px)] font-bold leading-[0.88] tracking-[-0.05em] max-[720px]:text-[clamp(56px,18vw,72px)]" href="/" translate="no">
-            DG
+            dg
           </AppLink>
           <p className="footer-tagline m-0 max-w-[40ch] text-[var(--text-muted)] leading-[1.55]">Diagrams you write as text. The editor runs in your browser; signed-in diagrams are saved to the cloud so you can come back to them.</p>
         </div>

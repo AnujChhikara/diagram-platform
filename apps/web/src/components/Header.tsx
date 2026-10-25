@@ -102,7 +102,7 @@ export function Header() {
     <header className="site-header view-transition-name-[site-header] sticky top-0 z-20 h-[var(--header-height)] grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 bg-[color-mix(in_srgb,var(--bg)_82%,transparent)] border-b border-[var(--border)] backdrop-blur-[8px] backdrop-saturate-[1.05] min-[900px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] min-[900px]:gap-6 min-[900px]:px-7" data-nav-open={open}>
       <AppLink className="mk-brand inline-flex items-center gap-2.5 text-[var(--text)] no-underline font-bold text-lg tracking-[-0.03em] min-[900px]:justify-self-start min-[900px]:[grid-area:1/1]" href={paths.home} translate="no">
         <BrandMark className="mk-brand-mark w-[26px] h-[26px] flex-none" />
-        <span className="mk-brand-name font-bold">DG</span>
+        <span className="mk-brand-name font-bold">dg</span>
       </AppLink>
       <div className="header-end flex-none flex items-center gap-2.5 max-[899px]:gap-2 min-[900px]:justify-self-end min-[900px]:[grid-area:1/3]">
         {!isMobile && (
