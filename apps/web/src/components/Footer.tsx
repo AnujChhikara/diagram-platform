@@ -3,10 +3,12 @@ import { GithubIcon, GlobeIcon, LinkedinIcon, XIcon } from "./Icons.tsx";
 
 const PRODUCT_LINKS = [
   { href: "/editor", label: "Editor" },
-  { href: "/docs", label: "Docs" },
   { href: "/agents", label: "Agents" },
-  { href: "/diagrams", label: "Diagrams" },
-  { href: "/teams", label: "Teams" },
+  { href: "/diagrams", label: "Workspace" },
+  { href: "/templates", label: "Templates" },
+  { href: "/integrations", label: "Integrations" },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/docs", label: "Docs" },
 ];
 
 const SOCIALS = [

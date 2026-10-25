@@ -26,3 +26,37 @@ it('places navigation after its trigger in keyboard order and dismisses it on se
  fireEvent.click(toggle);fireEvent.pointerDown(screen.getByRole('button',{name:'Theme'}));
  expect(toggle.getAttribute('aria-expanded')).toBe('false');
 });
+it('discloses the Product submenu through a real button with Editor, Agents, and Workspace links',()=>{
+ render(<MemoryRouter><Header/></MemoryRouter>);
+ const product=screen.getByRole('button',{name:'Product'});
+ expect(product.getAttribute('aria-expanded')).toBe('false');
+ expect(product.getAttribute('aria-haspopup')).toBe('menu');
+ fireEvent.click(product);
+ expect(product.getAttribute('aria-expanded')).toBe('true');
+ expect(screen.getByRole('link',{name:'Editor'})).toBeTruthy();
+ expect(screen.getByRole('link',{name:'Agents'})).toBeTruthy();
+ expect(screen.getByRole('link',{name:'Workspace'})).toBeTruthy();
+});
+it('closes the Product submenu on Escape and restores focus to its trigger',()=>{
+ render(<MemoryRouter><Header/></MemoryRouter>);
+ const product=screen.getByRole('button',{name:'Product'});
+ fireEvent.click(product);
+ expect(product.getAttribute('aria-expanded')).toBe('true');
+ fireEvent.keyDown(document,{key:'Escape'});
+ expect(product.getAttribute('aria-expanded')).toBe('false');
+ expect(document.activeElement).toBe(product);
+});
+it('closes the Product submenu on outside interaction',()=>{
+ render(<MemoryRouter><Header/></MemoryRouter>);
+ const product=screen.getByRole('button',{name:'Product'});
+ fireEvent.click(product);
+ fireEvent.pointerDown(screen.getByRole('button',{name:'Theme'}));
+ expect(product.getAttribute('aria-expanded')).toBe('false');
+});
+it('closes the Product submenu when a submenu link is selected',()=>{
+ render(<MemoryRouter><Header/></MemoryRouter>);
+ const product=screen.getByRole('button',{name:'Product'});
+ fireEvent.click(product);
+ fireEvent.click(screen.getByRole('link',{name:'Editor'}));
+ expect(product.getAttribute('aria-expanded')).toBe('false');
+});

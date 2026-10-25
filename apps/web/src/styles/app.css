@@ -121,8 +121,9 @@ html {
   pointer-events: none;
   background: url("/images/alpine-panorama.webp") center top / cover no-repeat;
   filter: var(--intro-mountain-filter);
-  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 62%, transparent 100%);
-  mask-image: linear-gradient(to bottom, black 0%, black 62%, transparent 100%);
+  opacity: 0.95;
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 68%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 0%, black 68%, transparent 100%);
 }
 
 /* Where it goes: one card per destination. */
@@ -213,7 +214,7 @@ html {
 }
 
 /* Fixed shell geometry: authentication and content length cannot move the nav. */
-@media (min-width: 721px) {
+@media (min-width: 900px) {
   .site-header { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
   .site-header .brand { justify-self: start; grid-area: 1 / 1; }
   .site-header .site-nav { grid-area: 1 / 2; }
