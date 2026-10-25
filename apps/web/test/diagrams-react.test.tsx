@@ -24,6 +24,8 @@ function mount(path = "/diagrams", session?: { kind: "cloud"; user: cloud.Accoun
   return client;
 }
 beforeEach(() => {
+  // jsdom does not implement scrolling used by Radix keyboard focus.
+  HTMLElement.prototype.scrollIntoView = vi.fn();
   vi.resetAllMocks(); localStorage.clear();
   vi.mocked(cloud.listTeams).mockResolvedValue([]);
   vi.mocked(cloud.listSummaries).mockResolvedValue({ diagrams: [diagram], role: "owner" });
@@ -37,8 +39,8 @@ afterEach(cleanup);
 describe("diagram library", () => {
   it.each(["Rename or move…", "Duplicate", "Delete…"])("keeps the menu alive through pointerdown for %s", async (action) => {
     mount();
-    fireEvent.click(await screen.findByRole("button", { name: "More actions for one.dg" }));
-    const button = screen.getByRole("button", { name: action, hidden: true });
+    fireEvent.keyDown(await screen.findByRole("button", { name: "More actions for one.dg" }), { key: "ArrowDown" });
+    const button = await screen.findByRole("menuitem", { name: action });
     fireEvent.pointerDown(button);
     fireEvent.click(button);
     if (action === "Rename or move…") await waitFor(() => expect(cloud.renameRemote).toHaveBeenCalledWith("d1", "renamed.dg"));
@@ -47,19 +49,21 @@ describe("diagram library", () => {
   });
   it.each(["Duplicate", "Delete…"])("invalidates account allowance and storage after %s", async (action) => {
     const client = mount(); client.setQueryData(keys.private.account("user-a"), { cached: true });
-    fireEvent.click(await screen.findByRole("button", { name: "More actions for one.dg" }));
-    fireEvent.click(screen.getByRole("button", { name: action, hidden: true }));
+    fireEvent.keyDown(await screen.findByRole("button", { name: "More actions for one.dg" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: action }));
     await waitFor(() => expect(client.getQueryState(keys.private.account("user-a"))?.isInvalidated).toBe(true));
   });
   it("dismisses the menu outside and with Escape", async () => {
     mount();
     const more = await screen.findByRole("button", { name: "More actions for one.dg" });
-    fireEvent.click(more);
+    fireEvent.keyDown(more, { key: "ArrowDown" });
+    await screen.findByRole("menuitem", { name: "Duplicate" });
     fireEvent.pointerDown(document.body);
-    expect(screen.queryByRole("button", { name: "Duplicate", hidden: true })).toBeNull();
-    fireEvent.click(more);
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByRole("button", { name: "Duplicate", hidden: true })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("menuitem", { name: "Duplicate" })).toBeNull());
+    fireEvent.keyDown(more, { key: "ArrowDown" });
+    await screen.findByRole("menuitem", { name: "Duplicate" });
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Duplicate" }), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menuitem", { name: "Duplicate" })).toBeNull());
   });
   it("keeps an empty viewer workspace read only", async () => {
     vi.mocked(cloud.listTeams).mockResolvedValue([{ ...team, role: "viewer" }]);
@@ -81,7 +85,8 @@ describe("diagram library", () => {
     await screen.findByText("Invoice");
     let cards = document.querySelectorAll(".card-name");
     expect(cards[0]?.textContent).toBe("billing/two.dg");
-    fireEvent.change(screen.getByRole("combobox", { name: "Sort" }), { target: { value: "name" } });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Sort" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("option", { name: "Name" }));
     expect(JSON.parse(localStorage.getItem("dg:dashboard-sort")!)).toBe("name");
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Invoice" } });
     expect(screen.queryByText("One")).toBeNull();
