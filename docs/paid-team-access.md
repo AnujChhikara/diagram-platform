@@ -1,6 +1,6 @@
 # Paid team access
 
-Apply migration `0013_team_plan_entitlements.sql` before deploying code that reads the new column. Production has not been migrated or deployed for this change.
+Apply migration `0013_team_plan_entitlements.sql` before deploying code that reads the new column. Production migration and deployment are complete (source `1644120`, Worker version `7f107706-8a57-40de-9b86-c24219d5fca2`).
 
 Free remains the default. The Contact plan enables team workspaces and keeps the initial 20 new saves and 1,000 saved edits per day; higher limits are negotiated separately. Each participating account, including invited viewers/editors, needs an assigned plan whose `team_workspaces` flag is 1. Roles still determine which team operations that account may perform. Existing team data and membership remain intact when access is removed. Personal diagrams and personal sharing remain available.
 

@@ -77,3 +77,8 @@ Antigravity refined Account profile/allowance/storage/settings presentation and 
 ### Cloudflare release authorized
 
 User explicitly requested deployment after these refinements. Release preflight: all 1,499 tests passed (23 skipped), type checks passed, production Wrangler dry run passed. One remote migration pending: 0013_team_plan_entitlements.sql, additive and preserving existing records. Prior active Worker version: 3e4c8285-1f06-4461-84fa-63e9c49f7275. Final hero photo filter verified separately in both themes. Production rollout follows this checkpoint; record its result after verification.
+
+
+### Cloudflare rollout verified
+
+Deployed source 1644120 after user authorization. Worker version 7f107706-8a57-40de-9b86-c24219d5fca2, deployment 03177be9-3e88-4e09-97e2-e26289655fca, 100% traffic independently verified through the Cloudflare connector. Migration 0013 applied remotely. Live Home renderer, Agents logos, Integrations spacing, Docs single sound icon, pricing redirect and protected API/page checks passed. Google auth is enabled; publishing and optimizer flags remain off. Prior Worker 3e4c8285-1f06-4461-84fa-63e9c49f7275 retained as rollback target; migration is additive. No real account upgrades or diagram deletions.
