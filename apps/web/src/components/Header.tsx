@@ -1,26 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { paths } from "../app/paths.ts";
+import { useSessionState } from "../app/session.ts";
 import { AccountSlot, ThemeToggle } from "./AccountSlot.tsx";
 import { AppLink } from "./AppLink.tsx";
 import { BrandMark } from "./Icons.tsx";
 import "../styles/marketing.css";
 
-const NAV = [
-  {
-    to: "/#product",
-    label: "Product",
-    menu: [
-      { to: paths.editor, label: "Editor" },
-      { to: paths.agents, label: "Agents" },
-      { to: paths.diagrams, label: "Workspace" },
-    ],
-  },
-  { to: "/#workflows", label: "Solutions" },
-  { to: "/templates", label: "Templates" },
-  { to: "/integrations", label: "Integrations" },
-  { to: "/pricing", label: "Pricing" },
+const PUBLIC_NAV = [
+  { to: paths.agents, label: "AI agents" },
+  { to: paths.editor, label: "Editor" },
+  { to: paths.templates, label: "Templates" },
+  { to: paths.integrations, label: "Integrations" },
+  { to: paths.pricing, label: "Pricing" },
   { to: paths.docs, label: "Docs" },
+];
+
+const PRODUCT_MENU = [
+  { to: paths.editor, label: "Editor" },
+  { to: paths.agents, label: "Agents" },
+  { to: paths.diagrams, label: "Workspace" },
 ];
 
 function useMediaQuery(query: string): boolean {
@@ -40,6 +39,8 @@ function useMediaQuery(query: string): boolean {
 }
 
 export function Header() {
+  const session = useSessionState();
+  const showProduct = session.status === "signed-in";
   const [open, setOpen] = useState(false);
   const [productOpen, setProductOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -102,8 +103,7 @@ export function Header() {
     <header className="site-header" data-nav-open={open}>
       <AppLink className="mk-brand" href={paths.home} translate="no">
         <BrandMark className="mk-brand-mark" />
-        <span className="mk-brand-name">dg</span>
-        <span className="mk-brand-byline">by Tranquil Flow</span>
+        <span className="mk-brand-name">TG</span>
       </AppLink>
       <div className="header-end">
         {!isMobile && (
@@ -119,35 +119,34 @@ export function Header() {
         </button>
       </div>
       <nav ref={nav} id="primary-navigation" className="site-nav" aria-label="Main">
-        {NAV.map((item) => (
-          item.menu ? (
-            <div key={item.label} ref={productItem} className={`mk-nav-item${productOpen ? " is-open" : ""}`}>
-              <button
-                ref={productToggle}
-                type="button"
-                className="mk-nav-trigger"
-                aria-expanded={productOpen}
-                aria-haspopup="menu"
-                aria-controls="product-submenu"
-                onClick={() => setProductOpen(value => !value)}
-              >
-                {item.label}
-              </button>
-              <ul id="product-submenu" className="mk-submenu" aria-label={`${item.label} menu`}>
-                {item.menu.map((sub) => (
-                  <li key={sub.to}>
-                    <NavLink to={sub.to} end onClick={() => { setProductOpen(false); setOpen(false); }}>
-                      {sub.label}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <NavLink key={item.to} to={item.to} end onClick={() => setOpen(false)}>
-              {item.label}
-            </NavLink>
-          )
+        {showProduct && (
+          <div ref={productItem} className={`mk-nav-item${productOpen ? " is-open" : ""}`}>
+            <button
+              ref={productToggle}
+              type="button"
+              className="mk-nav-trigger"
+              aria-expanded={productOpen}
+              aria-haspopup="menu"
+              aria-controls="product-submenu"
+              onClick={() => setProductOpen(value => !value)}
+            >
+              Product
+            </button>
+            <ul id="product-submenu" className="mk-submenu" aria-label="Product menu">
+              {PRODUCT_MENU.map((sub) => (
+                <li key={sub.to}>
+                  <NavLink to={sub.to} end onClick={() => { setProductOpen(false); setOpen(false); }}>
+                    {sub.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {PUBLIC_NAV.map((item) => (
+          <NavLink key={item.to} to={item.to} end onClick={() => setOpen(false)}>
+            {item.label}
+          </NavLink>
         ))}
         {isMobile && (
           <div className="header-nav-actions">

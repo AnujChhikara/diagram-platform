@@ -30,7 +30,7 @@ const TABS: Tab[] = [
   { id: "tab-timeline", file: "company-timeline.dg", label: "Timeline" },
 ];
 
-const SHADOW_STYLE = ":host{display:block;width:100%}svg{display:block;width:100%;height:auto;max-height:560px}svg .halo{stroke:var(--surface)}";
+const SHADOW_STYLE = ":host{display:block;width:100%;height:100%}svg{display:block;width:100%;height:100%}svg .halo{stroke:var(--surface)}";
 
 function prefersReducedMotion(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;

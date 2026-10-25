@@ -27,25 +27,31 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  /* Soft, readable backdrop on the text side only; the right demo area stays
-     clear so crisp peaks remain visible behind and below it. A gentle fog
-     fade closes the bottom. */
+  /* Lighter text-side wash so the alpine photo stays visible; readable but not
+     a solid panel. The right demo area stays clear. */
   background:
     linear-gradient(90deg,
-      color-mix(in srgb, var(--bg) 88%, transparent) 0%,
-      color-mix(in srgb, var(--bg) 64%, transparent) 30%,
-      color-mix(in srgb, var(--bg) 22%, transparent) 56%,
-      transparent 74%),
+      color-mix(in srgb, var(--bg) 72%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 42%, transparent) 34%,
+      color-mix(in srgb, var(--bg) 14%, transparent) 58%,
+      transparent 76%),
     linear-gradient(180deg,
       transparent 0%,
-      color-mix(in srgb, var(--bg) 8%, transparent) 60%,
-      color-mix(in srgb, var(--bg) 30%, transparent) 84%,
-      color-mix(in srgb, var(--bg) 52%, transparent) 100%);
+      color-mix(in srgb, var(--bg) 6%, transparent) 70%,
+      color-mix(in srgb, var(--bg) 28%, transparent) 100%);
 }
+.mk-hero {
+  /* Give the hero a wider working canvas on large screens while keeping gutters. */
+}
+
+.mk-hero .container {
+  width: min(1520px, 100% - 48px);
+}
+
 .mk-hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.4fr) minmax(0, 0.6fr);
-  gap: 48px;
+  grid-template-columns: minmax(0, 0.34fr) minmax(0, 0.66fr);
+  gap: 40px;
   align-items: center;
 }
 .mk-hero-copy {
@@ -103,8 +109,8 @@
 
 .mk-strip {
   border-block: 1px solid var(--border);
-  padding-block: 20px;
-  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  padding-block: 24px;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
 }
 .mk-strip-inner {
   display: flex;
@@ -127,16 +133,36 @@
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
 }
-.mk-strip-items li {
-  padding: 4px 12px;
+.mk-strip-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
+  color: var(--text-muted);
   font-size: 13px;
   font-weight: 550;
-  color: var(--text-muted);
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+.mk-strip-item svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--accent);
+}
+.mk-strip-item span {
+  line-height: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mk-strip-item:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+    background: var(--surface-2);
+  }
 }
 
 .mk-section-head {
@@ -204,19 +230,7 @@
 .mk-agents {
   padding-block: 96px;
   border-bottom: 1px solid var(--border);
-  position: relative;
-  isolation: isolate;
-  overflow: clip;
-}
-.mk-agents::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  pointer-events: none;
-  background: url("/images/alpine-panorama.webp") center bottom / cover no-repeat;
-  filter: var(--footer-mountain-filter);
-  opacity: 0.18;
+  background: var(--surface);
 }
 .mk-agents-grid {
   display: grid;

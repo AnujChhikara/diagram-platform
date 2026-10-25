@@ -12,7 +12,7 @@ const PRODUCT_LINKS = [
 ];
 
 const SOCIALS = [
-  { href: "https://anujchhikara.com", label: "Website", Icon: GlobeIcon },
+  { href: "https://anujchhikara.com", label: "Anuj Chhikara", Icon: GlobeIcon },
   { href: "https://github.com/anujchhikara", label: "GitHub", Icon: GithubIcon },
   { href: "https://www.linkedin.com/in/anujchhikara20/", label: "LinkedIn", Icon: LinkedinIcon },
   { href: "https://twitter.com/anujchhikara07", label: "X", Icon: XIcon },
@@ -24,7 +24,7 @@ export function Footer() {
       <div className="container footer-grid">
         <div className="footer-lead">
           <AppLink className="footer-wordmark" href="/" translate="no">
-            dg
+            TG
           </AppLink>
           <p className="footer-tagline">Diagrams you write as text. The editor runs in your browser; signed-in diagrams are saved to the cloud so you can come back to them.</p>
         </div>
