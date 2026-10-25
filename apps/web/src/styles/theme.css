@@ -297,3 +297,12 @@ dialog::backdrop {
   }
   .btn:active:not(:focus-visible), .icon-btn:active:not(:focus-visible) { transform: none; }
 }
+
+/* Editor workbench layout defaults restored after the Tailwind migration. */
+.workbench {
+  --left: 46%;
+}
+
+.code-host .cm-editor {
+  height: 100%;
+}

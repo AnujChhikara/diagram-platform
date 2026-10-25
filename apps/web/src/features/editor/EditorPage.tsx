@@ -59,9 +59,9 @@ function Workbench({ userId, exportRuntime, layoutOptimizer }: { userId: string 
     else if (action === "close") (target as HTMLDialogElement)?.close();
     else target?.togglePopover();
   };
-  return <><div key={`${entry}:${location.key}`} ref={root} className="editor-workbench">
+  return <><div key={`${entry}:${location.key}`} ref={root} className="editor-workbench relative min-h-0 h-[calc(100dvh-var(--header-height))] w-full grid grid-rows-[minmax(0,1fr)] overflow-hidden bg-[var(--bg)] max-[760px]:h-auto max-[760px]:overflow-visible">
     {loading ? <EditorLoading /> : null}
-    <main id="main" className="workbench grid grid-cols-[220px_minmax(300px,var(--left))_6px_minmax(300px,1fr)] min-h-0 max-[1100px]:grid-cols-[minmax(280px,var(--left))_6px_minmax(280px,1fr)] max-[760px]:grid-cols-1 max-[760px]:grid-rows-[60dvh_70dvh]" aria-busy={loading} style={{ visibility: loading ? "hidden" : undefined }}>
+    <main id="main" className="workbench grid grid-cols-[220px_minmax(300px,var(--left))_6px_minmax(300px,1fr)] h-full min-h-0 min-w-0 w-full max-[1100px]:grid-cols-[minmax(280px,var(--left))_6px_minmax(280px,1fr)] max-[760px]:grid-cols-1 max-[760px]:grid-rows-[60dvh_70dvh]" aria-busy={loading} style={{ visibility: loading ? "hidden" : undefined }}>
       <aside className="files-pane grid grid-rows-[auto_1fr_auto] min-h-0 border-r border-[var(--border)] bg-[var(--surface)] max-[1100px]:hidden [&:has(.space-bar)]:grid-rows-[auto_auto_minmax(0,1fr)_auto]" aria-label="Files">
         <div className="pane-header flex items-center justify-between gap-2 p-[10px_10px_10px_16px]">
           <h2 className="text-[13px] font-semibold text-[color:var(--text-muted)]">Files</h2>
@@ -118,7 +118,7 @@ function Workbench({ userId, exportRuntime, layoutOptimizer }: { userId: string 
       <div className="splitter cursor-col-resize bg-[var(--border)] relative touch-none after:content-[''] after:absolute after:inset-y-0 after:inset-x-[-4px] hover:bg-[var(--accent)] focus-visible:bg-[var(--accent)] data-[dragging]:bg-[var(--accent)] max-[760px]:hidden" role="separator" aria-orientation="vertical" aria-label="Resize editor and preview" tabIndex={0} aria-valuemin={20} aria-valuemax={80} aria-valuenow={45}></div>
 
       <section className="preview-pane relative grid grid-cols-[minmax(0,1fr)] min-h-0 min-w-0 [container-type:inline-size] grid-rows-[auto_minmax(0,1fr)_auto] bg-[var(--bg)] max-[760px]:border-t max-[760px]:border-[var(--border)]" aria-label="Preview">
-        <div className="pane-toolbar flex items-center gap-2 h-12 px-3 border-b border-[var(--border)] bg-[var(--surface)] min-w-0 max-[480px]:gap-1 max-[480px]:px-2">
+        <div className="pane-toolbar flex flex-wrap items-center gap-2 min-h-12 py-2 px-3 border-b border-[var(--border)] bg-[var(--surface)] min-w-0 max-[480px]:gap-1 max-[480px]:px-2">
           <label className="visually-hidden" htmlFor="preview-theme">Diagram theme</label>
           <select id="preview-theme" className="select">
             <option value="page">Match page</option>
@@ -129,7 +129,7 @@ function Workbench({ userId, exportRuntime, layoutOptimizer }: { userId: string 
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 0-4H12a2 2 0 0 1 0-4h2a7 7 0 0 0 0-14Z" /><circle cx="7.5" cy="11" r="1.1" fill="currentColor" stroke="none" /><circle cx="10.5" cy="7" r="1.1" fill="currentColor" stroke="none" /><circle cx="15" cy="8" r="1.1" fill="currentColor" stroke="none" /></svg>
             <span className="format-label">Colours</span>
           </button>
-          <div className="zoom-controls flex items-center gap-0.5" role="group" aria-label="Zoom">
+          <div className="zoom-controls flex flex-nowrap items-center gap-0.5 shrink-0" role="group" aria-label="Zoom">
             <button className="icon-btn zoom-out" type="button" title="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M5 12h14" /></svg><span className="visually-hidden">Zoom out</span></button>
             <button className="btn btn-ghost zoom-level min-w-16 h-8 tabular-nums" type="button" title="Fit to view">Fit</button>
             <button className="icon-btn zoom-in" type="button" title="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg><span className="visually-hidden">Zoom in</span></button>
