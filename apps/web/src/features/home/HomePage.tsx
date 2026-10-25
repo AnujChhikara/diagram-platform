@@ -91,7 +91,7 @@ export function HomePage() {
               </AppLink>
             </div>
           </div>
-          <div className="mk-hero-demo min-w-0 [&_.sheet]:w-full">
+          <div className="mk-hero-demo min-w-0 pt-4 sm:pt-8 [&_.sheet]:w-full">
             <LiveExample />
           </div>
         </div>
