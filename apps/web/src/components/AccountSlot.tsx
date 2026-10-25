@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { signInUrl } from "../shared/session.ts";
 import { toggleScheme } from "../shared/theme.ts";
@@ -30,29 +30,46 @@ export function ThemeToggle() {
 
 export function ThemeToggleRow() {
   const scheme = useScheme();
-  const schemeLabel = scheme === "dark" ? "Dark" : "Light";
+  const [pointerMotion, setPointerMotion] = useState(false);
+  const isDark = scheme === "dark";
 
   return (
     <button
       type="button"
-      className="account-item theme-toggle flex items-center justify-between box-border w-full min-h-[44px] px-3 py-2 border-0 rounded-[var(--radius-sm)] bg-transparent text-[var(--text)] text-[13.5px] text-start cursor-pointer hover:bg-[var(--surface-2)] focus-visible:bg-[var(--surface-2)]"
-      onClick={toggleScheme}
-      aria-label={`Theme: ${schemeLabel}`}
+      role="switch"
+      aria-checked={isDark}
+      aria-label="Dark theme"
+      className="account-item theme-toggle flex items-center justify-between box-border w-full min-h-[44px] px-3 py-2 border-0 rounded-[var(--radius-sm)] bg-transparent text-[var(--text)] text-[13.5px] text-start cursor-pointer hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring,currentColor)] focus-visible:bg-[var(--surface-2)] select-none"
+      onClick={(e) => {
+        setPointerMotion(e.detail > 0);
+        toggleScheme();
+      }}
     >
-      <span className="font-medium">Theme: {schemeLabel}</span>
-      <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)] text-[12.5px]">
-        <span className="to-dark inline-flex items-center gap-1">
-          <MoonIcon className="w-3.5 h-3.5" /> Dark
+      <span className="font-medium text-[var(--text)]">Theme</span>
+      <span className="flex items-center gap-2">
+        <span className="w-[36px] text-right text-[12.5px] text-[var(--text-muted)]" aria-hidden="true">
+          {isDark ? "Dark" : "Light"}
         </span>
-        <span className="to-light inline-flex items-center gap-1">
-          <SunIcon className="w-3.5 h-3.5" /> Light
+        <span
+          aria-hidden="true"
+          className={`relative inline-flex items-center w-[44px] h-[24px] p-[2px] rounded-full ${
+            isDark ? "bg-[var(--accent,#3b82f6)]" : "bg-[var(--border,#d1d5db)]"
+          }`}
+        >
+          <span
+            className={`inline-flex items-center justify-center w-[20px] h-[20px] rounded-full bg-white shadow-sm text-[var(--text-muted)] motion-reduce:transition-none ${
+              pointerMotion ? "transition-transform duration-[180ms] ease-[cubic-bezier(0.16,1,0.3,1)]" : ""
+            } ${
+              isDark ? "translate-x-5 text-zinc-800" : "translate-x-0 text-amber-500"
+            }`}
+          >
+            {isDark ? <MoonIcon className="w-3 h-3" /> : <SunIcon className="w-3 h-3" />}
+          </span>
         </span>
       </span>
     </button>
   );
-}
-
-function initials(name: string, email: string): string {
+}function initials(name: string, email: string): string {
   const source = name || email;
   return source
     .split(/[\s@.]+/)
