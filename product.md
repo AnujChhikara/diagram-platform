@@ -31,7 +31,7 @@ There is **no built-in AI model or prompt-to-diagram generation service**. An ex
 | Local Node application | Browser-local editor workspace and a local rendering API; no cloud account required | Work on diagrams without the hosted account system |
 | CLI and local MCP | Files on disk, with no website or cloud account required | Repository workflows, automation and local agents |
 
-On the hosted site, Home, Docs, Agents and valid shared pages are public. Editor, Diagrams, Teams and Account require sign-in. Both direct page requests and client-side navigation enforce this distinction. A failed account check does not turn the hosted editor into an anonymous local editor.
+On the hosted site, Home, Docs, Agents, Templates, Integrations, Pricing and valid shared pages are public. Editor, Diagrams, Teams and Account require sign-in. Both direct page requests and client-side navigation enforce this distinction. A failed account check does not turn the hosted editor into an anonymous local editor.
 
 The local Node mode is intentionally different: files are held in that browser's local storage until the user downloads them or works through filesystem tools. Local browser storage is not a cloud backup, and clearing it can remove that workspace.
 
@@ -39,15 +39,15 @@ The local Node mode is intentionally different: files are held in that browser's
 
 ### Home — `/`
 
-The home page explains text-based diagramming, presents examples and gives access to the editor, documentation and agent setup. Its diagram demonstration remains a functional part of the landing experience. The primary editor action and outlined documentation action use consistent button sizing, including the stacked mobile layout.
+The home page uses a split hero: copy and calls to action on one side, with a functional live diagram demonstration on the other. The demonstration remains part of the landing experience rather than a static image. The primary editor action and outlined documentation action use consistent button sizing, including the stacked mobile layout. The presentation uses the shared alpine backdrop and theme tokens while retaining Inter Variable and IBM Plex Mono; decorative imagery does not change diagram renderer themes or diagram content.
 
 The visual system uses light and dark monochrome surfaces with orange accents. Theme controls apply across the application; the editor can also select a separate preview theme. The footer provides product/resource links and the configured creator/social links.
 
 ### Shared application shell
 
-The website is a React and TypeScript single-page application. Internal navigation changes routes without reloading the whole document. The shared header stays mounted between pages, helping keep account controls and navigation stable.
+The website is a React and TypeScript single-page application. Internal navigation changes routes without reloading the whole document. Public routes (Home, Docs, Agents, Templates, Integrations and Pricing) share one public shell whose header stays mounted between those pages, keeping account controls and navigation stable. Private routes (/diagrams, /teams and /account) use a separate stable workspace shell with its own sidebar, top search, workspace switcher and account controls instead of the public header. The switch between the public and workspace shells is intentional and route-level; it does not reset cached session/account state, and workspace selection is preserved through the `space` query parameter.
 
-On narrow screens, the header uses a compact menu disclosure. The menu supports keyboard access, Escape and outside-click dismissal, and closes after navigation. It overlays the page instead of adding a second permanent navigation row. Page and account loading states reserve space with skeleton/shimmer placeholders. Reduced-motion preferences remove unnecessary motion.
+On narrow screens, the public header uses an accessible Product menu plus a compact navigation disclosure: the Product menu exposes Editor, Agents and Workspace entries, and the mobile menu supports keyboard access, Escape and outside-click dismissal, closes after navigation and overlays the page instead of adding a second permanent navigation row. The workspace shell has its own mobile drawer and bottom navigation. Page and account loading states reserve space with skeleton/shimmer placeholders. Reduced-motion preferences remove unnecessary motion.
 
 Legacy links such as `/editor.html` redirect to the clean route while preserving their query string and fragment. Route-level error boundaries provide recovery without removing the navigation shell.
 
@@ -58,6 +58,18 @@ The documentation page explains the language, shows examples by kind and covers 
 ### Agents — `/agents`
 
 This page explains local and remote agent workflows, provides client-specific setup snippets and exposes account token management to signed-in users. It covers clients such as Claude Code, Codex, OpenCode, Cursor, VS Code, Gemini CLI and Claude Desktop. Copy controls make the configuration and example commands reusable.
+
+### Templates — `/templates`
+
+The Templates page lists eight real starter diagrams: System architecture, Microservices, Data pipeline, AI application, Infrastructure (IaC), Org chart, Sequence flow and Kubernetes deployment. Each has a category, description and tags. Users can search by title, description, category or tag, and filter by category (with tag matching for categories such as Security, Product and Team). Previews render lazily as cards scroll into view and show a loading/error state. **Use template** stages the template's files into the editor handoff and opens `/editor`; saving to a cloud account requires sign-in and consumes the normal creation allowance. Templates are starting points, not automatically saved library files.
+
+### Integrations — `/integrations`
+
+The Integrations page distinguishes guides that work today from planned connections. Guide entries cover export/copy workflows for GitHub, Notion, Slack, Confluence and Google Docs; VS Code is reached through MCP setup on the Agents page. Planned entries (Figma, Linear, Jira, Google Drive, Microsoft Teams, ClickUp) are marked **Planned** and do not imply an OAuth connection, background sync or host-side integration. There is no fake OAuth flow or automatic background synchronization; actual connections remain future work.
+
+### Pricing — `/pricing`
+
+The Pricing page restates the free allowance of **20 newly saved diagrams per day** and **1,000 saved edits per day**, with all diagram kinds, editor, exports and sharing included. A planned Paid tier advertises higher daily allowances, team workspaces and planned publishing destinations, but states explicitly that there is no checkout or invented price yet; paid tiers will be announced when ready. See section 9 for accounting and enforcement details.
 
 ## 4. The diagram language and shared capabilities
 
@@ -260,11 +272,9 @@ Clipboard actions include source text, SVG markup, Markdown snippets and availab
 
 ## 7. Saved diagram library — `/diagrams`
 
-The library is the cloud overview of a selected personal or team workspace. Cards show a thumbnail, filename/title, diagram kind, modification time and sharing state. Thumbnails are generated in the background and can be generated on demand if missing.
+The library is the cloud overview of a selected personal or team workspace. Cards show a thumbnail, filename/title, diagram kind, modification time and sharing state. Thumbnails are generated in the background and can be generated on demand if missing. The page supports grid and list views, searching names/titles/kinds, sorting by recent activity/name/kind, and filtering all files, files without folders or a particular folder. Workspace selection changes the dataset and applicable permissions; team viewers see a read-only workspace.
 
-Users can search names, titles and kinds, sort by recent activity/name/kind, and filter all files, files without folders or a particular folder. Workspace selection changes the dataset and applicable permissions.
-
-Available actions include opening, creating, renaming/moving, duplicating, sharing and deleting diagrams. A duplicate is a newly saved file and consumes the creation allowance. Renaming retains the diagram identity, history and share token while updating dependencies as necessary. A plain filename change and a source rewrite are different operations for edit accounting.
+Available actions include opening, creating, renaming/moving, duplicating, sharing and deleting diagrams (where the signed-in role permits). A duplicate is a newly saved file and consumes the creation allowance. Renaming retains the diagram identity, history and share token while updating dependencies as necessary. A plain filename change and a source rewrite are different operations for edit accounting.
 
 Deletion removes the file's metadata, version history and active share link; object cleanup runs in the background. It is not a recycle bin. Deleting a model file can also leave diagrams that reference it unable to render, so dependencies remain relevant even when the library presents files as individual cards.
 

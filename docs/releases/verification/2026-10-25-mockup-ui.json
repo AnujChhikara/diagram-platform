@@ -1,0 +1,149 @@
+{
+  "source": "580b02e0d0074fdddce6893728ac32704bfe233f",
+  "version": "3e4c8285-1f06-4461-84fa-63e9c49f7275",
+  "deployment": "792fa064-ce4a-448d-974f-f9ff43c554d2",
+  "tests": {
+    "files": 115,
+    "passed": 1502,
+    "skipped": 23,
+    "scopedFinalPassed": 40
+  },
+  "typechecks": [
+    "root",
+    "web",
+    "cloud"
+  ],
+  "browser": {
+    "passed": true,
+    "checks": 175,
+    "failures": 0,
+    "widths": [
+      390,
+      768,
+      1440
+    ],
+    "schemes": [
+      "light",
+      "dark"
+    ],
+    "limitations": [
+      "Publishing UI not tested: requires a v1-enabled signed-in session and a diagram fixture; not exercised here to avoid unsupported backend writes."
+    ],
+    "authentication": "Private contexts use representative browser-only fixtures."
+  },
+  "productionHttp": {
+    "passed": true,
+    "pages": [
+      {
+        "path": "/",
+        "status": 200,
+        "reviewedAsset": true
+      },
+      {
+        "path": "/templates",
+        "status": 200,
+        "reviewedAsset": true
+      },
+      {
+        "path": "/integrations",
+        "status": 200,
+        "reviewedAsset": true
+      },
+      {
+        "path": "/agents",
+        "status": 200,
+        "reviewedAsset": true
+      },
+      {
+        "path": "/pricing",
+        "status": 200,
+        "reviewedAsset": true
+      },
+      {
+        "path": "/docs",
+        "status": 200,
+        "reviewedAsset": true
+      }
+    ],
+    "anonymous": {
+      "userIsNull": true,
+      "v1": false,
+      "accountStatus": 401
+    },
+    "render": {
+      "status": 200,
+      "ok": true,
+      "kind": "model",
+      "svg": true
+    }
+  },
+  "productionTouchBrowser": {
+    "passed": true,
+    "checks": [
+      {
+        "scheme": "light",
+        "path": "/templates",
+        "spa": true,
+        "overflow": false
+      },
+      {
+        "scheme": "light",
+        "path": "/integrations",
+        "spa": true,
+        "overflow": false
+      },
+      {
+        "scheme": "light",
+        "path": "/pricing",
+        "spa": true,
+        "overflow": false
+      },
+      {
+        "scheme": "light",
+        "path": "/docs",
+        "spa": true,
+        "overflow": false
+      },
+      {
+        "scheme": "light",
+        "me": 1,
+        "errors": 0
+      },
+      {
+        "scheme": "dark",
+        "path": "/templates",
+        "spa": true,
+        "overflow": false
+      },
+      {
+        "scheme": "dark",
+        "path": "/integrations",
+        "spa": true,
+        "overflow": false
+      },
+      {
+        "scheme": "dark",
+        "path": "/pricing",
+        "spa": true,
+        "overflow": false
+      },
+      {
+        "scheme": "dark",
+        "path": "/docs",
+        "spa": true,
+        "overflow": false
+      },
+      {
+        "scheme": "dark",
+        "me": 1,
+        "errors": 0
+      }
+    ]
+  },
+  "models": {
+    "implementation": "opencode-go/beam-free",
+    "review": "Antigravity Gemini3.8Flash",
+    "paidGoUsed": false,
+    "privacyRelaxed": false
+  }
+}
