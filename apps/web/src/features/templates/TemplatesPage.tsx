@@ -99,7 +99,7 @@ export function TemplatesPage() {
   return (
     <main id="main" className="templates-page pb-16">
       <section className="templates-hero relative overflow-hidden pt-[72px] pb-14">
-        <div className="container templates-hero-grid mx-auto w-[min(1200px,calc(100%-48px))] max-[899px]:w-[calc(100%-32px)] grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-8 items-center max-[640px]:grid-cols-1">
+        <div className="templates-hero-grid mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)] grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-8 items-center max-[640px]:grid-cols-1">
           <div className="templates-hero-copy">
             <p className="eyebrow">Templates</p>
             <h1 className="text-[clamp(34px,5vw,56px)] tracking-[-0.04em] leading-[1.05] mt-[10px] mb-4">Start faster with beautiful templates.</h1>
@@ -113,7 +113,7 @@ export function TemplatesPage() {
         </div>
       </section>
 
-      <section className="templates-toolbar container mx-auto w-[min(1200px,calc(100%-48px))] max-[899px]:w-[calc(100%-32px)] grid gap-4 mt-6 mb-8" aria-label="Search and filter templates">
+      <section className="templates-toolbar mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)] grid gap-4 mt-6 mb-8" aria-label="Search and filter templates">
         <label className="templates-search relative block">
           <span className="visually-hidden">Search templates</span>
           <svg className="absolute left-[14px] top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-[var(--text-faint)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -143,7 +143,7 @@ export function TemplatesPage() {
         </div>
       </section>
 
-      <section className="container templates-grid-section mx-auto w-[min(1200px,calc(100%-48px))] max-[899px]:w-[calc(100%-32px)]">
+      <section className="templates-grid-section mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)]">
         {filtered.length === 0 ? (
           <div className="templates-empty text-center py-12 px-4 text-[var(--text-muted)]">
             <h2>No templates match</h2>
@@ -174,7 +174,7 @@ export function TemplatesPage() {
         )}
       </section>
 
-      <section className="templates-footer container mx-auto w-[min(1200px,calc(100%-48px))] max-[899px]:w-[calc(100%-32px)] mt-14 pt-8 border-t border-[var(--border)]" aria-labelledby="templates-why-title">
+      <section className="templates-footer mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)] mt-14 pt-8 border-t border-[var(--border)]" aria-labelledby="templates-why-title">
         <h2 id="templates-why-title" className="text-[clamp(24px,3vw,32px)] mb-1.5">Why use templates</h2>
         <p className="templates-footer-lead text-[var(--text-muted)] mb-5">Build better diagrams, faster.</p>
         <div className="templates-why-grid grid grid-cols-3 gap-4 max-[1024px]:grid-cols-1">

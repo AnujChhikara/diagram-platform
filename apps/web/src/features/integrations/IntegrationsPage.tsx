@@ -95,7 +95,7 @@ export function IntegrationsPage() {
     <main id="main" className="integrations-page pb-16">
       <section className="integrations-hero relative overflow-hidden pt-[72px] pb-16">
         <img className="integrations-backdrop absolute inset-0 w-full h-full object-cover opacity-[0.24] [filter:saturate(0.85)_contrast(1.05)]" src="/images/alpine-panorama.webp" alt="" aria-hidden="true" />
-        <div className={`container integrations-hero-grid ${CONTAINER} relative grid grid-cols-[minmax(0,1fr)_minmax(0,360px)] gap-10 items-center max-[900px]:grid-cols-1`}>
+        <div className={`integrations-hero-grid ${CONTAINER} relative grid grid-cols-[minmax(0,1fr)_minmax(0,360px)] gap-10 items-center max-[900px]:grid-cols-1`}>
           <div className="integrations-hero-copy">
             <p className="eyebrow">Integrations</p>
             <h1 className="text-[clamp(34px,5vw,56px)] tracking-[-0.04em] leading-[1.05] mt-[10px] mb-4">Connect dg to your stack.</h1>
@@ -152,7 +152,7 @@ export function IntegrationsPage() {
         </div>
       </section>
 
-      <section className={`container integrations-capabilities ${CONTAINER} pt-10 pb-6`} aria-labelledby="capabilities-title">
+      <section className={`integrations-capabilities ${CONTAINER} pt-10 pb-6`} aria-labelledby="capabilities-title">
         <h2 id="capabilities-title" className="visually-hidden">
           Capabilities
         </h2>
@@ -190,7 +190,7 @@ export function IntegrationsPage() {
         </div>
       </section>
 
-      <section className={`container integrations-list ${CONTAINER} pt-6 pb-0`} id="integrations" aria-labelledby="integrations-title">
+      <section className={`integrations-list ${CONTAINER} pt-6 pb-0`} id="integrations" aria-labelledby="integrations-title">
         <h2 id="integrations-title" className="text-[clamp(22px,3vw,28px)] m-0 mb-4">Popular integrations</h2>
         <ul className="integration-grid grid grid-cols-4 gap-4 list-none m-0 mb-2 p-0 max-[900px]:grid-cols-2 max-[640px]:grid-cols-1" role="list">
           {POPULAR.map((item) => (

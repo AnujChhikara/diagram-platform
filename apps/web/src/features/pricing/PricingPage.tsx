@@ -9,7 +9,7 @@ export function PricingPage() {
   return (
     <main id="main" className="pricing-page pb-16">
       <section className="pricing-hero pt-[72px] pb-10">
-        <div className={`container ${CONTAINER}`}>
+        <div className={`${CONTAINER}`}>
           <p className="eyebrow">Pricing</p>
           <h1 className="text-[clamp(34px,5vw,56px)] tracking-[-0.04em] mt-[10px] mb-4">Simple, honest pricing.</h1>
           <p className="lead">
@@ -18,7 +18,7 @@ export function PricingPage() {
         </div>
       </section>
 
-      <section className={`container pricing-grid ${CONTAINER} grid grid-cols-2 gap-5 max-w-[880px] max-[640px]:grid-cols-1`} aria-labelledby="plans-title">
+      <section className={`pricing-grid ${CONTAINER} grid grid-cols-2 gap-5 max-w-[880px] max-[640px]:grid-cols-1`} aria-labelledby="plans-title">
         <h2 id="plans-title" className="visually-hidden">Plans</h2>
         <article className="pricing-card pricing-card-free p-7 border border-[var(--border-strong)] rounded-2xl bg-[var(--surface)] grid gap-3.5 content-start shadow-[var(--shadow-sm,0_2px_8px_rgba(0,0,0,0.06))]">
           <p className="pricing-name text-sm font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)] m-0">Free</p>

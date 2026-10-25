@@ -105,10 +105,10 @@ export function HomePage() {
           aria-hidden="true"
         />
         <div
-          className="absolute inset-0 -z-10 pointer-events-none bg-[linear-gradient(90deg,color-mix(in_srgb,var(--bg)_58%,transparent)_0%,color-mix(in_srgb,var(--bg)_30%,transparent)_30%,color-mix(in_srgb,var(--bg)_10%,transparent)_52%,transparent_72%),linear-gradient(180deg,transparent_0%,color-mix(in_srgb,var(--bg)_4%,transparent)_72%,color-mix(in_srgb,var(--bg)_20%,transparent)_100%)]"
+          className="absolute inset-0 -z-10 pointer-events-none bg-[linear-gradient(90deg,color-mix(in_srgb,var(--bg)_88%,transparent)_0%,color-mix(in_srgb,var(--bg)_76%,transparent)_20%,color-mix(in_srgb,var(--bg)_52%,transparent)_34%,color-mix(in_srgb,var(--bg)_24%,transparent)_48%,transparent_64%),linear-gradient(180deg,transparent_0%,color-mix(in_srgb,var(--bg)_6%,transparent)_72%,color-mix(in_srgb,var(--bg)_22%,transparent)_100%)] max-[1050px]:bg-[linear-gradient(180deg,color-mix(in_srgb,var(--bg)_88%,transparent)_0%,color-mix(in_srgb,var(--bg)_76%,transparent)_18%,color-mix(in_srgb,var(--bg)_48%,transparent)_35%,color-mix(in_srgb,var(--bg)_22%,transparent)_500px,transparent_720px)]"
           aria-hidden="true"
         />
-        <div className="container mx-auto w-[min(1520px,calc(100%-48px))] mk-hero-grid grid grid-cols-[minmax(0,0.34fr)_minmax(0,0.66fr)] gap-10 items-center max-[1050px]:grid-cols-1">
+        <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1520px] max-[640px]:w-[calc(100%_-_32px)] mk-hero-grid grid grid-cols-[minmax(0,0.34fr)_minmax(0,0.66fr)] gap-10 items-center max-[1050px]:grid-cols-1">
           <div className="mk-hero-copy grid gap-5 min-w-0">
             <p className="mk-eyebrow inline-flex items-center gap-2 py-[5px] px-[13px] border border-[var(--border)] rounded-full bg-[var(--surface)] text-[var(--text-muted)] text-[12.5px] font-[520] tracking-[0.01em] w-fit">
               Diagrams for a clearer world.
@@ -121,14 +121,14 @@ export function HomePage() {
               <br />
               a tool to draw any diagram.
             </h1>
-            <p className="mk-lead text-[clamp(15px,1.3vw,18px)] leading-[1.6] text-[var(--text-muted)] max-w-[34em]">
+            <p className="mk-lead text-[clamp(15px,1.3vw,18px)] leading-[1.6] text-[var(--text)] max-w-[34em]">
               One language for every kind of diagram. Create, edit, validate, and export diagrams with your favourite AI agent - from architecture and sequences to mind maps and schemas.
             </p>
             <div className="mk-hero-actions flex flex-wrap gap-3 mt-1">
               <AppLink className="btn btn-primary btn-lg min-w-[168px] w-auto" href="/agents">
                 Set up your AI agent
               </AppLink>
-              <AppLink className="btn btn-outline btn-lg min-w-[168px] w-auto" href="/editor">
+              <AppLink className="btn btn-outline btn-lg min-w-[168px] w-auto bg-[var(--surface)]" href="/editor">
                 Open editor
               </AppLink>
             </div>
@@ -140,7 +140,7 @@ export function HomePage() {
       </section>
 
       <section className="mk-strip border-y border-[var(--border)] py-6 bg-[color-mix(in_srgb,var(--surface)_72%,transparent)]" aria-label="Works with your workflow">
-        <div className="container mk-strip-inner flex items-center gap-6 flex-wrap justify-between">
+        <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)] mk-strip-inner flex items-center gap-6 flex-wrap justify-between">
           <p className="mk-strip-label font-mono text-[11.5px] font-[520] tracking-[0.08em] uppercase text-[var(--text-faint)]">
             Works with your workflow
           </p>
@@ -159,7 +159,7 @@ export function HomePage() {
       </section>
 
       <section className="mk-features py-24 border-b border-[var(--border)] max-[640px]:py-18" aria-labelledby="features-title">
-        <div className="container">
+        <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)]">
           <div className="mk-section-head grid gap-[14px] max-w-[44em] mb-10">
             <h2 id="features-title" className="text-[clamp(26px,3vw,40px)] font-semibold tracking-[-0.035em]">
               Everything you need to keep diagrams in sync
@@ -187,7 +187,7 @@ export function HomePage() {
       </section>
 
       <section className="mk-agents py-24 border-b border-[var(--border)] bg-[var(--surface)] max-[640px]:py-18" aria-labelledby="agents-title">
-        <div className="container mk-agents-grid grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-12 items-center max-[900px]:grid-cols-1">
+        <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)] mk-agents-grid grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-12 items-center max-[900px]:grid-cols-1">
           <div className="mk-agents-copy grid gap-[18px] min-w-0">
             <p className="mk-eyebrow inline-flex items-center gap-2 py-[5px] px-[13px] border border-[var(--border)] rounded-full bg-[var(--surface)] text-[var(--text-muted)] text-[12.5px] font-[520] tracking-[0.01em] w-fit">
               AI that diagrams with you
