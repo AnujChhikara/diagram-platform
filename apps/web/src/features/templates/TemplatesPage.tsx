@@ -3,6 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AppLink } from "../../components/AppLink.tsx";
 import { ReusableModelsArt, CrispExportsArt, TeamCollaborationArt } from "../../components/MockupArt.tsx";
+import { Skeleton } from "../../components/Loading.tsx";
+import { Input } from "../../components/ui/input.tsx";
+import { Button } from "../../components/ui/button.tsx";
 import { usePageMeta } from "../../app/meta.ts";
 import { useScheme } from "../../app/use-scheme.ts";
 import { renderDiagram, svgUrl, type Files } from "../../shared/api.ts";
@@ -61,12 +64,18 @@ export function TemplatePreview({ template }: { template: DiagramTemplate }) {
   const failed = render.status === "error" || (render.isSuccess && !render.data?.svg);
 
   return (
-    <div className="template-thumb relative aspect-[4/3] min-h-[160px] bg-[var(--surface-2)] overflow-hidden grid place-items-center" ref={containerRef} aria-busy={loading ? "true" : "false"}>
-      {url ? <img className="w-full h-full object-contain block" src={url} alt={`${template.title} diagram preview`} loading="lazy" decoding="async" /> : null}
-      {loading ? <div className="template-thumb-state template-thumb-loading absolute inset-0 grid place-items-center text-[13px] text-[var(--text-muted)] bg-[var(--surface-2)]" role="status">Loading preview…</div> : null}
-      {failed ? <div className="template-thumb-state template-thumb-error absolute inset-0 grid place-items-center text-[13px] text-[var(--text-muted)] bg-[var(--surface-2)]" role="alert">Preview unavailable</div> : null}
+    <div className="template-thumb relative aspect-[16/10] min-h-[180px] p-4 bg-[var(--surface-2)] overflow-hidden grid place-items-center" ref={containerRef} aria-busy={loading ? "true" : "false"}>
+      {url ? <img className="absolute inset-4 w-[calc(100%-32px)] h-[calc(100%-32px)] object-contain block" src={url} alt={`${template.title} diagram preview`} loading="lazy" decoding="async" /> : null}
+      {loading ? (
+        <div className="template-thumb-state template-thumb-loading absolute inset-0 p-4" role="status">
+          <Skeleton className="w-full h-full rounded-lg bg-[var(--surface-3,var(--border))]" />
+          <span className="visually-hidden">Loading preview…</span>
+        </div>
+      ) : null}
+      {failed ? <div className="template-thumb-state template-thumb-error absolute inset-0 grid place-items-center text-[13px] text-[var(--text-muted)] bg-[var(--surface-2)] p-4 text-center" role="alert">Preview unavailable</div> : null}
     </div>
   );
+
 }
 
 export function TemplatesPage() {
@@ -117,7 +126,7 @@ export function TemplatesPage() {
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />
           </svg>
-          <input
+          <Input
             type="search"
             className="templates-search-input w-full h-[46px] pl-[42px] pr-[14px] border border-[var(--border-strong)] rounded-xl bg-[var(--surface)] text-[var(--text)]"
             placeholder="Search templates"
@@ -147,23 +156,29 @@ export function TemplatesPage() {
             <p>Try a different search or category.</p>
           </div>
         ) : (
-          <ul className="template-grid grid grid-cols-4 gap-5 list-none m-0 p-0 max-[1024px]:grid-cols-2 max-[640px]:grid-cols-1" role="list">
+          <ul className="template-grid grid grid-cols-3 gap-6 list-none m-0 p-0 max-[1024px]:grid-cols-2 max-[640px]:grid-cols-1" role="list">
             {filtered.map((template) => (
-              <li className="template-card grid gap-0 border border-[var(--border)] rounded-[14px] bg-[var(--surface)] overflow-hidden shadow-[var(--shadow-sm,0_2px_8px_rgba(0,0,0,0.06))]" key={template.id}>
+              <li className="template-card flex flex-col h-full border border-[var(--border)] rounded-[16px] bg-[var(--surface)] overflow-hidden shadow-sm hover:shadow-md focus-within:border-[var(--border-strong)] transition-shadow duration-150" key={template.id}>
                 <TemplatePreview template={template} />
-                <div className="template-card-body grid gap-2.5 p-4">
-                  <h2 className="template-card-title text-[17px] m-0">{template.title}</h2>
-                  <p className="template-card-description text-[var(--text-muted)] text-sm m-0 leading-[1.45]">{template.description}</p>
+                <div className="template-card-body p-5 flex flex-col gap-3 grow">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs font-medium tracking-wide uppercase text-[var(--text-faint)]">{template.category}</span>
+                    <h2 className="template-card-title text-[18px] sm:text-[20px] font-semibold leading-snug m-0 text-[var(--text)]">{template.title}</h2>
+                  </div>
+                  <p className="template-card-description text-[var(--text-muted)] text-sm m-0 line-clamp-2 min-h-[42px] leading-relaxed">{template.description}</p>
                   <div className="template-tags flex flex-wrap gap-1.5">
                     {template.tags.map((tag) => (
-                      <span className="template-tag text-[11.5px] px-2 py-[3px] rounded-full bg-[var(--surface-2)] text-[var(--text-muted)] border border-[var(--border)]" key={tag}>
+                      <span className="template-tag text-[11px] px-2 py-0.5 rounded-full bg-[var(--surface-2)] text-[var(--text-muted)] border border-[var(--border)] font-normal" key={tag}>
                         {tag}
                       </span>
                     ))}
                   </div>
-                  <button type="button" className="template-use justify-self-start h-10 px-4 border border-[var(--border-strong)] rounded-[10px] bg-[var(--surface)] text-[var(--text)] font-semibold cursor-pointer hover:bg-[var(--text)] hover:text-[var(--surface)]" onClick={() => useTemplate(template)}>
-                    Use template <span aria-hidden="true">→</span>
-                  </button>
+                  <div className="mt-auto pt-4">
+                    <Button variant="outline" className="template-use w-full h-[44px] justify-center gap-1.5 font-medium" onClick={() => useTemplate(template)} aria-label={`Use ${template.title} template`}>
+                      <span>Use template</span>
+                      <span aria-hidden="true">→</span>
+                    </Button>
+                  </div>
                 </div>
               </li>
             ))}
