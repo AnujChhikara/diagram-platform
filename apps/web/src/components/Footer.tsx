@@ -63,12 +63,7 @@ export function Footer() {
       </div>
 
       <div className="footer-base mx-auto w-[min(1200px,calc(100%-48px))] max-[720px]:w-[calc(100%-32px)] flex justify-between items-center gap-2 gap-x-6 flex-wrap mt-8 pt-5 border-t border-[var(--border)] text-[12.5px] text-[var(--text-muted)] max-[720px]:flex-col max-[720px]:items-start max-[720px]:gap-1.5">
-        <p className="footer-copy m-0">
-          <a className="text-inherit underline decoration-[color-mix(in_oklch,var(--text)_30%,transparent)] underline-offset-3 hover:text-[var(--text)] hover:decoration-[var(--text)] focus-visible:text-[var(--text)] focus-visible:decoration-[var(--text)]" href="https://anujchhikara.com" target="_blank" rel="noopener noreferrer">
-            Anuj Chhikara
-            <span className="visually-hidden"> (opens in a new tab)</span>
-          </a>
-        </p>
+
         <p className="footer-license m-0">Inter and IBM Plex Mono are used under the SIL Open Font License.</p>
       </div>
     </footer>
