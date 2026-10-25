@@ -18,13 +18,6 @@ export function PricingSection() {
                 Every account receives a generous daily allowance resetting at midnight UTC. When you need custom volume, tailored storage, or dedicated onboarding, we shape limits together.
               </p>
             </div>
-            <svg aria-hidden="true" className="w-32 h-32 opacity-35 max-md:hidden shrink-0" viewBox="0 0 120 120" fill="none" stroke="currentColor">
-              <circle cx="60" cy="60" r="44" strokeWidth="1.5" strokeDasharray="4 4" />
-              <circle cx="60" cy="24" r="6" fill="currentColor" />
-              <circle cx="28" cy="78" r="6" fill="currentColor" />
-              <circle cx="92" cy="78" r="6" fill="currentColor" />
-              <path d="M60 24L28 78M60 24L92 78M28 78L92 78" strokeWidth="1.5" />
-            </svg>
           </div>
         </div>
       </section>
