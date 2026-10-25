@@ -69,7 +69,7 @@ The Integrations page distinguishes guides that work today from planned connecti
 
 ### Pricing — `/pricing`
 
-The Pricing page restates the free allowance of **20 newly saved diagrams per day** and **1,000 saved edits per day**, with all diagram kinds, editor, exports and sharing included. A planned Paid tier advertises higher daily allowances, team workspaces and planned publishing destinations, but states explicitly that there is no checkout or invented price yet; paid tiers will be announced when ready. See section 9 for accounting and enforcement details.
+The Pricing page details the default **Free** tier alongside an inquiry-based **Contact** tier. Every Free account receives an active allowance of **20 newly saved diagrams per day** and **1,000 saved edits per day** (resetting midnight UTC), including all diagram kinds, live text preview/validation, SVG/PNG exports, reusable models, external agent/MCP workflows, and team workspaces with member roles. For organizations requiring higher creation or edit throughput, increased storage allowances, team rollout assistance, priority support, or custom integrations, dg offers bespoke terms agreed directly via email (`anuj.dev.in@gmail.com`), without automated checkout or arbitrary paywalled base features. See section 9 for accounting and enforcement details.
 
 ## 4. The diagram language and shared capabilities
 
