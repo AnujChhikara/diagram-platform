@@ -101,7 +101,7 @@ export function IntegrationsPage() {
 
   return (
     <main id="main" className="integrations-page pb-16">
-      <section className="integrations-hero relative overflow-hidden pt-[72px] pb-20">
+      <section className="integrations-hero relative overflow-hidden pt-[88px] max-[720px]:pt-[88px] min-[721px]:pt-[104px] pb-20">
         <div className={`integrations-hero-grid ${CONTAINER} relative grid grid-cols-[minmax(0,1fr)_minmax(0,360px)] gap-10 items-center max-[900px]:grid-cols-1`}>
           <div className="integrations-hero-copy">
             <p className="eyebrow">Integrations</p>
