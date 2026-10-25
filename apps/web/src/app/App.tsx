@@ -63,7 +63,7 @@ export function App() {
   const embedded = /^\/embed\/[\w-]+$/.test(location.pathname);
   const workspace = isWorkspacePath(location.pathname);
   const showHeader = !embedded && !workspace;
-  const showFooter = !embedded && !workspace && location.pathname.replace(/\/+$/, "") !== paths.editor;
+  const showFooter = !embedded && !workspace && (location.pathname.replace(/\/+$/, "") || "/") === paths.home;
   return (
     <>
       <a className="skip-link" href="#main">
