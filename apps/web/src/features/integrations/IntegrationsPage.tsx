@@ -28,23 +28,31 @@ const MORE: Integration[] = [
 
 const HUB_TOOLS = ["GitHub", "Notion", "Slack", "Figma", "Linear", "Jira", "Confluence", "Drive"];
 
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-}
+const INTEGRATION_ICONS: Record<string, string> = {
+  GitHub: "/images/integrations/github-icon.svg",
+  Notion: "/images/integrations/notion-icon.svg",
+  Slack: "/images/integrations/slack-icon.svg",
+  Figma: "/images/integrations/figma.svg",
+  Linear: "/images/integrations/linear-icon.svg",
+  Jira: "/images/integrations/jira.svg",
+  Confluence: "/images/integrations/confluence.svg",
+  "Google Drive": "/images/integrations/google-drive.svg",
+  Drive: "/images/integrations/google-drive.svg",
+  "Google Docs": "/images/integrations/google-docs.svg",
+  "Microsoft Teams": "/images/integrations/microsoft-teams.svg",
+  "VS Code": "/images/integrations/visual-studio-code.svg",
+  ClickUp: "/images/integrations/clickup-icon.svg",
+};
 
 function AppMark({ name, className = "app-mark" }: { name: string; className?: string }) {
   const small = className.includes("app-mark-small");
+  const src = INTEGRATION_ICONS[name];
   return (
     <svg className={`${className} ${small ? "w-[30px] h-[30px]" : "w-9 h-9"} flex-none`} viewBox="0 0 40 40" role="img" aria-label={`${name} app mark`}>
-      <rect x="2" y="2" width="36" height="36" rx="11" className="app-mark-bg fill-[var(--surface-2)] stroke-[var(--border-strong)] stroke-1" />
-      <text x="20" y="26" textAnchor="middle" className={`app-mark-text ${small ? "text-[10px]" : "text-[12px]"} font-bold fill-[var(--text)] font-mono`}>
-        {initials(name)}
-      </text>
+      <rect x="2" y="2" width="36" height="36" rx="11" className="app-mark-bg fill-white stroke-[var(--border-strong)] stroke-1" />
+      {src ? (
+        <image href={src} x="8" y="8" width="24" height="24" preserveAspectRatio="xMidYMid meet" role="img" aria-label={`${name} logo`} />
+      ) : null}
     </svg>
   );
 }
@@ -136,11 +144,9 @@ export function IntegrationsPage() {
                 const y = 160 + Math.sin(angle) * 124;
                 return (
                   <g key={tool} transform={`translate(${x}, ${y})`}>
-                    <rect x="-28" y="-28" width="56" height="56" rx="16" className="hub-tile fill-[var(--surface)] stroke-[var(--border-strong)] stroke-[1.2]" />
-                    <text y="-2" textAnchor="middle" className="hub-tile-mark text-[15px] font-bold fill-[var(--text)]">
-                      {initials(tool)}
-                    </text>
-                    <text y="16" textAnchor="middle" className="hub-tile-text text-[9px] fill-[var(--text-muted)]">
+                    <rect x="-28" y="-28" width="56" height="56" rx="16" className="hub-tile fill-white stroke-[var(--border-strong)] stroke-[1.2]" />
+                    {INTEGRATION_ICONS[tool] ? <image href={INTEGRATION_ICONS[tool]} x="-14" y="-24" width="28" height="28" preserveAspectRatio="xMidYMid meet" role="img" aria-label={`${tool} logo`} /> : null}
+                    <text y="16" textAnchor="middle" className="hub-tile-text text-[9px] fill-black">
                       {tool}
                     </text>
                   </g>
