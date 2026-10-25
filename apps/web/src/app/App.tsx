@@ -4,7 +4,6 @@ import { PageBoundary } from "../components/PageBoundary.tsx";
 import { RouteSkeleton } from "../components/Loading.tsx";
 import { Header } from "../components/Header.tsx";
 import { Footer } from "../components/Footer.tsx";
-import { WorkspaceLayout } from "../components/WorkspaceLayout.tsx";
 import { paths } from "./paths.ts";
 import { useSessionReconciler } from "./session.ts";
 
@@ -52,18 +51,12 @@ function ScrollToHash() {
   return null;
 }
 
-function isWorkspacePath(pathname: string): boolean {
-  const path = pathname.replace(/\/+$/, "") || "/";
-  return path === paths.diagrams || path === paths.account || path === paths.teams;
-}
-
 export function App() {
   useSessionReconciler();
   const location = useLocation();
   const embedded = /^\/embed\/[\w-]+$/.test(location.pathname);
-  const workspace = isWorkspacePath(location.pathname);
-  const showHeader = !embedded && !workspace;
-  const showFooter = !embedded && !workspace && (location.pathname.replace(/\/+$/, "") || "/") === paths.home;
+  const showHeader = !embedded;
+  const showFooter = !embedded && (location.pathname.replace(/\/+$/, "") || "/") === paths.home;
   return (
     <>
       <a className="skip-link" href="#main">
@@ -71,7 +64,7 @@ export function App() {
       </a>
       {showHeader ? <Header /> : null}
       <ScrollToHash />
-      <PageBoundary key={workspace ? "workspace" : location.pathname}>
+      <PageBoundary key={location.pathname}>
       <Suspense fallback={<RouteSkeleton />}>
         <Routes>
           <Route path={paths.home} element={<HomePage />} />
@@ -80,11 +73,9 @@ export function App() {
           <Route path={paths.templates} element={<TemplatesPage />} />
           <Route path={paths.integrations} element={<IntegrationsPage />} />
           <Route path={paths.pricing} element={<Navigate to="/#pricing" replace />} />
-          <Route element={<WorkspaceLayout />}>
-            <Route path={paths.diagrams} element={<DiagramsPage />} />
-            <Route path={paths.account} element={<AccountPage />} />
-            <Route path={paths.teams} element={<TeamsPage />} />
-          </Route>
+          <Route path={paths.diagrams} element={<DiagramsPage />} />
+          <Route path={paths.account} element={<AccountPage />} />
+          <Route path={paths.teams} element={<TeamsPage />} />
           <Route path="/diagrams/:id/publishing" element={<PublishingPage />} />
           <Route path="/embed/:token" element={<EmbedPage />} />
           <Route path="/s/:token" element={<SharePage />} />

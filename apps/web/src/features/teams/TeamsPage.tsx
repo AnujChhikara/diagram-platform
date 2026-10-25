@@ -80,7 +80,7 @@ function PaidTeamAccess({ userId }: { userId: string }) {
 
   if (accountQuery.isError) {
     return (
-      <div className="teams-page">
+      <main id="main" className="mx-auto w-full max-w-[1200px] px-6 py-12 pb-24 teams-page">
         <div className="teams-error-panel">
           <p className="teams-error-message">
             {accountQuery.error instanceof Error
@@ -95,7 +95,7 @@ function PaidTeamAccess({ userId }: { userId: string }) {
             Retry
           </button>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -104,7 +104,7 @@ function PaidTeamAccess({ userId }: { userId: string }) {
     const hasInvite = new URLSearchParams(returnQuery).has("invite");
 
     return (
-      <div className="teams-page">
+      <main id="main" className="mx-auto w-full max-w-[1200px] px-6 py-12 pb-24 teams-page">
         <div className="max-w-[800px] p-8 rounded border border-[var(--border)] bg-[var(--surface)]">
           <h1 className="gate-title">Team workspaces are a paid feature</h1>
           <p className="gate-lead mt-2">
@@ -124,7 +124,7 @@ function PaidTeamAccess({ userId }: { userId: string }) {
             </AppLink>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 

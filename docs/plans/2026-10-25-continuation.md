@@ -62,3 +62,8 @@ User explicitly requested backend enforcement, not only pricing copy. Migration 
 ### Public-page section alignment and agent logos
 
 Aligned each public page to its existing hero: Agents 1120px across all bands; Home 1520px across highlights, pricing, FAQ and its footer; Templates/Integrations retain 1200px. Standard outer gutters are 24px, reducing to 16px at 640px. Editor/workspace and readable documentation columns remain purpose-specific. Replaced all five agent-tool placeholders with authentic local logo vectors (Claude Code, Cursor, VS Code, OpenCode, Gemini CLI). No production deployment.
+
+
+### Remove redundant workspace chrome
+
+Removed WorkspaceLayout and its obsolete sidebar/search/tab regression tests. Diagrams, Account and Teams now use the shared Header and their own page containers/AuthGates. Paid Teams gates have standalone main landmarks. Updated route regression coverage checks stable header, authenticated navigation and absence of the shell. Paid entitlement and personal features remain intact; production unchanged.
