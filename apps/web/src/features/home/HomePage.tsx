@@ -44,6 +44,7 @@ const INTEGRATIONS_ROW = [
   { name: "Notion", file: "/images/integrations/notion-icon.svg" },
   { name: "Google Docs", file: "/images/integrations/google-docs.svg" },
   { name: "VS Code", file: "/images/integrations/visual-studio-code.svg" },
+  { name: "Confluence", file: "/images/integrations/confluence.svg" },
 ];
 
 export function HomePage() {
@@ -54,11 +55,11 @@ export function HomePage() {
   return (
     <main id="main">
       <section
-        className="mk-hero relative isolate overflow-clip py-24 pb-[110px] border-b border-[var(--border)] max-[640px]:py-16 max-[640px]:pb-24"
+        className="mk-hero relative isolate overflow-clip py-24 pb-[110px] max-[640px]:py-16 max-[640px]:pb-24"
         aria-labelledby="hero-title"
       >
         <div
-          className="absolute inset-0 -z-20 pointer-events-none bg-[url('/images/home-mountains.png')] bg-no-repeat bg-[position:center_bottom] bg-[size:100%_auto] max-[768px]:bg-cover max-[768px]:bg-[position:center_bottom] [mask-image:linear-gradient(to_bottom,black_0%,black_88%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_0%,black_88%,transparent_100%)]"
+          className="absolute inset-0 -z-20 pointer-events-none translate-y-[40%] bg-[url('/images/home-mountains.png')] bg-no-repeat bg-[position:center_bottom] bg-[size:100%_auto] max-[768px]:bg-cover max-[768px]:bg-[position:center_bottom] [mask-image:linear-gradient(to_bottom,black_0%,black_88%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_0%,black_88%,transparent_100%)]"
           aria-hidden="true"
         />
         <div
@@ -96,12 +97,12 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="mk-strip border-b border-[var(--border)] py-14 bg-[var(--surface)]" aria-label="Integrations workflow strip">
-        <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)] flex flex-col items-center text-center">
+      <section className="mk-strip py-14 bg-[var(--surface)]" aria-label="Integrations workflow strip">
+        <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)] flex flex-col items-start text-left">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)] mb-8">
             Integrates with your workflow
           </p>
-          <div className="w-full grid grid-cols-4 max-[899px]:grid-cols-2 gap-8 items-center justify-items-center mb-6">
+          <div className="w-full grid grid-cols-5 max-[899px]:grid-cols-2 gap-6 max-[1100px]:gap-4 items-center justify-items-center mb-6">
             {INTEGRATIONS_ROW.map(({ name, file }) => (
               <AppLink
                 key={name}
@@ -123,7 +124,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="mk-features py-24 border-b border-[var(--border)] max-[640px]:py-18" aria-labelledby="features-title">
+      <section className="mk-features py-24 max-[640px]:py-18" aria-labelledby="features-title">
         <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)]">
           <div className="mk-section-head grid gap-[14px] max-w-[44em] mb-10">
             <h2 id="features-title" className="text-[clamp(26px,3vw,40px)] font-semibold tracking-[-0.035em]">
@@ -151,7 +152,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="mk-agents py-24 border-b border-[var(--border)] bg-[var(--surface)] max-[640px]:py-18" aria-labelledby="agents-title">
+      <section className="mk-agents py-24 bg-[var(--surface)] max-[640px]:py-18" aria-labelledby="agents-title">
         <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)] mk-agents-grid grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-12 items-center max-[900px]:grid-cols-1">
           <div className="mk-agents-copy grid gap-[18px] min-w-0">
             <p className="mk-eyebrow inline-flex items-center gap-2 py-[5px] px-[13px] border border-[var(--border)] rounded-full bg-[var(--surface)] text-[var(--text-muted)] text-[12.5px] font-[520] tracking-[0.01em] w-fit">
@@ -178,7 +179,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="mk-templates py-24 border-b border-[var(--border)]" aria-labelledby="templates-preview-title">
+      <section className="mk-templates py-24" aria-labelledby="templates-preview-title">
         <div className="mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)]">
           <div className="flex flex-wrap items-end justify-between gap-4 mb-10">
             <div>
