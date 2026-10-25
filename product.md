@@ -71,6 +71,14 @@ The Integrations page distinguishes guides that work today from planned connecti
 
 The homepage Pricing section details the default **Free** tier alongside an inquiry-based **Contact** tier. Every Free account receives an active allowance of **20 newly saved diagrams per day** and **1,000 saved edits per day** (resetting midnight UTC), including all diagram kinds, live text preview/validation, SVG/PNG exports, reusable models, external agent/MCP workflows, and personal workspace sharing. Team workspaces, member roles and collaboration require an explicit paid team entitlement. For organizations requiring higher creation or edit throughput, increased storage allowances, team rollout assistance, priority support, or custom integrations, dg offers bespoke terms agreed directly via email (`anuj.dev.in@gmail.com`), without automated checkout or arbitrary paywalled base features. See section 9 for accounting and enforcement details.
 
+### Privacy — `/privacy`
+
+The public privacy notice describes the operator and contact address, Google sign-in data, saved diagrams and version history, usage accounting, browser storage, service providers, sharing visibility, external-agent access and retention. Users can contact `anuj.dev.in@gmail.com` about account deletion, access or corrections. This page describes the current service; it does not introduce automated account deletion or new data-processing behavior.
+
+### Support — `/support`
+
+The public Support page provides an email contact, a checklist for useful bug reports, troubleshooting for sign-in, validation and exports, the Free daily allowances, and links to Docs, Agents and Templates. Privacy and Support are available from the home footer and account menu, including when signed out. Both use the shared navigation and theme without a page footer or mountain background.
+
 ## 4. The diagram language and shared capabilities
 
 ### Source, identifiers and typed JSON

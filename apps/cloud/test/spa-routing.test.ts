@@ -332,7 +332,7 @@ describe("page entries", () => {
 
   it("keeps the public pages public", async () => {
     const { env } = createEnv();
-    for (const path of ["/", "/docs", "/agents"]) {
+    for (const path of ["/", "/docs", "/agents", "/privacy", "/support"]) {
       const response = await call(get(path), env);
       expect(response.status).toBe(200);
       expect(response.headers.get("content-type")).toContain("text/html");

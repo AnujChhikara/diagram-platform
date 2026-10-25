@@ -12,7 +12,7 @@ export const SHELL_PATH = "/index.html";
 export const DEFAULT_RETURN = "/editor";
 
 /** Pages that anyone may open. */
-export const PUBLIC_ROUTES = ["/", "/docs", "/agents", "/templates", "/integrations", "/pricing"];
+export const PUBLIC_ROUTES = ["/", "/docs", "/agents", "/templates", "/integrations", "/pricing", "/privacy", "/support"];
 
 /** Pages that need a signed-in account. */
 export const PROTECTED_ROUTES = ["/editor", "/diagrams", "/teams", "/account", "/view"];

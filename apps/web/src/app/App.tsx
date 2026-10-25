@@ -21,6 +21,8 @@ const PrivateViewPage = lazy(() => import("../features/share/PrivateViewPage.tsx
 const PublishingPage = lazy(() => import("../features/publishing/PublishingPage.tsx").then((m) => ({ default: m.PublishingPage })));
 const EditorPage = lazy(() => import("../features/editor/EditorPage.tsx").then((m) => ({ default: m.EditorPage })));
 const NotFoundPage = lazy(() => import("../features/misc/NotFoundPage.tsx").then((m) => ({ default: m.NotFoundPage })));
+const PrivacyPage = lazy(() => import("../features/help/HelpPages.tsx").then((m) => ({ default: m.PrivacyPage })));
+const SupportPage = lazy(() => import("../features/help/HelpPages.tsx").then((m) => ({ default: m.SupportPage })));
 
 /** An old `.html` link lands on the canonical path, query and hash intact. */
 function LegacyRedirect({ to }: { to: string }) {
@@ -73,6 +75,8 @@ export function App() {
           <Route path={paths.templates} element={<TemplatesPage />} />
           <Route path={paths.integrations} element={<IntegrationsPage />} />
           <Route path={paths.pricing} element={<Navigate to="/#pricing" replace />} />
+          <Route path={paths.privacy} element={<PrivacyPage />} />
+          <Route path={paths.support} element={<SupportPage />} />
           <Route path={paths.diagrams} element={<DiagramsPage />} />
           <Route path={paths.account} element={<AccountPage />} />
           <Route path={paths.teams} element={<TeamsPage />} />

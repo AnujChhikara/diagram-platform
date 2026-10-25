@@ -15,6 +15,8 @@ export const paths = {
   templates: "/templates",
   integrations: "/integrations",
   pricing: "/pricing",
+  privacy: "/privacy",
+  support: "/support",
 } as const;
 
 const ALIASES: Record<string, string> = {

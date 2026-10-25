@@ -222,6 +222,20 @@ export function AccountSlot() {
             >
               Docs
             </AppLink>
+            <AppLink
+              className="account-item flex items-center box-border w-full min-h-[44px] px-3 py-2 border-0 rounded-[var(--radius-sm)] bg-transparent text-[var(--text)] text-[13.5px] text-start no-underline cursor-pointer hover:bg-[var(--surface-2)] focus-visible:bg-[var(--surface-2)]"
+              href="/support"
+              onClick={closePopover}
+            >
+              Support
+            </AppLink>
+            <AppLink
+              className="account-item flex items-center box-border w-full min-h-[44px] px-3 py-2 border-0 rounded-[var(--radius-sm)] bg-transparent text-[var(--text)] text-[13.5px] text-start no-underline cursor-pointer hover:bg-[var(--surface-2)] focus-visible:bg-[var(--surface-2)]"
+              href="/privacy"
+              onClick={closePopover}
+            >
+              Privacy
+            </AppLink>
 
             <div className="border-t border-[var(--border)] my-1 pt-1">
               <ThemeToggleRow />

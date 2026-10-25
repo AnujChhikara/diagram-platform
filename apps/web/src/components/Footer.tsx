@@ -10,6 +10,8 @@ const PRODUCT_LINKS = [
   { href: "/integrations", label: "Integrations" },
   { href: "/pricing", label: "Pricing" },
   { href: "/docs", label: "Docs" },
+  { href: "/privacy", label: "Privacy" },
+  { href: "/support", label: "Support" },
 ];
 
 const SOCIALS = [
