@@ -41,7 +41,7 @@ The local Node mode is intentionally different: files are held in that browser's
 
 The home page uses a split hero: copy and calls to action on one side, with a functional live diagram demonstration on the other. The demonstration remains part of the landing experience rather than a static image. The primary editor action and outlined documentation action use consistent button sizing, including the stacked mobile layout. The presentation uses the shared alpine backdrop and theme tokens while retaining Inter Variable and IBM Plex Mono; decorative imagery does not change diagram renderer themes or diagram content.
 
-The visual system uses light and dark monochrome surfaces with orange accents. Theme controls apply across the application; the editor can also select a separate preview theme. The footer provides product/resource links and the configured creator/social links.
+The visual system uses light surfaces and a black/zinc dark palette: black page backgrounds, zinc-950 panels, zinc-900 secondary surfaces and zinc-800 raised surfaces/borders. Dark text and controls use neutral zinc/white tones; diagram rendering and semantic status colours retain their own palettes. Theme controls apply across the application; the editor can also select a separate preview theme. The footer provides product/resource links and the configured creator/social links.
 
 ### Shared application shell
 
