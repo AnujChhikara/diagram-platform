@@ -38,11 +38,8 @@
   --danger-soft: var(--pencil-soft);
   --shadow-color: light-dark(rgb(36 72 63 / 0.08), rgb(0 0 0 / 0.5));
 
-  --body-mountain-opacity: 0.07;
   --footer-mountain-opacity: 0.24;
-  --body-mountain-filter: none;
   --footer-mountain-filter: none;
-  --intro-mountain-filter: none;
 
   --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -77,28 +74,19 @@
 }
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
-  --body-mountain-opacity: 0.13;
   --footer-mountain-opacity: 0.34;
-  --body-mountain-filter: brightness(0.48) saturate(0.85);
   --footer-mountain-filter: brightness(0.52) saturate(0.85) contrast(1.05);
-  --intro-mountain-filter: brightness(0.72) saturate(1.08) contrast(1.12);
 }
 
 :root:has(> head > meta[name="color-scheme"][content="light"]) {
-  --body-mountain-opacity: 0.07;
   --footer-mountain-opacity: 0.24;
-  --body-mountain-filter: none;
   --footer-mountain-filter: none;
-  --intro-mountain-filter: none;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
-    --body-mountain-opacity: 0.13;
     --footer-mountain-opacity: 0.34;
-    --body-mountain-filter: brightness(0.48) saturate(0.85);
     --footer-mountain-filter: brightness(0.52) saturate(0.85) contrast(1.05);
-    --intro-mountain-filter: brightness(0.72) saturate(1.08) contrast(1.12);
   }
 }
 
@@ -142,22 +130,6 @@ body {
   font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
   touch-action: manipulation;
-}
-
-body::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 620px;
-  z-index: 0;
-  pointer-events: none;
-  opacity: calc(var(--body-mountain-opacity) + 0.05);
-  background: url("/images/alpine-panorama.webp") center top / cover no-repeat;
-  filter: var(--body-mountain-filter);
-  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 72%, transparent 100%);
-  mask-image: linear-gradient(to bottom, black 0%, black 72%, transparent 100%);
 }
 
 #root {

@@ -33,3 +33,6 @@ External worker briefs/logs/reports and QA images are under `/tmp/dg-*`. The ski
 Isolated release checkout `/tmp/dg-reviewed-production-oct24` is at `580b02e`; reference generation dirties only its expected `docs/gallery/project-tree.svg`. Main has unrelated user `.agents/` and `.codex/` directories: leave untouched. QA previews owned by this run use 5191/5192; do not stop/restart user servers 5173/5180/8787. Rollback target is `74dc157c-74b5-4202-8e9c-73ebc6e25bd3`. All bounded UI implementation workers finished; remaining V1 work is listed above, not claimed complete.
 
 Strict constraints: never Artifact tools (even listing), never Remote Control/remote-triggered sessions, never inspect credential/environment secret values. Deliver repository files and terminal results.
+
+Follow-up photo scope: the supplied mountain photograph appears only in the homepage hero and shared footer. Removed the global body layer and copies from Agents, Templates, Integrations and workspace banners/promotions; removed empty artwork columns. Corrected invalid footer background-image utility syntax so its photograph actually renders. Build/type checking pass; public computed-image audit covers six pages at phone/desktop widths in both themes. Production remains unchanged.
+

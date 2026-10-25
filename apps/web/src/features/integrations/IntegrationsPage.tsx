@@ -94,7 +94,6 @@ export function IntegrationsPage() {
   return (
     <main id="main" className="integrations-page pb-16">
       <section className="integrations-hero relative overflow-hidden pt-[72px] pb-16">
-        <img className="integrations-backdrop absolute inset-0 w-full h-full object-cover opacity-[0.24] [filter:saturate(0.85)_contrast(1.05)]" src="/images/alpine-panorama.webp" alt="" aria-hidden="true" />
         <div className={`integrations-hero-grid ${CONTAINER} relative grid grid-cols-[minmax(0,1fr)_minmax(0,360px)] gap-10 items-center max-[900px]:grid-cols-1`}>
           <div className="integrations-hero-copy">
             <p className="eyebrow">Integrations</p>

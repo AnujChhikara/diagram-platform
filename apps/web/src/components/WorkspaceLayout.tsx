@@ -189,7 +189,6 @@ export function WorkspaceLayout() {
       </nav>
 
       <div className="workspace-promo mt-auto relative overflow-hidden border border-[var(--border)] rounded-[var(--radius-lg)] p-[14px] grid gap-2 bg-[var(--surface-2)] [&>*]:relative [&>*]:z-10">
-        <div className="workspace-promo-art absolute inset-0 opacity-[0.16] bg-[url(/images/alpine-panorama.webp)] bg-center bg-cover bg-no-repeat pointer-events-none [filter:var(--intro-mountain-filter)]" aria-hidden="true" />
         <p className="workspace-promo-eyebrow text-[11.5px] font-[family-name:var(--font-mono)] tracking-[0.06em] uppercase text-[color:var(--text-faint)]">Workspace</p>
         <h3 className="text-[15px]">Invite your team</h3>
         <p className="text-[13px] text-[color:var(--text-muted)]">Share diagrams, review together, and keep one source of truth.</p>
@@ -252,13 +251,12 @@ export function WorkspaceLayout() {
         </header>
 
         {location.pathname === paths.diagrams ? (
-          <section className="workspace-banner grid grid-cols-[minmax(0,1fr)_200px] gap-5 p-6 border border-[var(--border)] rounded-[var(--radius-lg)] bg-[var(--surface)] overflow-hidden relative max-[768px]:grid-cols-[minmax(0,1fr)] [&::after]:content-[''] [&::after]:absolute [&::after]:inset-0 [&::after]:opacity-0 [&::after]:bg-[url(/images/alpine-panorama.webp)] [&::after]:bg-center [&::after]:bg-cover [&::after]:pointer-events-none [&::after]:[filter:var(--intro-mountain-filter)]" aria-label="Workspace welcome">
+          <section className="workspace-banner grid grid-cols-1 gap-5 p-6 border border-[var(--border)] rounded-[var(--radius-lg)] bg-[var(--surface)] overflow-hidden relative max-[768px]:grid-cols-[minmax(0,1fr)]" aria-label="Workspace welcome">
             <div className="workspace-banner-copy relative z-10">
               <p className="eyebrow">Workspace</p>
               <h1 className="text-[clamp(28px,3vw,40px)] tracking-[-0.03em] my-2">Work together, from idea to impact.</h1>
               <p className="workspace-banner-lead text-[color:var(--text-muted)] max-w-[52ch]">Design, publish, and maintain beautiful diagrams together — across docs, wikis, AI agents, and your workflows.</p>
             </div>
-            <div className="workspace-banner-art relative z-10 rounded-[var(--radius)] bg-[url(/images/alpine-panorama.webp)] bg-right bg-cover min-h-[120px] max-[768px]:min-h-[80px]" aria-hidden="true" />
           </section>
         ) : null}
 

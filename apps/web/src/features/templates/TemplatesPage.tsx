@@ -99,16 +99,13 @@ export function TemplatesPage() {
   return (
     <main id="main" className="templates-page pb-16">
       <section className="templates-hero relative overflow-hidden pt-[72px] pb-14">
-        <div className="templates-hero-grid mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)] grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-8 items-center max-[640px]:grid-cols-1">
+        <div className="templates-hero-grid mx-auto w-[calc(100%_-_48px)] max-w-[1200px] max-[640px]:w-[calc(100%_-_32px)] grid grid-cols-1 gap-8 items-center">
           <div className="templates-hero-copy">
             <p className="eyebrow">Templates</p>
             <h1 className="text-[clamp(34px,5vw,56px)] tracking-[-0.04em] leading-[1.05] mt-[10px] mb-4">Start faster with beautiful templates.</h1>
             <p className="lead">
               Architecture, workflow, cloud and database starters with real diagrams. Pick one, edit the text, and keep it in sync.
             </p>
-          </div>
-          <div className="templates-hero-art relative min-h-[280px] max-[640px]:min-h-[180px] rounded-2xl overflow-hidden shadow-[var(--shadow-md,0_12px_32px_rgba(0,0,0,0.12))]" aria-hidden="true">
-            <img className="w-full h-full object-cover block [filter:saturate(1.05)_contrast(1.05)]" src="/images/alpine-panorama.webp" alt="" />
           </div>
         </div>
       </section>

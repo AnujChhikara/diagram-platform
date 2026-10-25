@@ -146,16 +146,6 @@ function AgentsContent() {
         className="agents-hero-split relative overflow-hidden py-[88px] pb-16 text-start max-[720px]:py-14 max-[720px]:pb-10"
         aria-labelledby="agents-title"
       >
-        <img
-          className="agents-hero-backdrop absolute inset-0 w-full h-full object-cover opacity-[0.22] pointer-events-none [filter:saturate(0.85)_contrast(1.05)]"
-          src="/images/alpine-panorama.webp"
-          alt=""
-          aria-hidden="true"
-        />
-        <div
-          className="absolute inset-0 pointer-events-none bg-[linear-gradient(90deg,color-mix(in_srgb,var(--bg)_78%,transparent)_0%,color-mix(in_srgb,var(--bg)_35%,transparent)_52%,transparent_100%)]"
-          aria-hidden="true"
-        />
         <div className="agents-hero-grid grid grid-cols-[minmax(0,1fr)_minmax(0,460px)] gap-10 items-start w-[min(1120px,calc(100%-48px))] mx-auto relative z-10 max-[900px]:grid-cols-1 max-[640px]:w-[calc(100%-32px)]">
           <div className="agents-hero-copy min-w-0">
             <p className="eyebrow inline-flex items-center gap-2 py-[5px] px-[13px] border border-[var(--border)] rounded-full bg-[var(--surface)] text-[var(--text-muted)] text-[12.5px] font-[520] tracking-[0.01em] w-fit">
