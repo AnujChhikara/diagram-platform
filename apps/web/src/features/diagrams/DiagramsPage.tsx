@@ -227,7 +227,7 @@ function Diagrams({ userId }: { userId: string }) {
   if (teams.isError || list.isError) {
     const error = teams.error ?? list.error;
     return (
-      <main id="main" className="mx-auto w-[calc(100%-48px)] max-[640px]:w-[calc(100%-32px)] max-w-[1120px] pt-10 md:pt-16 pb-16 dashboard workspace-diagrams">
+      <main id="main" className="mx-auto w-[calc(100%-48px)] max-[640px]:w-[calc(100%-32px)] max-w-[1120px] pt-10 md:pt-16 pb-16 dashboard workspace-diagrams [--radius:12px] [--radius-sm:8px] [--radius-lg:16px]">
         <div className="dashboard-empty grid justify-items-center gap-3 py-[72px] px-6 border border-dashed border-[var(--border-strong)] rounded-[var(--radius)] text-center" role="alert">
           <h1>Could not load your diagrams</h1>
           <p>{error instanceof Error ? error.message : "Try again in a moment."}</p>
@@ -240,12 +240,12 @@ function Diagrams({ userId }: { userId: string }) {
     return <PageSkeleton kind="diagrams" label="Loading your diagrams…" />;
   }
 
-  const cardBase = "diagram-card relative min-w-0 border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)] overflow-hidden transition-[border-color,box-shadow,transform] duration-150 hover:border-[var(--border-strong)] hover:shadow-[0_12px_28px_-22px_var(--shadow-color)] hover:-translate-y-0.5 focus-within:border-[var(--accent)]";
+  const cardBase = "diagram-card relative min-w-0 border border-[var(--border)] rounded-2xl bg-[var(--surface)] overflow-hidden transition-[border-color,box-shadow,transform] duration-150 hover:border-[var(--border-strong)] hover:shadow-[0_12px_28px_-22px_var(--shadow-color)] hover:-translate-y-0.5 focus-within:border-[var(--accent)]";
   const gridUl = "diagram-grid grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-[18px] m-0 p-0 list-none";
   const listUl = "diagram-list grid gap-2.5 m-0 p-0 list-none";
 
   return (
-    <main id="main" className="mx-auto w-[calc(100%-48px)] max-[640px]:w-[calc(100%-32px)] max-w-[1120px] pt-10 md:pt-16 pb-16 dashboard workspace-diagrams">
+    <main id="main" className="mx-auto w-[calc(100%-48px)] max-[640px]:w-[calc(100%-32px)] max-w-[1120px] pt-10 md:pt-16 pb-16 dashboard workspace-diagrams [--radius:12px] [--radius-sm:8px] [--radius-lg:16px]">
       <div className="dashboard-head flex flex-wrap items-center justify-between gap-4 mb-8">
         <div className="min-w-0">
           <h1 className="text-[clamp(28px,3.4vw,36px)] tracking-[-0.035em] leading-tight">{heading}</h1>
@@ -270,7 +270,7 @@ function Diagrams({ userId }: { userId: string }) {
                 <SelectTrigger aria-label="Workspace" className="h-11 min-h-[44px]">
                   <SelectValue placeholder="Workspace" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="rounded-xl [--radius:8px]">
                   <SelectItem value={PERSONAL_SPACE}>Personal</SelectItem>
                   {teams.data.map((team) => (
                     <SelectItem key={team.space} value={team.space}>
@@ -327,7 +327,7 @@ function Diagrams({ userId }: { userId: string }) {
                   <SelectTrigger aria-label="Sort" className="h-11 min-h-[44px]">
                     <SelectValue placeholder="Sort by" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="rounded-xl [--radius:8px]">
                     <SelectItem value="recent">Recently edited</SelectItem>
                     <SelectItem value="name">Name</SelectItem>
                     <SelectItem value="kind">Kind</SelectItem>
@@ -398,7 +398,7 @@ function Diagrams({ userId }: { userId: string }) {
                             <span className="visually-hidden">{`More actions for ${diagram.name}`}</span>
                           </button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-48">
+                        <DropdownMenuContent align="end" className="w-48 rounded-xl [--radius:8px]">
                           <DropdownMenuItem onClick={() => void onRename(diagram)}>
                             Rename or move…
                           </DropdownMenuItem>
