@@ -96,3 +96,64 @@ it("a stale writer cannot affect a scene stored under a newer stamp", async () =
 
   expect(await readClientScene(env, row, newStamp)).toMatchObject({ width: 20, height: 8 });
 });
+
+it("successive save+upload removes old stamp key", async () => {
+  const { env } = harness;
+  const diagrams = await import("../src/diagrams.ts");
+  const diagram = await diagrams.createDiagram(env, alice, "u:alice", "view.dg", "flow");
+  const row = await access(env, alice, diagram.id, "read");
+  const oldStamp = await workspaceStamp(env, row.space);
+  await storeClientScene(env, alice, diagram.id, diagram.revision, scene);
+
+  const saved = await diagrams.saveDiagram(env, alice, diagram.id, "flow2", diagram.version, false, diagram.revision);
+  await storeClientScene(env, alice, diagram.id, saved.revision, scene);
+
+  expect(await env.BUCKET.get(clientSceneKey(diagram.id, oldStamp))).toBeNull();
+});
+
+it("active current key is preserved after cleanup", async () => {
+  const { env } = harness;
+  const diagrams = await import("../src/diagrams.ts");
+  const diagram = await diagrams.createDiagram(env, alice, "u:alice", "view.dg", "flow");
+  const saved = await diagrams.saveDiagram(env, alice, diagram.id, "flow2", diagram.version, false, diagram.revision);
+  await storeClientScene(env, alice, diagram.id, saved.revision, scene);
+
+  const currentRow = await access(env, alice, diagram.id, "read");
+  const currentStamp = await workspaceStamp(env, currentRow.space);
+  const currentKey = clientSceneKey(diagram.id, currentStamp);
+  expect(await env.BUCKET.get(currentKey)).not.toBeNull();
+  expect(await readClientScene(env, currentRow, currentStamp)).toMatchObject({ width: 10, height: 8 });
+});
+
+it("simulated workspace change during cleanup prevents deletion", async () => {
+  const { env } = harness;
+  const diagrams = await import("../src/diagrams.ts");
+  const diagram = await diagrams.createDiagram(env, alice, "u:alice", "view.dg", "flow");
+  const row = await access(env, alice, diagram.id, "read");
+  const oldStamp = await workspaceStamp(env, row.space);
+  await storeClientScene(env, alice, diagram.id, diagram.revision, scene);
+
+  const saved = await diagrams.saveDiagram(env, alice, diagram.id, "flow2", diagram.version, false, diagram.revision);
+
+  const originalBucket = env.BUCKET;
+  const proxy = new Proxy(originalBucket, {
+    get(target, prop) {
+      if (prop === "list") {
+        return async (options?: unknown) => {
+          await diagrams.createDiagram(env, alice, "u:alice", "other.dg", "flow");
+          return originalBucket.list(options as any);
+        };
+      }
+      const v = (target as any)[prop];
+      return typeof v === "function" ? v.bind(target) : v;
+    },
+  });
+  (env as any).BUCKET = proxy;
+  try {
+    await storeClientScene(env, alice, diagram.id, saved.revision, scene);
+  } finally {
+    (env as any).BUCKET = originalBucket;
+  }
+
+  expect(await env.BUCKET.get(clientSceneKey(diagram.id, oldStamp))).not.toBeNull();
+});

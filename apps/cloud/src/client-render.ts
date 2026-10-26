@@ -72,6 +72,30 @@ export async function storeClientScene(
     // The stale object stays under its old stamp key for later bounded cleanup.
     throw new HttpError(409, "this diagram changed somewhere else; reload it before saving");
   }
+
+  // Bounded cleanup of stale client-scene objects for this diagram. This runs only
+  // after a successful recheck; a later conflict skips deletion entirely.
+  const prefix = `renders/${diagramId}/client-scenes/`;
+  try {
+    const listed = await env.BUCKET.list({ prefix, limit: 20 });
+    const current = await access(env, user, diagramId, "write");
+    const currentStamp = await workspaceStamp(env, current.space);
+    if (sourceRevision(current) === currentRevision && currentStamp === stamp) {
+      const currentKey = key;
+      const staleKeys = (listed.objects ?? [])
+        .map((object) => object.key)
+        .filter((candidate): candidate is string =>
+          typeof candidate === "string" && candidate.startsWith(prefix) && candidate !== currentKey,
+        )
+        .slice(0, 19);
+      if (staleKeys.length > 0) {
+        await env.BUCKET.delete(staleKeys);
+      }
+    }
+  } catch {
+    // Cleanup failures must never fail a committed upload.
+    console.error("client scene cleanup failed");
+  }
 }
 
 export async function readClientScene(
