@@ -14,7 +14,7 @@ let accountId = "user-a";
 let session: { status: string; v1?: boolean } = { status: "signed-in", v1: true };
 vi.mock("../src/components/AuthGate.tsx", () => ({ AuthGate: ({ children }: { children: (user: { id: string }) => React.ReactNode }) => children({ id: accountId }) }));
 vi.mock("../src/app/session.ts", () => ({ useSessionState: () => session }));
-vi.mock("../src/shared/publishing-api.ts", () => ({ listPublicationDrafts: vi.fn(), createPublicationDraft: vi.fn(), deletePublicationDraft: vi.fn(), listDiagramSnapshots: vi.fn(), createPrivateSnapshot: vi.fn() }));
+vi.mock("../src/shared/publishing-api.ts", () => ({ listPublicationDrafts: vi.fn(), createPublicationDraft: vi.fn(), deletePublicationDraft: vi.fn(), listDiagramSnapshots: vi.fn(), createPrivateSnapshot: vi.fn(), listManagedDeliveries: vi.fn(), getManagedDelivery: vi.fn(), getManagedDeliveryUrls: vi.fn(), createManagedDelivery: vi.fn(), refreshManagedDelivery: vi.fn(), reissueManagedDelivery: vi.fn(), revokeManagedDelivery: vi.fn() }));
 vi.mock("../src/shared/confirm.ts", () => ({ confirmDialog: vi.fn() }));
 
 const diagram = { id: "d1", name: "billing/flow.dg", title: "Billing flow", role: "owner" as const };
@@ -28,6 +28,7 @@ beforeEach(() => {
   vi.clearAllMocks(); accountId = "user-a"; session = { status: "signed-in", v1: true };
   vi.mocked(publishing.listPublicationDrafts).mockResolvedValue({ drafts: [], diagram });
   vi.mocked(publishing.listDiagramSnapshots).mockResolvedValue({ snapshots: [capture] });
+  vi.mocked(publishing.listManagedDeliveries).mockResolvedValue({ items: [], deliveries: [], diagram, nextCursor: undefined });
   vi.mocked(publishing.createPublicationDraft).mockResolvedValue({ draft });
   vi.mocked(publishing.createPrivateSnapshot).mockResolvedValue({ id: "snap-new" } as Awaited<ReturnType<typeof publishing.createPrivateSnapshot>>);
   vi.mocked(publishing.deletePublicationDraft).mockResolvedValue(undefined);

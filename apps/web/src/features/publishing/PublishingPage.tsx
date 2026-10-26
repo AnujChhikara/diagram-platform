@@ -21,6 +21,7 @@ import {
   type PublicationInput,
   type RevisionPolicy,
 } from "../../shared/publishing-api.ts";
+import { ManagedDeliveriesPanel } from "./ManagedDeliveriesPanel.tsx";
 
 const destinations: Array<{ value: PublicationDestination; label: string }> = [
   { value: "website", label: "Website" },
@@ -231,5 +232,6 @@ function Publishing({ id, userId }: { id: string; userId: string }) {
       </li>)}</ul>}
       {remove.isError ? <p className="publishing-error p-3 px-3.5 border border-[color-mix(in_srgb,var(--danger,#b42318)_35%,var(--border))] rounded-[var(--radius)] text-[color:var(--danger,#b42318)] bg-[var(--surface)] text-[13.5px] leading-[1.5]" role="alert">{safeMessage(remove.error, "Could not delete this draft. Try again.")}</p> : null}
     </section>
+    <ManagedDeliveriesPanel id={id} userId={userId} role={diagram?.role} />
   </main>;
 }
