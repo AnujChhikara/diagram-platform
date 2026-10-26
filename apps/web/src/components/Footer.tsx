@@ -41,9 +41,9 @@ export function Footer() {
           <p className="footer-tagline m-0 max-w-[34ch] text-[14px] max-[720px]:text-[13px] text-[var(--text-muted)] leading-[1.45] pb-1">Diagrams you write as text. The editor runs in your browser; signed-in diagrams are saved to the cloud so you can come back to them.</p>
         </div>
 
-        <nav className="footer-nav" aria-label="Footer">
+        <nav className="footer-nav min-w-0 max-[720px]:col-span-2" aria-label="Footer">
           <h2 className="footer-label m-0 mb-3.5 font-[var(--font-mono)] text-xs font-medium tracking-[0.04em] text-[var(--text-muted)]">Product</h2>
-          <ul className="m-0 p-0 list-none grid gap-2.5">
+          <ul className="m-0 p-0 list-none grid grid-cols-2 gap-x-6 gap-y-2.5">
             {productLinks.map((link) => (
               <li key={link.href}>
                 <AppLink className="text-[var(--text)] no-underline hover:underline focus-visible:underline" href={link.href}>{link.label}</AppLink>
@@ -52,7 +52,7 @@ export function Footer() {
           </ul>
         </nav>
 
-        <div className="footer-social">
+        <div className="footer-social min-w-0 max-[720px]:col-span-2">
           <h2 className="footer-label m-0 mb-3.5 font-[var(--font-mono)] text-xs font-medium tracking-[0.04em] text-[var(--text-muted)]">Social</h2>
           <ul className="m-0 p-0 list-none grid gap-2.5">
             {SOCIALS.map(({ href, label, Icon }) => (
