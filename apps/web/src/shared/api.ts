@@ -67,7 +67,23 @@ export async function renderDiagram(
   source = false,
   fonts = false,
 ): Promise<RenderResult> {
-  return (await post("/api/render", { files, entry, theme, background, source, fonts }, signal)).json();
+  if (signal?.aborted) {
+    throw new DOMException('The operation was aborted', 'AbortError');
+  }
+
+  const { render } = await import('@dg/api');
+
+  if (signal?.aborted) {
+    throw new DOMException('The operation was aborted', 'AbortError');
+  }
+
+  const result = await render({ files, entry, theme, background, source, fonts });
+
+  if (signal?.aborted) {
+    throw new DOMException('The operation was aborted', 'AbortError');
+  }
+
+  return result;
 }
 
 export async function formatDiagram(files: Files, entry: string): Promise<{ text?: string; diagnostics: Diagnostic[] }> {
