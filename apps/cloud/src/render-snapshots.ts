@@ -2,12 +2,13 @@ import { requireV1Publishing } from "./features.ts";
 import { dependencyBundle, dependencyFiles, parseCapturedDependencyIdentity, CAPTURED_DEPENDENCY_IDENTITY_VERSION, type CapturedDependencyIdentity, type DependencyBundle } from "./source-bundle.ts";
 export { dependencyFiles, dependencyBundle } from "./source-bundle.ts";
 export * from "./source-bundle.ts";
-import { compile, dependencyDigest, renderIdentityHash, RENDERER_VERSION } from '@dg/core/portable';
+import { compile, dependencyDigest, paletteOf, renderIdentityHash, RENDERER_VERSION, sourcePayload, toSvg } from '@dg/core/portable';
 import { access, sharedDiagram, sourceRevision, type DiagramRow } from './diagrams.ts';
 import type { Env, User } from './env.ts';
 import { HttpError } from './http.ts';
 import { sha256 } from './crypto.ts';
 import { themeSvgFor } from './engine.ts';
+import { readClientScene } from './client-render.ts';
 import { workspaceStamp } from './render-cache.ts';
 
 export type RenderTheme = 'light' | 'dark' | 'auto';
@@ -33,7 +34,19 @@ export async function latestRender(env: Env, row: DiagramRow, theme: RenderTheme
  const identity = await renderIdentityHash({ diagramId: row.id, revision: sourceRevision(row), dependencyDigest: digest, rendererVersion: RENDERER_VERSION, presetId: 'raw', theme, format: 'svg', options: { source, fonts: true, background: true } });
  const key = `renders/${row.id}/latest-${theme}-${source ? 'source' : 'image'}.svg`;
  const cached = await env.BUCKET.get(key);
- const svg = cached?.customMetadata?.identity === identity ? await cached.text() : await themeSvgFor(files, row.name, theme, source);
+ let svg: string | undefined;
+ if (cached?.customMetadata?.identity === identity) {
+  svg = await cached.text();
+ } else {
+  const scene = await readClientScene(env, row, stamp);
+  if (scene) {
+   svg = toSvg(scene, theme, { background: true, embedFonts: true, palette: paletteOf(compiled.doc.colors), metadata: source ? sourcePayload(compiled) : undefined });
+  } else if (compiled.doc.nodes.length <= 40) {
+   svg = await themeSvgFor(files, row.name, theme, source);
+  } else {
+   throw new HttpError(409, 'Render this diagram in the editor and save its preview before viewing it from the cloud.');
+  }
+ }
  if (!svg) throw new HttpError(422, 'This diagram has errors, so there is nothing to show.');
  if (stamp !== await workspaceStamp(env, row.space)) throw new HttpError(409, 'The workspace changed while rendering; retry with the latest revision.');
  if (cached?.customMetadata?.identity !== identity) await env.BUCKET.put(key, svg, { httpMetadata: { contentType: 'image/svg+xml' }, customMetadata: { identity } });
