@@ -1,56 +1,78 @@
-# Quality corpus: severe-finding triage
+# Quality corpus: severe-finding triage and V1 readability acceptance
 
 ## Status (current)
 
-The current accepted quality-corpus baseline is renderer 2, commit `68dd6e0`: all 104 regression comparisons pass, while quality reports still contain 17 severe findings and 255 warnings. Phase 2 remains pending, production publishing remains off, and real Worker CPU/memory profiling at the hosted budgets remains a release gate.
+The accepted quality-corpus baseline is renderer 2, commit `68dd6e0`: all 104 regression comparisons pass, while quality reports still contain 17 severe findings and 255 warnings. Production publishing remains off, and real Worker CPU/memory profiling at the hosted budgets remains a release gate.
 
-## Verdict (historical renderer-1 triage)
+The V1 readability acceptance check is `node scripts/readability-release-check.ts`. It is non-mutating, runs the full corpus, compares against the committed baseline, and exercises the core and CLI public APIs for every severe case. Its machine-readable status is `nonregression`, `remediationPreview`, `hostAcceptance: NOT_RUN`, and `releaseAccepted: false`. Exit code 0 means only the first two passed; it is not V1 launch or host-readability approval. The 17 severe findings remain honest diagnostics.
 
-The corpus is usable as a regression baseline; it does **not** prove placement readability or V1 launch readiness. This document records the earlier renderer-1 triage: 104 cases across all 26 kinds, summing to 18 severe findings and 258 warnings. All 18 severe findings recorded there are `font-size` errors under the default Docs target (624 CSS px wide, 7 pt minimum). None is a severe collision or clipped-label finding, and none is a demonstrable evaluator false positive. They are category **(b)**: the sources are intentionally dense, wide, or long-labelled, and their smallest text becomes genuinely small when each whole diagram is fitted to Docs width. They need a smaller view, an alternate direction where supported, or a larger placement—not a relaxed threshold. The current accepted baseline is 17 severe findings and 255 warnings (renderer 2, commit `68dd6e0`); the tree-only layout improvement changes these counts; the remaining dense cases still need attention.
+## Verdict
 
-The finding itself is global: its bounding box is the whole scene and it has no `ids`. “Smallest scene text” below is mapped from the laid-out `TextItem` sizes/content, not an entity supplied by the quality finding. `pt` is the measured size **after fitting to 624 px**, not the source scene font size.
+All 17 severe findings are classification **(b)**: intentionally dense, wide, or long-labelled diagrams whose smallest text becomes genuinely small when the whole diagram is fitted to the Google Docs content width. None is a severe collision or clipped-label finding, and none has been identified as a renderer bug. They are expected diagnostics at the Docs target, not evidence that layout is broken.
 
-## Method and measurement limits
+The severe target is exact: Google Docs content width, 624 CSS px, 7 pt minimum text. A severe finding is a `font-size` error, which means the smallest placed text is below 4 pt after fitting to that width. The finding bbox is the whole scene because font size is measured at placement scale; attribution now includes bounded text role/sample and up to five owner IDs where available.
 
-- Read the current catalog/baseline and used the runner's `bundleFor` helper for **only the 18 baseline cases whose severe count is nonzero**. For each, ran `compile`, `layout`, and `qualityReport` locally and inspected source plus scene geometry. No baseline, corpus source, or implementation file was changed.
-- `packages/core/src/text-metrics.ts` takes the smallest non-title `TextItem.size`, scales it by `min(1, targetWidth / scene.width)` (and target height when supplied), then converts CSS px to pt. `packages/core/src/quality.ts` reports an error below 4 pt and a warning below the default 7 pt minimum. Docs has a width target but no height target.
-- This is a reproducible placement heuristic, **not a visual or semantic correctness test**. No SVG/PNG was inspected; there is no visual verification here. In particular, line-crossing warnings below are measured intersections, not a judgment that the crossings obscure meaning.
+## Severe case IDs (17)
 
-## Severe findings
+Target: `docs` / 624 px / 7 pt minimum; severe threshold < 4 pt.
 
-Every row has exactly one severe finding: `font-size`, bbox = full scene, no finding IDs. The listed text role/content is the smallest-size laid-out text item (often several items tie); this is entity attribution from scene geometry, not from the finding. Every row is classification **(b)**.
+Layered graph cases (12), which can be previewed with `direction down`:
 
-| Case | Scene (px) | At Docs width | Smallest scene text item(s) | Other measured findings | Triage |
-|---|---:|---:|---|---|---|
-| `usecase/dense-clinic-booking` | 1871×418 | 3.3 pt | 13 px `edge-label`, e.g. `include` / `extend` (8 ties) | page-fitting | **(b)** 4 actors, 3 boundaries, 11 use cases and many links create a very wide map. |
-| `usecase/structure-two-systems` | 1748×358 | 3.5 pt | 13 px `edge-label`, `include` / `extend` (6 ties) | page-fitting | **(b)** Two boundaries with cross-system relationships remain a wide view. |
-| `dfd/long-labels-payment` | 2042×312 | 3.0 pt | 13 px `edge-label`, e.g. `Card number, expiry and billing postcode` | aspect-ratio, page-fitting | **(b)** Long flow captions plus the horizontal trust-zone flow make a 6.5:1 strip. |
-| `dfd/dense-order-processing` | 1703×500 | 3.6 pt | 13 px `edge-label`, e.g. `Search queries` (13 ties) | 1 crossing info, 1 crossing warning, page-fitting | **(b)** 6 processes, 2 stores and 13 flows; the crossings are geometry warnings, not the severe finding. |
-| `dfd/structure-admin-zones` | 2005×326 | 3.0 pt | 13 px `edge-label`, e.g. `Change for approval` | aspect-ratio, page-fitting | **(b)** Two trust zones and two-way external/internal flows form a 6.2:1 strip. |
-| `er/baseline-orders` | 1325×218 | 3.5 pt | 10 px `record-key`, `PK` / `FK` / `UK` | aspect-ratio, page-fitting | **(b)** Four related records in the explicit rightward view; even the compact key markers shrink below threshold. |
-| `er/long-labels-hr` | 1545×388 | 3.0 pt | 10 px `record-key`, `PK` / `FK` / `UK` | page-fitting | **(b)** Four tables plus long table/column descriptions widen the rightward layout. |
-| `er/dense-eight-tables` | 1374×566 | 3.4 pt | 10 px `record-key`, `PK` / `FK` / `UK` (16 ties) | page-fitting | **(b)** Eight tables and eight relations; the full schema is too wide for the Docs target. |
-| `orgchart/dense-engineering-org` | 2340×342 | 2.4 pt | 12 px `member-role`, e.g. `Product engineering lead` | aspect-ratio, page-fitting | **(b)** 19 people/teams in a broad hierarchy; role text is legible at scene scale but not after page fitting. |
-| `gantt/long-labels-migration` | 1337×448 | 3.9 pt | 11 px `axis-label`, e.g. `Dec 1` (16 ties) | page-fitting | **(b)** Day-level date ticks and long task labels force a wide chart. |
-| `architecture/long-labels-journey` | 1596×271 | 3.4 pt | 11.5 px `node-caption`, e.g. `Amazon API Gateway` | aspect-ratio, page-fitting | **(b)** The source explicitly selects a rightward shopper-to-carrier path with long captions. |
-| `model/long-labels-payments` | 1673×511 | 3.2 pt | 11.5 px `node-caption`, `Apache Kafka` | page-fitting | **(b)** Long service descriptions and technology captions spread the model horizontally. |
-| `model/dense-marketplace` | 1888×620 | 2.9 pt | 11.5 px `node-caption`, e.g. `React` (11 ties) | 1 crossing info, 3 crossing warnings, page-fitting | **(b)** Two groups, many services and 20 links; crossings are separately measured warnings. |
-| `model/structure-nested-groups` | 1384×327 | 3.9 pt | 11.5 px `node-caption`, e.g. `PostgreSQL` | page-fitting | **(b)** Nested groups and their connections produce a wide layered view. |
-| `wbs/dense-three-deliverables` | 2478×396 | 2.6 pt | 14 px `member-name`, e.g. `1.1.1.1 Auth` (22 ties) | aspect-ratio, page-fitting | **(b)** Three deliverables with nested work packages make a broad hierarchy. |
-| `tree/dense-two-levels` | 4239×396 | 1.5 pt | 14 px `member-name`, e.g. `wrangler.toml` (36 ties) | aspect-ratio, page-fitting | **(b)** The repository tree has about 36 visible items; at 10.7:1 it particularly needs a smaller view. |
-| `git/dense-sprint-history` | 3956×455 | 1.5 pt | 13 px `node-label`, e.g. `d1: Start develop` (23 ties) | 1 crossing info, 4 crossing warnings, aspect-ratio, page-fitting | **(b)** Four branches and about 23 commits make a very wide history. |
-| `git/structure-hotfix-merges` | 1917×474 | 3.2 pt | 13 px `node-label`, e.g. `r1: Cut release 2.0 [v2.0.0]` | 1 crossing info, 3 crossing warnings, page-fitting | **(b)** Four branches with merges in both directions create a wide history. |
+- `architecture/long-labels-journey`
+- `dfd/dense-order-processing`
+- `dfd/long-labels-payment`
+- `dfd/structure-admin-zones`
+- `er/baseline-orders`
+- `er/dense-eight-tables`
+- `er/long-labels-hr`
+- `model/dense-marketplace`
+- `model/long-labels-payments`
+- `model/structure-nested-groups`
+- `usecase/dense-clinic-booking`
+- `usecase/structure-two-systems`
 
-**Classification totals:** (a) 0 severe findings; (b) 18; (c) 0. This does not assert that every diagram's layout is visually good: it says only that the reported severe category accurately measures the configured Docs-width shrink for these scenes. There are 35 baseline warnings among these 18 cases, including crossings and page/aspect warnings; they remain visible and are not reclassified as severe bugs here.
+Specialized-layout cases (5), which cannot be turned with the graph direction option:
 
-## Direction probe (not a visual fix or baseline update)
+- `gantt/long-labels-migration`
+- `git/dense-sprint-history`
+- `git/structure-hotfix-merges`
+- `orgchart/dense-engineering-org`
+- `wbs/dense-three-deliverables`
 
-As a geometry-only check, I changed the entry source **in memory only** to `direction down` for the 12 severe cases using the layered graph layout, then recompiled/relaid out/reported them. This is a candidate for review, not proof of visual correctness. It cleared the `font-size` **error** in all 12, but six still had a font-size warning below 7 pt: dense clinic 6.6 pt, dense DFD 6.6, long-label HR 5.0, dense ER 6.5, long-label model 5.3, dense model 5.0. The dense DFD probe also reports a crossing warning; the dense model probe reports collision and crossing warnings. The other six reached 7 pt or more. The down-oriented scenes ranged from 265×979 to 1087×1133 px, so width improvement can trade into height; the Docs check used here does not constrain height.
+## Safe alternatives already supported
 
-The remaining six severe cases—orgchart, Gantt, WBS, tree and both Git cases—use specialized layout engines, not the graph layout direction option. Their source dimensions and measured findings make smaller views/splitting plausible, but no alternative layout was tested. The probe neither changes the committed baseline nor demonstrates visual or semantic correctness. Since the runner's semantic hash includes `doc.view` and `doc.layout`, changing a case's direction also needs explicit semantic-baseline review; it must not be hidden by updating the baseline blindly.
+- Layered cases: run `dg optimize <file> --preset google-docs` or the core `optimizeLayout` API. It proposes `direction down` with exact placement boxes and does not write or export. The down direction clears the font-size error in all 12 cases, but 6 still have a font-size warning: `usecase/dense-clinic-booking` 6.6 pt, `dfd/dense-order-processing` 6.6 pt, `er/long-labels-hr` 5.0 pt, `er/dense-eight-tables` 6.5 pt, `model/long-labels-payments` 5.3 pt, and `model/dense-marketplace` 5.0 pt. The down-oriented scenes range from 265x979 to 1087x1133 px, so width improvement can trade into height; the Docs check used here does not constrain height. `model/dense-marketplace` also reports collision and crossing warnings in the down probe.
+- Specialized cases: use a larger placement (`github`, `confluence-full`, `notion-full`, or `slides-16-9`), the `raw`/natural preset, or split/simplify the source. The raw target clears the severe finding because text is measured at its natural scene size. Raster density does not change point size.
+- All cases remain valid regression baselines. The findings are reported, not suppressed.
 
-## Smallest next implementation task
+## Residual issues
 
-**Make `font-size` findings identify the responsible text item(s), without changing thresholds or counts.** `packages/core/src/quality.ts` currently emits only a full-scene bbox for this category, while collision findings already carry entity IDs. Extend the font-size finding to include the minimum text role and a short text sample, and include an owner ID when that text has one; where multiple items tie, keep attribution deterministic and bounded. Add focused cases in `packages/core/test/quality.test.ts` for an owned text item, an ownerless item (such as an ER key marker), and tied minima. Verify the severity, 7 pt threshold, bbox, and new attribution; the existing 14 tests in that file passed in this triage.
+- The 12 down-direction improvements are not applied to the corpus or baseline. Applying any of them changes `doc.view`/`doc.layout` semantic hashes and requires explicit source edits plus semantic-baseline review.
+- Six optimized down layouts still have font-size warnings: `usecase/dense-clinic-booking` 6.6 pt, `dfd/dense-order-processing` 6.6 pt, `er/long-labels-hr` 5.0 pt, `er/dense-eight-tables` 6.5 pt, `model/long-labels-payments` 5.3 pt, and `model/dense-marketplace` 5.0 pt.
+- `model/dense-marketplace` also gains collision and crossing warnings in the down orientation.
+- Specialized `raw` targets clear at natural scene width only; they are not Google Docs placement proof and still need host placement, zoom, or manual splitting.
+- The five specialized cases still need larger/raw placement or source simplification; no direction alternative was tested for them.
+- The corpus records counts and hashes only. It does not insert diagrams into real document hosts, inspect rendered images, or measure real Worker CPU/memory.
+- Warnings remain high on sequence and C4 cases from the existing examples and current rules; those are not severe findings.
 
-This is diagnostic-only and **does not resolve the 18 readability findings or make the corpus launch-ready**. The subsequent quality task should review smaller views/directions case-by-case, check height and any new collision/crossing findings, inspect rendered images, and review semantic baseline changes separately. Do not tune away the findings.
+## Core bug candidates
+
+No core code bug was identified from the corpus evidence. The severe findings all map to intentionally dense source diagrams. If a future release check finds a layered case that does not clear its severe finding with `direction down`, or a specialized case that does not clear it under the raw target, treat that as a candidate and report the minimal paths `packages/core/src/optimizer.ts`, `packages/core/src/draw.ts`, and `packages/core/src/quality.ts` with a proposed fix for the next slice rather than editing outside the owned files.
+
+## Tested facts vs not-run predictions
+
+Tested by the release check:
+
+- All 104 corpus cases compile, lay out, and produce finite positive SVG dimensions.
+- Severe and warning counts match the committed baseline (17 severe, 255 warnings).
+- Semantic and SVG hashes match the committed baseline.
+- All 12 layered severe cases have an improving `direction down` preview with no severity regression.
+- All 5 specialized severe cases have at least one larger or raw target that clears the severe finding.
+- CLI `quality` and `optimize` commands return the same counts as the core APIs for the severe cases.
+
+Not run or predicted:
+
+- Visual correctness of any layout, including the down-direction previews.
+- Real Google Docs, Confluence, Notion, or GitHub rendering and insertion.
+- Real Worker CPU/memory behaviour at hosted budgets.
+- Whether the residual font-size warnings are acceptable to readers.
