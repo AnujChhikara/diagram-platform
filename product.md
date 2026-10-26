@@ -18,6 +18,8 @@ The main user workflows are:
 - **Collaborate:** work in a team workspace with owner, editor and viewer permissions.
 - **Automate:** ask an external agent to generate, validate, render, edit and save diagrams through MCP or the CLI.
 
+**Current V1 summary:** [implemented, production-gated and remaining work](v1/16_CURRENT_STATUS.md) (26 October 2026). Historical slice details below remain qualified.
+
 **V1 implementation status (2026-10-24):** conditional remote edits, preview/quality tools, publication drafts, destination preset file exports and a manual layout check with an explicit direction Apply are implemented. The new private viewer, explicit frozen captures and public iframe surface are implemented and verified locally; publishing routes are production-off until release gates pass. Destination preset file export (**Export for…** in the editor) is implemented locally and checked against a local Worker; it is not yet released. The layout optimizer has a production flag that remains off pending Worker profiling and a release decision. See [implementation ledger](v1/06_IMPLEMENTATION_STATUS.md) for evidence and remaining work, and [preset file exports](v1/11_PRESET_FILE_EXPORTS.md) for this feature's status. This document describes repository behavior, not a claim that every change is deployed.
 
 There is **no built-in AI model or prompt-to-diagram generation service**. An external agent can generate dg source, but dg itself provides the language, validation, rendering and storage tools. The free allowance counts newly saved files and saved edits, rather than AI generations or preview renders.
@@ -42,6 +44,8 @@ The local Node mode is intentionally different: files are held in that browser's
 The home page uses a split hero: copy and calls to action on one side, with a functional live diagram demonstration on the other. The demonstration remains part of the landing experience rather than a static image. The primary editor action and outlined documentation action use consistent button sizing, including the stacked mobile layout. The presentation uses the shared alpine backdrop and theme tokens while retaining Inter Variable and IBM Plex Mono; decorative imagery does not change diagram renderer themes or diagram content.
 
 The visual system uses light surfaces and a black/zinc dark palette: black page backgrounds, zinc-950 panels, zinc-900 secondary surfaces and zinc-800 raised surfaces/borders. Dark text and controls use neutral zinc/white tones; diagram rendering and semantic status colours retain their own palettes. Theme controls apply across the application; the editor can also select a separate preview theme. The footer provides product/resource links and the configured creator/social links.
+
+Shared spacing, radii, control sizing and top-right Sonner status notifications follow the [UI system](docs/ui-system.md). Destructive confirmations and persistent form errors remain contextual.
 
 ### Shared application shell
 

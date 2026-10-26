@@ -1,0 +1,48 @@
+# V1 status — 26 October 2026
+
+This is the current summary of the proposed [V1 scope](01_V1_PRODUCT_REQUIREMENTS.md). It supersedes older “current work” and deployment statements in the historical ledgers. Implemented code, production availability and launch acceptance are separate states.
+
+## Available product foundation
+
+- React/TypeScript SPA with Google sign-in, protected editor/library/account routes, cached account state and loading states.
+- The 26-kind diagram language, reusable models, validation, templates, live rendering, SVG/PNG exports and external-agent/MCP workflows.
+- Cloud-saved personal diagrams, history, rename/move, duplicate, share links, search, folder filters and grid/list views.
+- Daily allowances: 20 newly saved diagrams and 1,000 saved edits, persistent accounting and layered request limits.
+- Team workspaces/member roles guarded by a paid team entitlement. Contact-plan activation is manual; there is no automated billing checkout.
+- Home, Agents, Templates, Integrations, account/team screens, Privacy and Support; black/zinc dark theme and home-only mountain footer.
+- The current UI consistency/notification slice standardises shared radii, form sizing and dialog padding, and replaces status notifications/browser alerts with one top-right Sonner host. Confirmation dialogs and persistent inline error/retry states retain their purposes. See the release record for deployment evidence.
+
+## V1 foundations implemented, with important release qualifications
+
+| Area | Implemented | Remaining qualification |
+| --- | --- | --- |
+| Agent editing | Conditional/idempotent writes, structured edits, non-saving previews, semantic diffs, diagnostics and quality reporting | Final production end-to-end release checks still apply |
+| Render identity | Dependency-aware hashes/cache stamps, explicit immutable captures and source-free SVG surfaces | These do not complete managed publication or external-host validation |
+| Viewer | Private/public share and iframe viewer foundations, fit/zoom/pan/pinch, keyboard controls and fallback | Full browser/accessibility coverage and the managed-delivery viewer workflow remain open |
+| Destination exports | Preset planning, preview and file-export implementation, local PDF where supported | Cloud preset UI/endpoints remain behind the V1 flag; cloud PDF is unavailable; real-host insertion/readability acceptance remains open |
+| Layout check | Bounded advisory optimisation and explicit direction Apply in local/API/agent workflows | Production optimiser flag is off; real Worker profiling and unresolved corpus cases remain |
+| Publication planning | Draft registry, latest/pinned planning records and protected dashboard implementation | Drafts are explicitly unpublished; these are not host delivery |
+| Managed delivery | Capture/current-access policy, private registry/lifecycle primitives, public creation and token recovery/artifact-read helpers | Public create/read are internal backend slices; secured transport/UI and complete lifecycle are unfinished |
+
+## P0 launch work still required
+
+1. **Finish managed publishing.** Implement explicit refresh/reissue with concurrency, permission and retention guards; expose reviewed authenticated management routes and a source-free managed public viewer; connect the dashboard to real lifecycle/status/revoke flows. Complete orphan/artifact reconciliation. Keep draft, legacy sharing and managed delivery semantics distinct.
+2. **Prove destination behaviour.** Validate real Google Docs/Slides, Confluence, Notion and GitHub outputs, including readability, caching, revoked access, moved/deleted targets and repair/refresh behaviour where supported. Choose and complete the first actual host integration with explicit install/OAuth decisions.
+3. **Close readability/performance gates.** The recorded 104-diagram corpus baseline still has 17 severe findings and 255 warnings. Twelve layered cases have improving direction recommendations; five specialised severe cases require a larger/raw placement or simplification. Recommendations are not a claim that the baseline has been fixed. Profile CPU/memory on real Workers before enabling optimisation.
+4. **Complete the release review.** Finish the broader security/privacy, accessibility, real touch/mobile-browser matrix, performance and operations/backup/restore evidence. Existing scoped reviews and automated tests are useful evidence, not a full launch certification.
+5. **Release gated workflows deliberately.** Confirm migrations/configuration and required delivery-key provisioning, review rollback, then explicitly enable the applicable feature flags and run production end-to-end checks. Routine UI deployments do not satisfy this gate.
+
+## Production feature gates
+
+The public `/api/me` response was checked during this update: `v1: false` and `layoutOptimizer: false`. These flags are intentionally preserved by deployment. Preset cloud export/publishing and optimiser availability must not be advertised as released merely because their source is present in the repository.
+
+## Expansion after the P0 gates
+
+The proposed P1/P2 backlog includes managed Google Docs refresh, a Confluence macro, host-specific Notion behaviour, hosted/BYOK prompt editing, a VS Code extension, broader visual editing and import fidelity, automated billing, real-time collaboration and advanced codebase synchronisation. These are not all prerequisites for the same initial P0 release; prioritise them separately.
+
+## Source of evidence
+
+- [Implementation ledger](06_IMPLEMENTATION_STATUS.md) and [execution phases](../docs/plans/v1-release-execution.md).
+- [Preset exports](11_PRESET_FILE_EXPORTS.md), [private delivery backend](13_MANAGED_PRIVATE_DELIVERIES.md), [public creation](14_MANAGED_PUBLIC_CREATE.md), [public read helpers](15_MANAGED_PUBLIC_READS.md).
+- [Product reference](../product.md), `apps/cloud/src/features.ts`, `apps/cloud/src/index.ts` and the editor's capability checks.
+- [UI/notifications release record](../docs/releases/2026-10-26-ui-notifications.md) for the final revision, checks and deployment evidence of this slice.

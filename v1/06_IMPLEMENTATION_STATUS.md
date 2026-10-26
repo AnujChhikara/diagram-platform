@@ -2,6 +2,8 @@
 
 This is an implementation record, not a claim that the proposed roadmap has shipped.
 
+**Current summary (26 October 2026):** see [current V1 status](16_CURRENT_STATUS.md) for the consolidated implemented/gated/pending list. The dated records below are historical; their old migration/deployment statements are superseded by later release records.
+
 ## Resumed baseline — 2026-10-23
 
 - Starting commit: `3ef7264`.

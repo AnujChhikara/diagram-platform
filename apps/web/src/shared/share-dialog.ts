@@ -1,10 +1,12 @@
+import { toast } from "./ui.ts";
+
 function linkRow(label: string, url: string): HTMLElement {
   const wrapper = document.createElement("div");
   wrapper.className = "share-field grid gap-1.5";
   const caption = Object.assign(document.createElement("span"), { className: "share-field-label text-[color:var(--text-muted)] text-[12.5px] font-[560]", textContent: label });
   const row = document.createElement("div");
   row.className = "share-row flex gap-2";
-  const field = Object.assign(document.createElement("input"), { type: "text", readOnly: true, value: url, className: "share-url flex-1 min-w-0 h-[34px] px-[10px] border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface-2)] text-[color:var(--text)] font-mono text-[12.5px]" });
+  const field = Object.assign(document.createElement("input"), { type: "text", readOnly: true, value: url, className: "share-url flex-1 min-w-0 h-11 px-3.5 border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface-2)] text-[color:var(--text)] font-mono text-[12.5px]" });
   field.setAttribute("aria-label", label);
   field.addEventListener("focus", () => field.select());
   const copy = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: "Copy" });
@@ -12,9 +14,11 @@ function linkRow(label: string, url: string): HTMLElement {
     try {
       await navigator.clipboard.writeText(url);
       copy.textContent = "Copied";
+      toast("Copied", "success");
     } catch {
       field.focus();
       copy.textContent = "Press ⌘C";
+      toast("Could not copy; select the link and copy it manually.", "error");
     }
   });
   row.append(field, copy);
@@ -27,7 +31,7 @@ export function shareDialog(url: string): void {
   dialog.className = "confirm-dialog share-dialog w-[min(480px,calc(100%-32px))]";
   dialog.setAttribute("aria-labelledby", "share-title");
   const body = document.createElement("div");
-  body.className = "dialog-body grid gap-[10px] p-[22px]";
+  body.className = "dialog-body grid gap-4 p-6";
   const heading = Object.assign(document.createElement("h2"), { id: "share-title", className: "text-[17px]", textContent: "Share link" });
   const text = Object.assign(document.createElement("p"), {
     className: "confirm-message text-[color:var(--text-muted)] text-[14.5px]",

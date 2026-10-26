@@ -4,6 +4,7 @@ import { PageBoundary } from "../components/PageBoundary.tsx";
 import { RouteSkeleton } from "../components/Loading.tsx";
 import { Header } from "../components/Header.tsx";
 import { Footer } from "../components/Footer.tsx";
+import { Notifications } from "../components/Notifications.tsx";
 import { paths } from "./paths.ts";
 import { useSessionReconciler } from "./session.ts";
 
@@ -97,6 +98,7 @@ export function App() {
       </Suspense>
       </PageBoundary>
       {showFooter ? <Footer /> : null}
+      <Notifications />
     </>
   );
 }

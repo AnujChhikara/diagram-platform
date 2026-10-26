@@ -227,7 +227,7 @@ function Diagrams({ userId }: { userId: string }) {
   if (teams.isError || list.isError) {
     const error = teams.error ?? list.error;
     return (
-      <main id="main" className="mx-auto w-[calc(100%-48px)] max-[640px]:w-[calc(100%-32px)] max-w-[1120px] pt-10 md:pt-16 pb-16 dashboard workspace-diagrams [--radius:12px] [--radius-sm:8px] [--radius-lg:16px]">
+      <main id="main" className="mx-auto w-[calc(100%-48px)] max-[640px]:w-[calc(100%-32px)] max-w-[1120px] pt-10 md:pt-16 pb-16 dashboard workspace-diagrams">
         <div className="dashboard-empty grid justify-items-center gap-3 py-[72px] px-6 border border-dashed border-[var(--border-strong)] rounded-[var(--radius)] text-center" role="alert">
           <h1>Could not load your diagrams</h1>
           <p>{error instanceof Error ? error.message : "Try again in a moment."}</p>
@@ -245,7 +245,7 @@ function Diagrams({ userId }: { userId: string }) {
   const listUl = "diagram-list grid gap-2.5 m-0 p-0 list-none";
 
   return (
-    <main id="main" className="mx-auto w-[calc(100%-48px)] max-[640px]:w-[calc(100%-32px)] max-w-[1120px] pt-10 md:pt-16 pb-16 dashboard workspace-diagrams [--radius:12px] [--radius-sm:8px] [--radius-lg:16px]">
+    <main id="main" className="mx-auto w-[calc(100%-48px)] max-[640px]:w-[calc(100%-32px)] max-w-[1120px] pt-10 md:pt-16 pb-16 dashboard workspace-diagrams">
       <div className="dashboard-head flex flex-wrap items-center justify-between gap-4 mb-8">
         <div className="min-w-0">
           <h1 className="text-[clamp(28px,3.4vw,36px)] tracking-[-0.035em] leading-tight">{heading}</h1>

@@ -1,22 +1,11 @@
-const TOAST_MS = 2600;
+import { toast as sonnerToast } from "sonner";
 
-export function toast(message: string, tone: "info" | "error" = "info"): void {
-  let region = document.querySelector<HTMLElement>(".toast-region");
-  if (!region) {
-    region = document.createElement("div");
-    region.className = "toast-region fixed inset-x-0 bottom-5 grid justify-items-center gap-2 pointer-events-none z-[100]";
-    region.setAttribute("role", "status");
-    region.setAttribute("aria-live", "polite");
-    document.body.append(region);
-  }
-  const item = document.createElement("div");
-  item.className = tone === "error"
-    ? "toast pointer-events-auto px-4 py-2.5 rounded-[var(--radius)] bg-[var(--pencil)] text-[color:light-dark(#fff,#2a0f0c)] text-[14px] font-[520] shadow-[var(--shadow)] transition-[opacity,transform] duration-200 ease-[var(--ease-out)] starting:opacity-0 starting:translate-y-full motion-reduce:transition-opacity motion-reduce:duration-200 motion-reduce:ease-[ease] motion-reduce:starting:transform-none"
-    : "toast pointer-events-auto px-4 py-2.5 rounded-[var(--radius)] bg-[var(--text)] text-[var(--bg)] text-[14px] font-[520] shadow-[var(--shadow)] transition-[opacity,transform] duration-200 ease-[var(--ease-out)] starting:opacity-0 starting:translate-y-full motion-reduce:transition-opacity motion-reduce:duration-200 motion-reduce:ease-[ease] motion-reduce:starting:transform-none";
-  item.dataset.tone = tone;
-  item.textContent = message;
-  region.append(item);
-  setTimeout(() => item.remove(), TOAST_MS);
+export type ToastTone = "success" | "error" | "info" | "warning";
+
+export function toast(message: string, tone: ToastTone = "success"): void {
+  sonnerToast[tone](message, {
+    duration: tone === "error" ? 6000 : 4000,
+  });
 }
 
 export function download(blob: Blob, filename: string): void {

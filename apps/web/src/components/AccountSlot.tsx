@@ -4,6 +4,7 @@ import { signInUrl } from "../shared/session.ts";
 import { toggleScheme } from "../shared/theme.ts";
 import { useScheme } from "../app/use-scheme.ts";
 import { useRetrySession, useSessionState, useSignOut } from "../app/session.ts";
+import { toast } from "../shared/ui.ts";
 import { AppLink } from "./AppLink.tsx";
 import { MoonIcon, SunIcon } from "./Icons.tsx";
 
@@ -250,7 +251,7 @@ export function AccountSlot() {
                   closePopover();
                   signOutMutation.mutate(undefined, {
                     onSuccess: () => navigate("/", { replace: true }),
-                    onError: () => window.alert("Could not sign out"),
+                    onError: () => toast("Could not sign out", "error"),
                   });
                 }}
               >

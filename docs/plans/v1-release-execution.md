@@ -4,12 +4,14 @@ Approved sequence: readability/optimization; managed publishing and private acce
 
 Baseline: f885a2e. Existing main checkout and focused GitHub pushes remain authorized. OpenCode performs implementation/review; prefer free GLM 5.3 Flash and DeepSeek V4.1 Flash until their quotas are exhausted. Both are currently capped; the explicitly free Beam model is the fallback. Paid Go is not being used. Codex coordinates, verifies, and commits. Do not touch unrelated .agents/ or .codex/.
 
+Current consolidated status: [V1 status — 26 October 2026](../../v1/16_CURRENT_STATUS.md). Incremental UI releases continue; full P0 acceptance remains open.
+
 ## Execution ledger
 
 | Phase | Status | Exit evidence |
 |---|---|---|
 | 1. Readability and deterministic optimization | Implementation complete locally; reviewed tree rendering shipped October 24; optimizer production exposure remains gated | Unchanged semantic corpus; measured improvement without relaxed thresholds; inspected outputs; API/UI/agent access and truthful unresolved cases |
-| 2. Managed publishing/private access | In progress: capture identity, token crypto and current-access policy reviewed; private registry reviewed and deployed behind disabled publishing; public lifecycle, HTTP/viewer/dashboard pending | Delivery lifecycle, ACL/revocation, secure credential boundaries, retries and stale state; no draft presented as published |
+| 2. Managed publishing/private access | In progress: capture identity, token crypto and current-access policy reviewed; private registry reviewed and deployed behind disabled publishing; public creation/read helpers implemented internally; refresh/reissue, secured transport/viewer/dashboard pending | Delivery lifecycle, ACL/revocation, secure credential boundaries, retries and stale state; no draft presented as published |
 | 3. Destination validation/first integration | Pending | Real host samples and refresh/repair evidence; any necessary OAuth/install decisions made explicitly |
 | 4. Release review | Pending | Accessibility, performance, security, operations/restore evidence; release gates resolved |
 | 5. Deploy P0, then expansion | Full P0 pending; reviewed incremental release deployed October 24 with experimental features disabled | Reviewed migrations/rollback, successful release and production smoke; then AI/VS Code/visual editing backlog |

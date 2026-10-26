@@ -1,4 +1,5 @@
 import { LoadingRows } from "../../components/Loading.tsx";
+import { Input } from "../../components/ui/input.tsx";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -55,7 +56,7 @@ function TokenPanel({ userId, onToken }: { userId: string; onToken: (token: stri
           create.mutate(name, { onSuccess: () => (input.value = "") });
         }}
       >
-        <input type="text" name="name" required maxLength={60} placeholder="Name it, for example Claude Code on my laptop" className="token-name flex-1 min-w-0 h-[34px] px-2.5 border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface)] text-[var(--text)] font-inherit text-[14px]" aria-label="Token name" />
+        <Input type="text" name="name" required maxLength={60} placeholder="Name it, for example Claude Code on my laptop" className="token-name flex-1 min-w-0 h-11 px-3.5 border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface)] text-[var(--text)] font-inherit text-[14px]" aria-label="Token name" />
         <button className="btn btn-primary" type="submit" disabled={create.isPending}>
           Create token
         </button>
@@ -64,7 +65,7 @@ function TokenPanel({ userId, onToken }: { userId: string; onToken: (token: stri
         <div className="token-reveal grid gap-2 p-3 rounded-[var(--radius)] bg-[var(--surface-2)] border border-[var(--border)]">
           <p className="text-[var(--text)] text-[13.5px] font-[520]">Copy this token now. It won't be shown again; the setup below already uses it.</p>
           <div className="share-row flex gap-2">
-            <input type="text" readOnly value={freshToken} className="share-url flex-1 min-w-0 h-[34px] px-2.5 border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface-2)] text-[var(--text)] font-mono text-[12.5px]" aria-label="New access token" onFocus={(event) => event.currentTarget.select()} />
+            <Input type="text" readOnly value={freshToken} className="share-url flex-1 min-w-0 h-11 px-3.5 border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface-2)] text-[var(--text)] font-mono text-[12.5px]" aria-label="New access token" onFocus={(event) => event.currentTarget.select()} />
             <button
               className="btn btn-primary"
               type="button"
@@ -194,7 +195,7 @@ function AgentsContent() {
                   role="tab"
                   aria-selected={previewTab === tab}
                   className={
-                    "agents-preview-tab flex-1 h-[34px] border border-transparent rounded-[var(--radius)] bg-transparent text-[var(--text-muted)] font-inherit text-[13.5px] font-[550] cursor-pointer hover:text-[var(--text)] " +
+                    "agents-preview-tab flex-1 h-11 border border-transparent rounded-[var(--radius)] bg-transparent text-[var(--text-muted)] font-inherit text-[13.5px] font-[550] cursor-pointer hover:text-[var(--text)] " +
                     (previewTab === tab ? "bg-[var(--surface)] border-[var(--border)] text-[var(--text)] shadow-[var(--shadow-sm)]" : "")
                   }
                   onClick={() => setPreviewTab(tab)}
@@ -261,7 +262,7 @@ function AgentsContent() {
               { label: "OpenCode", src: "/images/integrations/opencode-icon.svg" },
               { label: "Gemini CLI", src: "/images/integrations/google-gemini-icon.svg" },
             ].map((tool) => (
-              <div className="tool-tile grid justify-items-center gap-2 py-[18px] px-2.5 border border-[var(--border)] rounded-xl bg-[var(--surface)] text-center text-[13.5px] font-[550]" key={tool.label}>
+              <div className="tool-tile grid justify-items-center gap-2 py-[18px] px-3.5 border border-[var(--border)] rounded-xl bg-[var(--surface)] text-center text-[13.5px] font-[550]" key={tool.label}>
                 <span className="tool-tile-icon w-8 h-8 rounded-md bg-white flex items-center justify-center shadow-sm overflow-hidden" aria-hidden="true">
                   <img src={tool.src} alt="" className="w-6 h-6 object-contain" />
                 </span>
@@ -372,7 +373,7 @@ function AgentsContent() {
                       <div className="snippet-head flex items-center justify-between min-w-0 font-mono text-[12.5px] text-[var(--text-faint)]">
                         <span>{snippet.label}</span>
                         <button
-                          className="btn btn-ghost snippet-copy h-[28px] px-2.5 text-[13px]"
+                          className="btn btn-ghost snippet-copy h-[28px] px-3.5 text-[13px]"
                           type="button"
                           onClick={async () => {
                             try {
