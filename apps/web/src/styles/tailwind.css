@@ -398,6 +398,12 @@
   color: var(--amber);
 }
 
+@utility dialog-body {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+}
+
 @utility dialog-actions {
   display: flex;
   justify-content: flex-end;

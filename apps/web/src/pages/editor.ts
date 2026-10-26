@@ -140,7 +140,6 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
   const importForm = $<HTMLFormElement>(".import-form");
   const colorsDialog = $<HTMLDialogElement>("#colors-dialog");
   const colorsButton = $<HTMLButtonElement>(".colors-button");
-  const kindSelect = $<HTMLSelectElement>(".kind-select");
 
   let sync: CloudSync | undefined;
   let viewOnly = false;
@@ -1326,7 +1325,6 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     initNewFile();
     initImport();
     initColors();
-    kindSelect.replaceChildren(...Object.values(KINDS).map((spec) => new Option(spec.name, spec.kind, spec.kind === "sequence", spec.kind === "sequence")));
     previewThemeSelect.value = readStorage<string>(PREVIEW_THEME_KEY, "page");
     listen(previewThemeSelect, "change", () => {
       writeStorage(PREVIEW_THEME_KEY, previewThemeSelect.value);

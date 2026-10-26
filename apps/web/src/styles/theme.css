@@ -262,12 +262,19 @@ dialog {
   width: min(440px, 100% - 32px);
   box-shadow: var(--shadow);
   overscroll-behavior: contain;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
 }
-dialog[open] {
-  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
-  @starting-style {
-    opacity: 0;
-    transform: scale(0.97);
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      transform: scale(0.97);
+    }
   }
 }
 dialog::backdrop {

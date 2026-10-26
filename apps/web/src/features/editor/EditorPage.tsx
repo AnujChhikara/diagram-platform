@@ -1,4 +1,5 @@
 import { EditorLoading } from "../../components/Loading.tsx";
+import { NewDiagramDialog } from "./NewDiagramDialog.tsx";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -211,24 +212,7 @@ function Workbench({ userId, exportRuntime, layoutOptimizer }: { userId: string 
       </section>
     </main>
 
-    <dialog id="new-file-dialog" aria-labelledby="new-file-title">
-      <form method="dialog" className="dialog-body new-file-form">
-        <h2 id="new-file-title">New diagram</h2>
-        <label className="field">
-          File name
-          <input name="name" required pattern="[A-Za-z0-9_\-./]+" placeholder="checkout-flow" autoComplete="off" />
-          <span className="field-hint">Letters, numbers, dashes. <code>.dg</code> is added for you.</span>
-        </label>
-        <label className="field">
-          Kind
-          <select name="kind" className="kind-select"></select>
-        </label>
-        <div className="dialog-actions">
-          <button className="btn" type="button" data-editor-command="new-file-dialog" onClick={() => command("new-file-dialog", "close")}>Cancel</button>
-          <button className="btn btn-primary" type="submit" value="create">Create</button>
-        </div>
-      </form>
-    </dialog>
+    <NewDiagramDialog />
     <dialog id="colors-dialog" className="w-[min(520px,calc(100%-32px))]" aria-labelledby="colors-title">
       <form method="dialog" className="dialog-body colors-form">
         <h2 id="colors-title">Colours</h2>
