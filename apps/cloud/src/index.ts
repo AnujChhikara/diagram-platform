@@ -3,6 +3,7 @@ import { optimizeSaved } from "./optimize.ts";
 import { previewChanges } from "./preview.ts";
 import { captureSnapshot, deleteSnapshot, latestRender, listSnapshots, privateSnapshot, publicSnapshot, renderTheme } from "./render-snapshots.ts";
 import { createPublicationDraft, deletePublicationDraft, listPublicationDrafts, readPublicationDraft } from "./publications.ts";
+import { createManagedDelivery, getManagedDelivery, getManagedDeliveryUrls, listManagedDeliveries, refreshManagedDelivery, reissueManagedDelivery, revokeManagedDelivery } from "./managed-deliveries.ts";
 import { sha256 } from "./crypto.ts";
 import { BadRequest, ExportPreviewLimitError, MAX_OPTIMIZE_BODY_BYTES, OptimizeLimitError, formatSource, importAny, importFromMermaid, mermaidFor, optimizeRequest, type OptimizeOutcome, prepareExport, presetExportAvailable, previewExport, readExportPreviewRequest, readPngRequest, readRenderRequest, render } from "@dg/api";
 import { beginGoogle, currentUser, devLogin, finishGoogle, googleConfigured, logout, requireUser } from "./auth.ts";
@@ -314,6 +315,54 @@ const routes: [string, RegExp, Route][] = [
     sameOrigin(request, env);
     await deletePublicationDraft(env, await accountUser(request, env), id!);
     return new Response(null, { status: 204 });
+  }],
+  ["GET", new RegExp(`^/api/v1/diagrams/${DIAGRAM}/deliveries$`), async (request, env, [id]) => {
+    requireV1Publishing(env);
+    const user = await accountUser(request, env);
+    const row = await access(env, user, id!, "read");
+    const params = new URL(request.url).searchParams;
+    const cursor = params.get("cursor");
+    if (cursor !== null && (cursor.length < 3 || cursor.length > 256)) throw new HttpError(400, "cursor must be a bounded string");
+    let limit: number | undefined;
+    const rawLimit = params.get("limit");
+    if (rawLimit !== null) {
+      const trimmed = rawLimit.trim();
+      if (trimmed === "") throw new HttpError(400, "limit must be an integer from 1 to 100");
+      const parsed = Number(trimmed);
+      if (!Number.isInteger(parsed) || parsed < 1) throw new HttpError(400, "limit must be an integer from 1 to 100");
+      limit = parsed;
+    }
+    const result = await listManagedDeliveries(env, user, id!, { cursor: cursor ?? undefined, limit });
+    return json({ deliveries: result.items, items: result.items, nextCursor: result.nextCursor, diagram: { id: row.id, name: row.name, title: row.title, role: row.role } });
+  }],
+  ["POST", new RegExp(`^/api/v1/diagrams/${DIAGRAM}/deliveries$`), async (request, env, [id]) => {
+    requireV1Publishing(env);
+    sameOrigin(request, env);
+    return json({ delivery: await createManagedDelivery(env, await accountUser(request, env), id!, await readJson(request)) }, 201);
+  }],
+  ["GET", new RegExp(`^/api/v1/deliveries/${DIAGRAM}$`), async (request, env, [id]) => {
+    requireV1Publishing(env);
+    return json({ delivery: await getManagedDelivery(env, await accountUser(request, env), id!) });
+  }],
+  ["GET", new RegExp(`^/api/v1/deliveries/${DIAGRAM}/urls$`), async (request, env, [id]) => {
+    requireV1Publishing(env);
+    const result = await getManagedDeliveryUrls(env, await accountUser(request, env), id!);
+    return json({ ...result, urls: result });
+  }],
+  ["POST", new RegExp(`^/api/v1/deliveries/${DIAGRAM}/refresh$`), async (request, env, [id]) => {
+    requireV1Publishing(env);
+    sameOrigin(request, env);
+    return json({ delivery: await refreshManagedDelivery(env, await accountUser(request, env), id!, await readJson(request)) });
+  }],
+  ["POST", new RegExp(`^/api/v1/deliveries/${DIAGRAM}/reissue$`), async (request, env, [id]) => {
+    requireV1Publishing(env);
+    sameOrigin(request, env);
+    return json({ delivery: await reissueManagedDelivery(env, await accountUser(request, env), id!, await readJson(request)) });
+  }],
+  ["POST", new RegExp(`^/api/v1/deliveries/${DIAGRAM}/revoke$`), async (request, env, [id]) => {
+    requireV1Publishing(env);
+    sameOrigin(request, env);
+    return json({ delivery: await revokeManagedDelivery(env, await accountUser(request, env), id!, await readJson(request)) });
   }],
   ["GET", new RegExp(`^/api/diagrams/${DIAGRAM}/viewer$`), async (request, env, [id]) => {
     requireV1Publishing(env);
