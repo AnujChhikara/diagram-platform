@@ -1,7 +1,7 @@
 import { usePageMeta } from "../../app/meta.ts";
 import { AppLink } from "../../components/AppLink.tsx";
 
-const CONTAINER = "mx-auto w-[min(1520px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]";
+const CONTAINER = "mx-auto w-[min(1080px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]";
 
 export function PricingSection() {
   return (

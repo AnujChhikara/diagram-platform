@@ -28,13 +28,17 @@ export function Footer() {
     (link) => link.href !== "/diagrams" || showWorkspace,
   );
   return (
-    <footer className="site-footer relative isolate border-t border-[var(--border)] py-18 pb-9 text-[var(--text-muted)] text-sm before:content-[''] before:absolute before:inset-0 before:-z-10 before:pointer-events-none before:opacity-[var(--footer-mountain-opacity)] before:[filter:var(--footer-mountain-filter)] before:bg-[linear-gradient(180deg,var(--bg)_0%,color-mix(in_srgb,var(--bg)_62%,transparent)_42%,transparent_72%),url(/images/home-mountains.png)] before:bg-bottom before:bg-cover before:bg-no-repeat max-[720px]:py-10 max-[720px]:pb-6">
-      <div className="footer-grid mx-auto w-[min(1520px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)] grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] gap-10 gap-x-12 items-start max-[720px]:grid-cols-[minmax(0,1fr)] max-[720px]:gap-8">
-        <div className="footer-lead grid gap-3 items-start min-w-0 max-[720px]:gap-2.5">
-          <AppLink className="footer-wordmark text-[var(--text)] no-underline text-[clamp(72px,8vw,96px)] font-bold leading-[0.88] tracking-[-0.05em] max-[720px]:text-[clamp(56px,18vw,72px)]" href="/" translate="no">
+    <footer className="site-footer relative isolate border-t border-[var(--border)] py-18 pb-9 text-[var(--text-muted)] text-sm max-[720px]:py-10 max-[720px]:pb-6 overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="footer-mountains pointer-events-none absolute inset-x-0 bottom-0 h-full -z-10 bg-[url(/images/home-mountains.png)] bg-bottom bg-no-repeat bg-cover min-[1101px]:bg-[length:100%_auto] opacity-[var(--footer-mountain-opacity)] [filter:var(--footer-mountain-filter)] [mask-image:linear-gradient(to_bottom,transparent_0%,black_38%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_38%)]"
+      />
+      <div className="footer-grid mx-auto w-[min(1520px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)] grid grid-cols-[minmax(0,2.2fr)_minmax(0,0.7fr)_minmax(0,0.7fr)] max-[1100px]:grid-cols-2 gap-10 gap-x-12 items-start max-[720px]:gap-8">
+        <div className="footer-lead grid grid-cols-[auto_minmax(0,1fr)] items-end gap-6 max-[720px]:gap-4 min-w-0 max-[1100px]:col-span-2">
+          <AppLink className="footer-wordmark text-[var(--text)] no-underline text-[clamp(128px,12vw,180px)] max-[720px]:text-[clamp(88px,24vw,112px)] font-bold leading-none tracking-[-0.05em] select-none" href="/" translate="no">
             dg
           </AppLink>
-          <p className="footer-tagline m-0 max-w-[40ch] text-[var(--text-muted)] leading-[1.55]">Diagrams you write as text. The editor runs in your browser; signed-in diagrams are saved to the cloud so you can come back to them.</p>
+          <p className="footer-tagline m-0 max-w-[34ch] text-[14px] max-[720px]:text-[13px] text-[var(--text-muted)] leading-[1.45] pb-1">Diagrams you write as text. The editor runs in your browser; signed-in diagrams are saved to the cloud so you can come back to them.</p>
         </div>
 
         <nav className="footer-nav" aria-label="Footer">

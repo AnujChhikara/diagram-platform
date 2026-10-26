@@ -38,7 +38,7 @@
   --danger-soft: var(--pencil-soft);
   --shadow-color: light-dark(rgb(36 72 63 / 0.08), rgb(0 0 0 / 0.5));
 
-  --footer-mountain-opacity: 0.24;
+  --footer-mountain-opacity: 0.55;
   --footer-mountain-filter: none;
 
   --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -74,18 +74,18 @@
 }
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
-  --footer-mountain-opacity: 0.34;
+  --footer-mountain-opacity: 0.45;
   --footer-mountain-filter: brightness(0.52) saturate(0.85) contrast(1.05);
 }
 
 :root:has(> head > meta[name="color-scheme"][content="light"]) {
-  --footer-mountain-opacity: 0.24;
+  --footer-mountain-opacity: 0.55;
   --footer-mountain-filter: none;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
-    --footer-mountain-opacity: 0.34;
+    --footer-mountain-opacity: 0.45;
     --footer-mountain-filter: brightness(0.52) saturate(0.85) contrast(1.05);
   }
 }
