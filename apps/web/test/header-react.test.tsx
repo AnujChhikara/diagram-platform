@@ -45,12 +45,10 @@ it('places navigation after its trigger in keyboard order and dismisses it on se
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
 });
 
-it('shows primary anonymous links AI agents and Pricing only, with Pricing linking to #pricing and not active on plain home',()=>{ 
+it('shows AI agents without Pricing for anonymous sessions',()=>{ 
   renderHeader(anonymousSession, ['/']);
   expect(screen.getByRole('link',{name:'AI agents'})).toBeTruthy();
-  const pricing = screen.getByRole('link',{name:'Pricing'});
-  expect(pricing.getAttribute('href')).toBe('/#pricing');
-  expect(pricing.getAttribute('aria-current')).toBeNull();
+  expect(screen.queryByRole('link',{name:'Pricing'})).toBeNull();
   expect(screen.queryByRole('link',{name:'Editor'})).toBeNull();
   expect(screen.queryByRole('link',{name:'Templates'})).toBeNull();
   expect(screen.queryByRole('link',{name:'Integrations'})).toBeNull();
@@ -60,11 +58,11 @@ it('shows primary anonymous links AI agents and Pricing only, with Pricing linki
   expect(screen.queryByRole('button',{name:'Theme'})).toBeNull();
 });
 
-it('shows AI agents, Editor, and Pricing only for signed in sessions',()=>{ 
+it('shows AI agents and Editor without Pricing for signed in sessions',()=>{ 
   renderHeader(authenticatedSession);
   expect(screen.getByRole('link',{name:'AI agents'})).toBeTruthy();
   expect(screen.getByRole('link',{name:'Editor'})).toBeTruthy();
-  expect(screen.getByRole('link',{name:'Pricing'})).toBeTruthy();
+  expect(screen.queryByRole('link',{name:'Pricing'})).toBeNull();
   expect(screen.queryByRole('link',{name:'Templates'})).toBeNull();
   expect(screen.queryByRole('link',{name:'Integrations'})).toBeNull();
   expect(screen.queryByRole('link',{name:'Docs'})).toBeNull();

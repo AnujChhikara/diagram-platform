@@ -57,7 +57,6 @@ export function Header() {
   const navLinks = [
     { to: paths.agents, label: "AI agents", isHash: false },
     ...(isSignedIn ? [{ to: paths.editor, label: "Editor", isHash: false }] : []),
-    { to: paths.home + "#pricing", label: "Pricing", isHash: true },
   ];
 
   return (
