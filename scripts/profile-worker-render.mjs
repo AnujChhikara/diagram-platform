@@ -118,6 +118,10 @@ async function runRequest(endpoint, payload, timeoutMs) {
   let headers = {};
   let resourceError = null;
   let responseOk = false;
+  let renderOk = false;
+  let diagnosticCount = null;
+  let svgBytes = null;
+  let edgeErrorTitle = null;
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(new Error("hard timeout")), timeoutMs);
@@ -134,6 +138,14 @@ async function runRequest(endpoint, payload, timeoutMs) {
       headers = selectedHeaders(response);
       const text = await response.text();
       responseBytes = Buffer.byteLength(text, "utf8");
+      if (response.ok) {
+        const result = JSON.parse(text);
+        renderOk = result.ok === true && typeof result.svg === "string" && result.svg.includes("<svg");
+        diagnosticCount = Array.isArray(result.diagnostics) ? result.diagnostics.length : null;
+        svgBytes = typeof result.svg === "string" ? Buffer.byteLength(result.svg, "utf8") : null;
+      } else if (headers["content-type"]?.includes("text/html")) {
+        edgeErrorTitle = text.match(/<title>([^<]{1,120})<\/title>/i)?.[1] ?? null;
+      }
     } finally {
       clearTimeout(timer);
     }
@@ -151,6 +163,10 @@ async function runRequest(endpoint, payload, timeoutMs) {
     wallLatencyMs: endMs - startMs,
     status,
     responseOk,
+    renderOk,
+    diagnosticCount,
+    svgBytes,
+    edgeErrorTitle,
     requestBytes: Buffer.byteLength(requestBody, "utf8"),
     responseBytes,
     selectedHeaders: headers,
@@ -216,6 +232,7 @@ async function main() {
     maxRequests: MAX_REQUESTS,
     results,
   }, null, 2));
+  if (results.some((result) => !result.renderOk)) process.exitCode = 1;
 }
 
 main().catch((error) => {

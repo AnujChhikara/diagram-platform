@@ -12,7 +12,11 @@ Managed publishing remains feature-gated. Migration `0014_delivery_cleanup.sql` 
 | 100 nodes / 120 relations | 200 | 1,809 ms | 101,197 bytes | 1,508 ms |
 | 24-field/long-label case | 200 | 119 ms | 9,827 bytes | 23 ms |
 
-Cloudflare Observability was queried read-only by each request's unique `probe` URL. Each CPU aggregate contained exactly one matching Worker invocation. The matching tags are `probe-mvp32h60-77vy3k60`, `probe-mvp32i93-o9bhldgw`, and `probe-mvp32jud-30uvtu1v`. These are single samples, not throughput or tail-latency proof. Peak Worker memory was not available in the telemetry fields; client wall time and response size are not memory measurements. The optimiser flag remains off pending its own controlled budget and readability acceptance.
+Cloudflare Observability was queried read-only by each request's unique `probe` URL. Each CPU aggregate contained exactly one matching Worker invocation. The matching tags are `probe-mvp32h60-77vy3k60`, `probe-mvp32i93-o9bhldgw`, and `probe-mvp32jud-30uvtu1v`. These are single samples, not throughput or tail-latency proof.
+
+**Release blocker found on repeat:** the improved probe now validates `ok`, SVG content and diagnostic count as well as HTTP status. A repeated 100-node/120-relation render returned a Cloudflare 503 page titled “Worker exceeded resource limits” twice. Matching Cloudflare Observability reported outcome `exceededCpu` and “Worker exceeded CPU time limit” for `probe-mvp3d5mp-3tuahq1f`; a separate 24-field case and tiny render returned 200 with zero diagnostics. A local direct render of the same 100-node source used roughly 282–620 ms of process CPU across three runs. [Cloudflare's Worker limits](https://developers.cloudflare.com/workers/platform/limits/#cpu-time) identify `exceededCpu` as a CPU-limit failure. The effective account limit and peak Worker memory were not available from the current read-only access; do not infer either from client timing or a single successful response. No paid limit or overage setting was changed. Complex cloud rendering needs an accepted CPU budget or a different bounded rendering path before V1 activation.
+
+The optimiser flag remains off pending its own controlled budget and readability acceptance.
 
 ## Disposable restore rehearsal
 

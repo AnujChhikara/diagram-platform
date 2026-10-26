@@ -1,0 +1,13 @@
+# Managed cleanup and private viewer release — 26 October 2026
+
+Source `f0e099d` (after feature commit `093645e`) was deployed to Cloudflare as Worker version `4531813f-60e3-4aaf-a7eb-31083946ccf6`. Two production delivery-token secrets were created through Wrangler stdin without writing or displaying their values; the resulting active Secret Change version is `2ed57196-b293-4827-912b-d8690d051629`. The previous code version for rollback is `dfb3cafa-b56b-44a9-9f59-b1e4d7c7ded8` from source `9327126`. The additive D1 migration should remain in place on code rollback.
+
+Before deploy, remote D1 migration `0014_delivery_cleanup.sql` applied successfully. The deployed Worker has a `*/5 * * * *` cleanup trigger and existing Queue producer/consumer. `wrangler d1 migrations list DB --env production --remote` subsequently reported none pending. Secret names `DELIVERY_TOKEN_KEYS` and `DELIVERY_TOKEN_KEY_VERSION` are present; their values were not inspected.
+
+The new code adds guarded private managed SVG/shell routes, a standalone private viewer, a read-only open action, and durable exact-key R2 cleanup. It retains the publishing and optimiser gates. Anonymous production `/api/health` returned 200; `/api/me` reported `v1:false` and `layoutOptimizer:false`; gated public and private viewer URLs returned 404. These checks prove the deployment and gate state, not real signed-in managed publishing.
+
+Verification before deploy: 125 test files passed, 1,567 tests passed, 23 skipped; root, web and Worker TypeScript checks passed; web production build passed; disposable D1/R2 restore rehearsal passed; fixture browser smoke showed the separate managed dashboard and standalone viewer without the global footer/header. This browser smoke used mocked API/auth responses. Cleanup's focused 63 tests cover late uploads and active-reference safety. An independent advisory review identified candidate key reuse; the trigger and registration now reject it.
+
+Remaining release gates are listed in [V1 status](../../v1/16_CURRENT_STATUS.md). The 104-case readability corpus still has 17 severe findings and 255 warnings. Production publishing remains off until real-host, real-session, visual/device, memory/optimiser and operations acceptance is complete.
+
+Post-deploy budget check found an additional blocker: a repeated anonymous 100-node/120-relation `/api/render` request returned Cloudflare 503 with Observability outcome `exceededCpu`. Initial equivalent requests had succeeded; the large case is therefore unreliable under the current effective CPU budget. Tiny and 24-field probes still rendered with zero diagnostics. No account plan, CPU limit or overage was changed. See [operations evidence](../operations-v1.md).
