@@ -2,6 +2,7 @@ import { pruneVersions, renderKey, spaceFiles, thumbKey, type DiagramRow } from 
 import { drainDeliveryCleanup } from "./delivery-cleanup.ts";
 import { lightSvgFor, svgFor, thumbnailFor } from "./engine.ts";
 import { workspaceStamp } from "./render-cache.ts";
+import { compile } from "@dg/core/portable";
 import type { Env, Job } from "./env.ts";
 
 const PURGE_PAGE = 500;
@@ -9,6 +10,9 @@ const PURGE_PAGE = 500;
 export async function renderStored(env: Env, row: DiagramRow, withThumbnail = false): Promise<string | undefined> {
   const stamp = await workspaceStamp(env,row.space);
   const files = await spaceFiles(env, row.space);
+  const compiled = compile(files, row.name);
+  if (!compiled.ok) return undefined;
+  if (compiled.doc.nodes.length > 40) return undefined;
   const svg = await svgFor(files, row.name);
   if (svg === undefined) return undefined;
   let thumbnail: Uint8Array | undefined;
