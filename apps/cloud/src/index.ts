@@ -30,6 +30,7 @@ import {
   thumbnail,
 } from "./diagrams.ts";
 import { readSpace } from "./spaces.ts";
+import { compile } from "@dg/core/portable";
 import {
   acceptInvite,
   createInvite,
@@ -65,6 +66,9 @@ type Route = (request: Request, env: Env, params: string[]) => Promise<Response>
 const DIAGRAM = "([0-9a-f-]{36})";
 const SHARE_CACHE = "public, max-age=60";
 const THUMB_CACHE = "private, max-age=300";
+// Kept at the old fixture's 100/120 ratio (1.2 edges per node).
+const RENDER_MAX_NODES = 40;
+const RENDER_MAX_EDGES = 48;
 
 function record(body: unknown): Record<string, unknown> {
   if (typeof body !== "object" || body === null || Array.isArray(body)) throw new HttpError(400, "expected a JSON object");
@@ -198,7 +202,19 @@ const routes: [string, RegExp, Route][] = [
   ["GET", /^\/api\/health$/, async (_request, env) => json({ ok: true, cloud: true, google: googleConfigured(env) })],
   ["GET", /^\/api\/account$/, async (request, env) => json(await accountSummary(env, await accountUser(request, env)))],
   ["GET", /^\/api\/me$/, async (request, env) => json({ cloud: true, user: (await currentUser(request, env)) ?? null, google: googleConfigured(env), v1: v1Publishing(env), layoutOptimizer: layoutOptimizerEnabled(env) })],
-  ["POST", /^\/api\/render$/, async (request) => publicApi((body) => render(readRenderRequest(body)), request)],
+  ["POST", /^\/api\/render$/, async (request) => {
+    let body: unknown;
+    try { body = await readJson(request); }
+    catch (error) { if (error instanceof BadRequest) throw new HttpError(400, error.message); throw error; }
+    let parsed: ReturnType<typeof readRenderRequest>;
+    try { parsed = readRenderRequest(body); }
+    catch (error) { if (error instanceof BadRequest) throw new HttpError(400, error.message); throw error; }
+    const compiled = compile(parsed.files, parsed.entry);
+    const nodes = compiled.doc.nodes.length + compiled.used.nodes.length;
+    const edges = compiled.doc.edges.length + compiled.used.edges.length;
+    if (nodes > RENDER_MAX_NODES || edges > RENDER_MAX_EDGES) throw new HttpError(422, `render input too large: maximum ${RENDER_MAX_NODES} nodes and ${RENDER_MAX_EDGES} edges`);
+    return json(await render(parsed));
+  }],
   ["POST", /^\/api\/export-preview$/, async (request, env) => {
     await enforceExportRate(request, env);
     requireV1Publishing(env);
