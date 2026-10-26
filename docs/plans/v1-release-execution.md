@@ -14,7 +14,7 @@ Current consolidated status: [V1 status — 26 October 2026](../../v1/16_CURRENT
 | 2. Managed publishing/private access | In progress: capture identity, token crypto and current-access policy reviewed; private registry reviewed and deployed behind disabled publishing; public creation/read helpers implemented internally; refresh/reissue, secured transport/viewer/dashboard pending | Delivery lifecycle, ACL/revocation, secure credential boundaries, retries and stale state; no draft presented as published |
 | 3. Destination validation/first integration | Pending | Real host samples and refresh/repair evidence; any necessary OAuth/install decisions made explicitly |
 | 4. Release review | Pending | Accessibility, performance, security, operations/restore evidence; release gates resolved |
-| 5. Deploy P0, then expansion | Full P0 pending; reviewed incremental release deployed October 24 with experimental features disabled | Reviewed migrations/rollback, successful release and production smoke; then AI/VS Code/visual editing backlog |
+| 5. Deploy P0, then expansion | Full P0 pending; incremental UI/Sonner release deployed October 26 from ae0fcf4 with experimental features disabled | Reviewed migrations/rollback, successful release and production smoke; then AI/VS Code/visual editing backlog |
 
 Ruling: preserve existing renderer defaults and all corpus inputs/baselines. Optimization is explicit, deterministic and non-saving; it must retain user pins/constraints and report unsupported or unresolved cases honestly. More raster pixels do not fix displayed text size.
 

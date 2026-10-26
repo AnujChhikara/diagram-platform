@@ -34,6 +34,8 @@ This is the current summary of the proposed [V1 scope](01_V1_PRODUCT_REQUIREMENT
 
 ## Production feature gates
 
+The shared UI/Sonner release is deployed from `ae0fcf4`; its verification and rollback are recorded in the linked release record.
+
 The public `/api/me` response was checked during this update: `v1: false` and `layoutOptimizer: false`. These flags are intentionally preserved by deployment. Preset cloud export/publishing and optimiser availability must not be advertised as released merely because their source is present in the repository.
 
 ## Expansion after the P0 gates

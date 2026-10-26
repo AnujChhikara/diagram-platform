@@ -18,4 +18,6 @@
 
 ## Deployment
 
-Deployment verification will be recorded here after the committed UI build is published. The previous application source is `6eb29fd`; its Worker version `c9535c18-dcd9-4c81-a23f-c1576ca67e03` is the rollback target. Publishing and layout-optimiser flags must remain disabled.
+Application source `ae0fcf4` is deployed at https://diagrams.madebetter.dev/. Worker version: `9e7665ad-0b83-41ce-b29d-649f5427e307`. Live 390px/1440px checks verified actual Agents copy success/error callbacks through top-right Sonner and the shared 12px control radius, using an isolated clipboard stub. The production session endpoint still reports `v1: false` and `layoutOptimizer: false`. No real account mutation, clipboard change, third-party publication or database migration was performed.
+
+Rollback target: application source `6eb29fd`, Worker version `c9535c18-dcd9-4c81-a23f-c1576ca67e03`. Subsequent documentation-only commits do not change the deployed application bundle.
