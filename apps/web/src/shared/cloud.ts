@@ -274,6 +274,20 @@ export class CloudSync {
         this.assertActive();
         this.remote.delete(name);
       }
+      const { compile, layout } = await import("@dg/core/portable");
+      for (const [name, known] of [...this.remote]) {
+        this.assertActive();
+        const compiled = compile(files, name);
+        if (!compiled?.ok) continue;
+        if (!(compiled.doc?.nodes?.length > 40)) continue;
+        if (typeof known.revision !== "string") {
+          throw new CloudError(409, "Reload before rendering this diagram");
+        }
+        const scene = await layout(compiled);
+        this.assertActive();
+        await call(`/api/diagrams/${known.id}/client-scene`, { method: "POST", signal: this.controller.signal, body: JSON.stringify({ revision: known.revision, scene }) });
+        this.assertActive();
+      }
       if (!this.disposed) this.onState("saved");
     } catch (error) {
       if (this.disposed) return;
