@@ -28,7 +28,7 @@ export function Footer() {
     (link) => link.href !== "/diagrams" || showWorkspace,
   );
   return (
-    <footer className="site-footer relative isolate border-t border-[var(--border)] py-18 pb-9 text-[var(--text-muted)] text-sm max-[720px]:py-10 max-[720px]:pb-6 overflow-hidden">
+    <footer className="site-footer relative isolate py-18 pb-9 text-[var(--text-muted)] text-sm max-[720px]:py-10 max-[720px]:pb-6 overflow-hidden">
       <div
         aria-hidden="true"
         className="footer-mountains pointer-events-none absolute inset-x-0 bottom-0 h-full -z-10 bg-[url(/images/home-mountains.png)] bg-bottom bg-no-repeat bg-cover min-[1101px]:bg-[length:100%_auto] opacity-[var(--footer-mountain-opacity)] [filter:var(--footer-mountain-filter)] [mask-image:linear-gradient(to_bottom,transparent_0%,black_38%)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_38%)]"
