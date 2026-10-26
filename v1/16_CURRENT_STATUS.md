@@ -34,7 +34,7 @@ This is the current summary of the proposed [V1 scope](01_V1_PRODUCT_REQUIREMENT
 
 ## Production feature gates
 
-The shared UI/Sonner release is deployed from `ae0fcf4`; its verification and rollback are recorded in the linked release record.
+The latest backend increment is deployed from `7cc1569` (Worker `93ab0fdd-697a-49e9-8c95-d86bca02ebb7`); see [managed backend release](../docs/releases/2026-10-26-managed-delivery-backend.md). The earlier UI/Sonner release remains unchanged.
 
 The public `/api/me` response was checked during this update: `v1: false` and `layoutOptimizer: false`. These flags are intentionally preserved by deployment. Preset cloud export/publishing and optimiser availability must not be advertised as released merely because their source is present in the repository.
 
