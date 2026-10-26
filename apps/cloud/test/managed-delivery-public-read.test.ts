@@ -6,7 +6,7 @@ import { createDiagram, access, sourceRevision, saveDiagram, setShare } from '..
 import { captureSnapshot, deleteSnapshot } from '../src/render-snapshots.ts';
 import { createTeam } from '../src/teams.ts';
 import { teamSpace } from '../src/spaces.ts';
-import { createManagedDelivery, getManagedDeliveryUrls, readPublicManagedDeliveryArtifact, revokeManagedDelivery } from '../src/managed-deliveries.ts';
+import { createManagedDelivery, getManagedDeliveryUrls, readPublicManagedDeliveryArtifact, revokeManagedDelivery, refreshManagedDelivery, reissueManagedDelivery } from '../src/managed-deliveries.ts';
 import { readSvgSource } from '@dg/export/source';
 import { base64url, sha256, randomToken } from '../src/crypto.ts';
 import { readDeliveryKeyring, decryptDeliveryToken } from '../src/delivery-crypto.ts';
@@ -253,4 +253,106 @@ it('unauthorized viewer cannot learn expired or revoked state via URL recovery',
   const revokedViewerStatus = await status(getManagedDeliveryUrls(env, bob, revoked.delivery.id));
   expect(revokedViewerStatus).not.toBe(410);
   expect(revokedViewerStatus).not.toBe(409);
+});
+
+it('refresh updates content and keeps token, reissue rotates token', async () => {
+  const { env } = harness;
+  const { delivery, token, view, pin, revision, model } = await (async () => {
+    const mc = await createPublic();
+    return mc;
+  })();
+  // new capture
+  await saveDiagram(env, alice, model.id, 'model\nservice api "New"', model.version, true, model.revision);
+  const viewRow2 = await access(env, alice, view.id, 'read');
+  const pin2 = await captureSnapshot(env, alice, view.id, 'light');
+  const revision2 = sourceRevision(viewRow2);
+  // share stays same
+  const beforeToken = token;
+  const refreshed = await refreshManagedDelivery(env, alice, delivery.id, { snapshotId: pin2.id, expectedRevision: revision2, expectedGeneration: delivery.generation });
+  expect(refreshed.generation).toBe(delivery.generation + 1);
+  // token unchanged -> old public read should serve new? artifact changed but token same
+  const art = await readPublicManagedDeliveryArtifact(env, token);
+  const text = await art.object.text();
+  expect(text).toContain('<svg');
+
+  const urlsBefore = await getManagedDeliveryUrls(env, alice, delivery.id);
+  const reissued = await reissueManagedDelivery(env, alice, delivery.id, { expectedGeneration: refreshed.generation });
+  expect(reissued.generation).toBe(refreshed.generation + 1);
+  const urlsAfter = await getManagedDeliveryUrls(env, alice, delivery.id);
+  expect(urlsAfter.viewerUrl).not.toBe(urlsBefore.viewerUrl);
+  // old token now invalid
+  await expect(readPublicManagedDeliveryArtifact(env, token)).rejects.toThrow();
+});
+
+it('refresh preserves token, idempotency replay and unchanged old token', async () => {
+  const { env } = harness;
+  const { delivery, token, view, pin, revision } = await createPublic('u:bob', bob);
+  const urlsBefore = await getManagedDeliveryUrls(env, bob, delivery.id);
+  const idem = 'refreshreplaytoken';
+  const r1 = await refreshManagedDelivery(env, bob, delivery.id, { snapshotId: pin.id, expectedRevision: revision, expectedGeneration: delivery.generation, idempotencyKey: idem });
+  const r2 = await refreshManagedDelivery(env, bob, delivery.id, { snapshotId: pin.id, expectedRevision: revision, expectedGeneration: delivery.generation, idempotencyKey: idem });
+  expect(r2.id).toBe(r1.id);
+  expect(r2.generation).toBe(r1.generation);
+  const urlsAfter = await getManagedDeliveryUrls(env, bob, delivery.id);
+  expect(urlsAfter.viewerUrl).toBe(urlsBefore.viewerUrl);
+  const art = await readPublicManagedDeliveryArtifact(env, token);
+  expect(await art.object.text()).toContain('<svg');
+});
+
+it('refresh/reissue negative coverage: malformed, stale generation, and denied actor', async () => {
+  const { env } = harness;
+  const { delivery, pin, revision } = await createPublic();
+  expect(await status(refreshManagedDelivery(env, alice, delivery.id, null))).toBe(400);
+  expect(await status(refreshManagedDelivery(env, alice, delivery.id, { snapshotId: pin.id, expectedRevision: revision, expectedGeneration: delivery.generation, expiresInDays: 0 }))).toBe(400);
+  expect(await status(reissueManagedDelivery(env, alice, delivery.id, null))).toBe(400);
+  expect(await status(reissueManagedDelivery(env, alice, delivery.id, { expectedGeneration: delivery.generation, expiresInDays: 0 }))).toBe(400);
+
+  // stale generation
+  expect(await status(refreshManagedDelivery(env, alice, delivery.id, { snapshotId: pin.id, expectedRevision: revision, expectedGeneration: delivery.generation + 5 }))).toBe(409);
+  expect(await status(reissueManagedDelivery(env, alice, delivery.id, { expectedGeneration: delivery.generation + 5 }))).toBe(409);
+
+  // denied actor
+  expect(await status(refreshManagedDelivery(env, bob, delivery.id, { snapshotId: pin.id, expectedRevision: revision, expectedGeneration: delivery.generation }))).not.toBe('ok');
+  expect(await status(reissueManagedDelivery(env, bob, delivery.id, { expectedGeneration: delivery.generation }))).not.toBe('ok');
+});
+
+it('refresh/reissue negative coverage: revoked lifecycle', async () => {
+  const { env } = harness;
+  const r1 = await createPublic('u:bob', bob);
+  await revokeManagedDelivery(env, bob, r1.delivery.id, { expectedGeneration: r1.delivery.generation });
+  const revokedGen = r1.delivery.generation + 1;
+  expect(await status(refreshManagedDelivery(env, bob, r1.delivery.id, { snapshotId: r1.pin.id, expectedRevision: r1.revision, expectedGeneration: revokedGen }))).toBe(410);
+  expect(await status(reissueManagedDelivery(env, bob, r1.delivery.id, { expectedGeneration: revokedGen }))).toBe(410);
+});
+
+it('refresh/reissue negative coverage: expired lifecycle', async () => {
+  const { env } = harness;
+  const e1 = await createPublic('u:bob', bob);
+  await env.DB.prepare('UPDATE managed_deliveries SET expires_at = ? WHERE id = ?').bind(Date.now() - 1000, e1.delivery.id).run();
+  expect(await status(refreshManagedDelivery(env, bob, e1.delivery.id, { snapshotId: e1.pin.id, expectedRevision: e1.revision, expectedGeneration: e1.delivery.generation }))).toBe(410);
+  expect(await status(reissueManagedDelivery(env, bob, e1.delivery.id, { expectedGeneration: e1.delivery.generation }))).toBe(410);
+});
+
+it('refresh/reissue negative coverage: creator demotion blocks refresh and reissue', async () => {
+  const { env } = harness;
+  const team = await createTeam(env, alice, 'TeamNeg');
+  const space = teamSpace(team.id);
+  await env.DB.prepare("INSERT INTO team_members (team_id, user_id, role, joined_at) VALUES (?, ?, 'editor', 0)").bind(team.id, carol.id).run();
+  const mc = await createPublic(space, carol);
+  await env.DB.prepare("UPDATE team_members SET role = 'viewer' WHERE team_id = ? AND user_id = ?").bind(team.id, carol.id).run();
+  expect(await status(refreshManagedDelivery(env, carol, mc.delivery.id, { snapshotId: mc.pin.id, expectedRevision: mc.revision, expectedGeneration: mc.delivery.generation }))).toBe(403);
+  expect(await status(reissueManagedDelivery(env, carol, mc.delivery.id, { expectedGeneration: mc.delivery.generation }))).toBe(403);
+});
+
+it('refresh/reissue negative coverage: private delivery rejected by reissue', async () => {
+  const { env } = harness;
+  const privView = await (async () => {
+    const model = await createDiagram(env, alice, 'u:alice', 'model.dg', 'model\nservice api "Old"');
+    const view = await createDiagram(env, alice, 'u:alice', 'view.dg', 'architecture\nuse ./model.dg\nshow api');
+    const viewRow = await access(env, alice, view.id, 'read');
+    const pin = await captureSnapshot(env, alice, view.id, 'light');
+    return { view, pin, revision: sourceRevision(viewRow) };
+  })();
+  const priv = await createManagedDelivery(env, alice, privView.view.id, { snapshotId: privView.pin.id, label: 'Priv', expectedRevision: privView.revision });
+  expect(await status(reissueManagedDelivery(env, alice, priv.id, { expectedGeneration: priv.generation }))).toBe(409);
 });

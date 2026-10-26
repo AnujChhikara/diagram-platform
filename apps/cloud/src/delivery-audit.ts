@@ -1,6 +1,6 @@
 import type { Env } from "./env.ts";
 
-export type DeliveryAuditOperation = "delivery-create" | "delivery-revoke";
+export type DeliveryAuditOperation = "delivery-create" | "delivery-revoke" | "delivery-refresh" | "delivery-reissue";
 
 export type DeliveryAuditContext = {
   deliveryId: string;

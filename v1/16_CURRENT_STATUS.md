@@ -22,11 +22,11 @@ This is the current summary of the proposed [V1 scope](01_V1_PRODUCT_REQUIREMENT
 | Destination exports | Preset planning, preview and file-export implementation, local PDF where supported | Cloud preset UI/endpoints remain behind the V1 flag; cloud PDF is unavailable; real-host insertion/readability acceptance remains open |
 | Layout check | Bounded advisory optimisation and explicit direction Apply in local/API/agent workflows | Production optimiser flag is off; real Worker profiling and unresolved corpus cases remain |
 | Publication planning | Draft registry, latest/pinned planning records and protected dashboard implementation | Drafts are explicitly unpublished; these are not host delivery |
-| Managed delivery | Capture/current-access policy, private registry/lifecycle primitives, public creation and token recovery/artifact-read helpers | Public create/read are internal backend slices; secured transport/UI and complete lifecycle are unfinished |
+| Managed delivery | Capture/current-access policy, private registry/lifecycle primitives, public creation, token recovery/artifact-read helpers and internal refresh/reissue operations | Public create/read are internal backend slices; secured transport/UI and complete lifecycle are unfinished |
 
 ## P0 launch work still required
 
-1. **Finish managed publishing.** Implement explicit refresh/reissue with concurrency, permission and retention guards; expose reviewed authenticated management routes and a source-free managed public viewer; connect the dashboard to real lifecycle/status/revoke flows. Complete orphan/artifact reconciliation. Keep draft, legacy sharing and managed delivery semantics distinct.
+1. **Finish managed publishing.** Internal refresh/reissue operations now have generation, permission, parent-share, retention and idempotency guards with focused tests; complete transport/lifecycle acceptance and adversarial race coverage; expose reviewed authenticated management routes and a source-free managed public viewer; connect the dashboard to real lifecycle/status/revoke flows. Complete orphan/artifact reconciliation. Keep draft, legacy sharing and managed delivery semantics distinct.
 2. **Prove destination behaviour.** Validate real Google Docs/Slides, Confluence, Notion and GitHub outputs, including readability, caching, revoked access, moved/deleted targets and repair/refresh behaviour where supported. Choose and complete the first actual host integration with explicit install/OAuth decisions.
 3. **Close readability/performance gates.** The recorded 104-diagram corpus baseline still has 17 severe findings and 255 warnings. Twelve layered cases have improving direction recommendations; five specialised severe cases require a larger/raw placement or simplification. Recommendations are not a claim that the baseline has been fixed. Profile CPU/memory on real Workers before enabling optimisation.
 4. **Complete the release review.** Finish the broader security/privacy, accessibility, real touch/mobile-browser matrix, performance and operations/backup/restore evidence. Existing scoped reviews and automated tests are useful evidence, not a full launch certification.
@@ -48,3 +48,12 @@ The proposed P1/P2 backlog includes managed Google Docs refresh, a Confluence ma
 - [Preset exports](11_PRESET_FILE_EXPORTS.md), [private delivery backend](13_MANAGED_PRIVATE_DELIVERIES.md), [public creation](14_MANAGED_PUBLIC_CREATE.md), [public read helpers](15_MANAGED_PUBLIC_READS.md).
 - [Product reference](../product.md), `apps/cloud/src/features.ts`, `apps/cloud/src/index.ts` and the editor's capability checks.
 - [UI/notifications release record](../docs/releases/2026-10-26-ui-notifications.md) for the final revision, checks and deployment evidence of this slice.
+
+
+## Latest backend increment — managed refresh/reissue
+
+Implemented internal `refreshManagedDelivery` and public-token `reissueManagedDelivery` helpers. Refresh replaces the captured artifact; reissue rotates the public token. Both enforce lifecycle/generation checks and current access; public parent-share changes are guarded. Expiry extensions are capped at 30 days from original delivery creation. Audit operation types now include both actions.
+
+Verification: 79 focused managed-delivery tests passed across four files; Cloudflare TypeScript check and diff whitespace check passed. Beam Free authored implementation and initial tests; Antigravity supplied focused review and the isolated fixture repair. The final focused review reported no blocking findings, but is not full launch/security acceptance.
+
+These remain internal helpers: no new routes, dashboard controls, public viewer, key provisioning or feature flags were shipped in this increment. Failed old-artifact deletion is best effort; durable orphan reconciliation remains pending. Next: authenticated, feature-gated lifecycle endpoints with ownership/role/rate-limit tests, then viewer/dashboard integration. Existing production remains unchanged until a reviewed release.

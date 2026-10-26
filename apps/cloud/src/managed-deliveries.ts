@@ -631,3 +631,346 @@ export async function readPublicManagedDeliveryArtifact(env: Env, token: string)
   const etag = row.artifact_sha256 ? `"${row.artifact_sha256}"` : (object.httpEtag ?? (object.etag ? `"${object.etag}"` : ""));
   return { object, etag };
 }
+
+type RefreshInput = {
+  snapshotId: string;
+  label?: string;
+  expectedRevision: string;
+  expectedGeneration: number;
+  expiresInDays?: number;
+  idempotencyKey?: string;
+};
+
+function readRefreshInput(value: unknown): RefreshInput {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new HttpError(400, "refresh body must be an object");
+  const allowed = ["snapshotId", "label", "expectedRevision", "expectedGeneration", "expiresInDays", "idempotencyKey"];
+  const keys = Object.keys(value);
+  if (keys.some((key) => !allowed.includes(key))) throw new HttpError(400, "refresh body has an unknown field");
+  const input = value as Record<string, unknown>;
+  const snapshotId = input.snapshotId;
+  if (typeof snapshotId !== "string" || !/^[\w-]{43}$/.test(snapshotId)) throw new HttpError(400, "snapshotId must be a frozen capture id");
+  let label: string | undefined;
+  if (input.label !== undefined) label = readPublicationLabel(input.label);
+  const expectedRevision = input.expectedRevision;
+  if (typeof expectedRevision !== "string" || expectedRevision.length === 0 || expectedRevision.length > 4096) throw new HttpError(400, "expectedRevision is required");
+  const expectedGeneration = input.expectedGeneration;
+  if (typeof expectedGeneration !== "number" || !Number.isInteger(expectedGeneration) || expectedGeneration < 1) throw new HttpError(400, "expectedGeneration must be a positive integer");
+  let expiresInDays: number | undefined;
+  if (input.expiresInDays !== undefined) {
+    if (typeof input.expiresInDays !== "number" || !Number.isInteger(input.expiresInDays) || input.expiresInDays < 1 || input.expiresInDays > 30) throw new HttpError(400, "expiresInDays must be an integer from 1 to 30");
+    expiresInDays = input.expiresInDays;
+  }
+  const idempotencyKey = readRequestKey(input.idempotencyKey);
+  return { snapshotId, label, expectedRevision, expectedGeneration, expiresInDays, idempotencyKey };
+}
+
+type ReissueInput = {
+  expectedGeneration: number;
+  expiresInDays?: number;
+  idempotencyKey?: string;
+};
+
+function readReissueInput(value: unknown): ReissueInput {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new HttpError(400, "reissue body must be an object");
+  const allowed = ["expectedGeneration", "expiresInDays", "idempotencyKey"];
+  const keys = Object.keys(value);
+  if (keys.some((key) => !allowed.includes(key))) throw new HttpError(400, "reissue body has an unknown field");
+  const input = value as Record<string, unknown>;
+  const expectedGeneration = input.expectedGeneration;
+  if (typeof expectedGeneration !== "number" || !Number.isInteger(expectedGeneration) || expectedGeneration < 1) throw new HttpError(400, "expectedGeneration must be a positive integer");
+  let expiresInDays: number | undefined;
+  if (input.expiresInDays !== undefined) {
+    if (typeof input.expiresInDays !== "number" || !Number.isInteger(input.expiresInDays) || input.expiresInDays < 1 || input.expiresInDays > 30) throw new HttpError(400, "expiresInDays must be an integer from 1 to 30");
+    expiresInDays = input.expiresInDays;
+  }
+  const idempotencyKey = readRequestKey(input.idempotencyKey);
+  return { expectedGeneration, expiresInDays, idempotencyKey };
+}
+
+export async function refreshManagedDelivery(env: Env, user: User, id: string, value: unknown | (() => Promise<unknown>)): Promise<ManagedDelivery> {
+  const row = await env.DB.prepare("SELECT * FROM managed_deliveries WHERE id = ?").bind(id).first<ManagedRow>();
+  if (!row) throw new HttpError(404, "managed delivery not found");
+
+  const diagramRow = await access(env, user, row.diagram_id, "write");
+
+  const body = await resolveBody(value);
+  const input = readRefreshInput(body);
+
+  const requestHash = await sha256(JSON.stringify([id, input.snapshotId, input.label ?? row.label, input.expectedRevision, input.expectedGeneration, input.expiresInDays ?? null]));
+
+  if (input.idempotencyKey) {
+    const cached = await checkIdempotency(env, user.id, input.idempotencyKey, "delivery-refresh", requestHash);
+    if (cached !== undefined) {
+      const deliveryId = (cached as { deliveryId: string }).deliveryId;
+      return getManagedDelivery(env, user, deliveryId);
+    }
+  }
+
+  if (input.expectedGeneration !== row.generation) throw new HttpError(409, "stale managed delivery generation");
+
+  const now = Date.now();
+  if (row.lifecycle === "revoked") throw new HttpError(410, "managed delivery unavailable");
+  if (row.expires_at !== null && row.expires_at <= now) throw new HttpError(410, "managed delivery unavailable");
+
+  // public parent binding must remain live; refresh never rebinds.
+  if (row.audience === "public") {
+    const currentShareHash = diagramRow.share_token ? await sha256(diagramRow.share_token) : null;
+    if (!row.parent_share_hash || currentShareHash !== row.parent_share_hash) throw new HttpError(409, "this diagram changed somewhere else; reload it before publishing");
+  }
+
+  if (input.expectedRevision !== sourceRevision(diagramRow)) throw new HttpError(409, "this diagram changed somewhere else; reload it before publishing");
+
+  const manifest = await readSnapshotIdentity(env, row.diagram_id, input.snapshotId);
+  if (!manifest) throw new HttpError(409, "A fresh server-captured manifest is required.");
+
+  const snap = await env.DB.prepare("SELECT revision, renderer_version FROM render_snapshots WHERE id = ? AND diagram_id = ?").bind(input.snapshotId, row.diagram_id).first<{ revision: string; renderer_version: string }>();
+  if (!snap) throw new HttpError(409, "A fresh server-captured manifest is required.");
+
+  const parentShareHash = row.parent_share_hash;
+
+  const depResult = await deliveryAccess(env, {
+    creatorId: row.created_by,
+    diagramId: row.diagram_id,
+    space: diagramRow.space,
+    snapshotRevision: snap.revision,
+    capturedRendererVersion: snap.renderer_version,
+    manifest,
+    audience: row.audience,
+    viewer: row.audience === "private" ? user : undefined,
+    parentShareHash,
+  });
+  if (!depResult.allowed) {
+    if (depResult.state === "permission-denied") throw new HttpError(403, "forbidden");
+    throw new HttpError(409, "A fresh server-captured manifest is required.");
+  }
+
+  // storage retention guard excluding current delivery
+  const { svg, bytes } = await readSnapshotSvg(env, row.diagram_id, input.snapshotId);
+  const charged = await chargedBytes(env, diagramRow.space);
+  const oldBytes = row.artifact_byte_count ?? 0;
+  if (charged - oldBytes + bytes > 64 * 1024 * 1024) throw new HttpError(413, "workspace managed delivery artifact storage limit reached");
+
+  const idNew = crypto.randomUUID();
+  const artifactKey = `renders/${row.diagram_id}/deliveries/${row.id}/${crypto.randomUUID()}.svg`;
+  const artifactSha = await sha256(svg);
+
+  try {
+    await env.BUCKET.put(artifactKey, svg, { httpMetadata: { contentType: "image/svg+xml" } });
+  } catch (error) {
+    await cleanupCandidate(env, idNew, artifactKey);
+    throw error;
+  }
+
+  const oldArtifactKey = row.artifact_key;
+
+  try {
+    const current = await access(env, user, row.diagram_id, "write");
+    if (sourceRevision(current) !== input.expectedRevision) throw new HttpError(409, "this diagram changed somewhere else; reload it before publishing");
+    if (row.audience === "public" && current.share_token !== diagramRow.share_token) throw new HttpError(409, "this diagram changed somewhere else; reload it before publishing");
+    const manifestAgain = await readSnapshotIdentity(env, row.diagram_id, input.snapshotId);
+    if (!manifestAgain) throw new HttpError(409, "A fresh server-captured manifest is required.");
+    const depAgain = await deliveryAccess(env, {
+      creatorId: row.created_by,
+      diagramId: row.diagram_id,
+      space: current.space,
+      snapshotRevision: snap.revision,
+      capturedRendererVersion: snap.renderer_version,
+      manifest: manifestAgain,
+      audience: row.audience,
+      viewer: row.audience === "private" ? user : undefined,
+      parentShareHash,
+    });
+    if (!depAgain.allowed) {
+      if (depAgain.state === "permission-denied") throw new HttpError(403, "forbidden");
+      throw new HttpError(409, "A fresh server-captured manifest is required.");
+    }
+    // ensure generation unchanged
+    const currentRow = await env.DB.prepare("SELECT generation FROM managed_deliveries WHERE id = ?").bind(id).first<{ generation: number }>();
+    if (!currentRow || currentRow.generation !== input.expectedGeneration) throw new HttpError(409, "stale managed delivery generation");
+  } catch (error) {
+    await cleanupCandidate(env, idNew, artifactKey);
+    throw error;
+  }
+
+  const newGeneration = row.generation + 1;
+  const label = input.label ?? row.label;
+  const expiryDays = input.expiresInDays;
+  const requestedExpiry = expiryDays ? now + expiryDays * 86400000 : row.expires_at;
+  const retentionBound = row.created_at + 30 * 86400000;
+  const expiresAt = requestedExpiry === null ? null : Math.min(requestedExpiry as number, retentionBound);
+  const guard = crypto.randomUUID();
+  const statements = [
+    env.DB.prepare(
+      `INSERT INTO diagram_write_guards(id, valid) VALUES (?, CASE WHEN
+        (SELECT COUNT(*) FROM diagrams WHERE id = ? AND space = ?) = 1
+        AND (SELECT COALESCE(source_key, 'users/' || user_id || '/diagrams/' || id || '/v' || version || '.dg') FROM diagrams WHERE id = ?) = ?
+        AND EXISTS (SELECT 1 FROM render_snapshots WHERE id = ? AND diagram_id = ? AND dependency_manifest IS NOT NULL)
+        AND (SELECT COUNT(*) FROM managed_deliveries WHERE id = ? AND generation = ?) = 1
+        AND (? <> 'public' OR (SELECT share_token FROM diagrams WHERE id = ?) = ?)
+        AND (SELECT COALESCE(SUM(artifact_byte_count),0) FROM managed_deliveries WHERE space = ? AND id <> ?) + ? <= 67108864
+      THEN 1 ELSE 0 END)`,
+    ).bind(
+      guard, row.diagram_id, diagramRow.space, row.diagram_id, input.expectedRevision, input.snapshotId, row.diagram_id,
+      id, input.expectedGeneration, row.audience, row.diagram_id, diagramRow.share_token,
+      diagramRow.space, id, bytes,
+    ),
+    env.DB.prepare(
+      `UPDATE managed_deliveries SET snapshot_id = ?, snapshot_revision = ?, renderer_version = ?, label = ?, expires_at = ?, artifact_key = ?, artifact_sha256 = ?, artifact_byte_count = ?, generation = ?, updated_at = ?, refreshed_at = ? WHERE id = ? AND generation = ?`,
+    ).bind(
+      input.snapshotId, snap.revision, snap.renderer_version, label, expiresAt, artifactKey, artifactSha, bytes,
+      newGeneration, now, now, id, input.expectedGeneration,
+    ),
+    deliveryAuditStatement(env, {
+      actor: user.id,
+      operation: "delivery-refresh",
+      resource: id,
+      space: diagramRow.space,
+      result: "success",
+      context: { deliveryId: id, snapshotId: input.snapshotId, audience: row.audience, generation: newGeneration },
+      idempotencyKey: input.idempotencyKey,
+      createdAt: now,
+    }),
+    ...idempotencyStatements(env, user.id, input.idempotencyKey, "delivery-refresh", id, { deliveryId: id }, requestHash),
+    env.DB.prepare("DELETE FROM diagram_write_guards WHERE id = ?").bind(guard),
+  ];
+
+  try {
+    await env.DB.batch(statements);
+  } catch (error) {
+    await cleanupCandidate(env, idNew, artifactKey);
+    if (input.idempotencyKey) {
+      try {
+        const cached = await checkIdempotency(env, user.id, input.idempotencyKey, "delivery-refresh", requestHash);
+        if (cached !== undefined) {
+          const deliveryId = (cached as { deliveryId: string }).deliveryId;
+          return getManagedDelivery(env, user, deliveryId);
+        }
+      } catch (err) {
+        if (err instanceof HttpError && err.status === 409) throw err;
+      }
+    }
+    mapError(error);
+  }
+
+  if (oldArtifactKey && oldArtifactKey !== artifactKey) {
+    try {
+      await env.BUCKET.delete(oldArtifactKey);
+    } catch {
+      // retain failed cleanup
+    }
+  }
+
+  return getManagedDelivery(env, user, id);
+}
+
+export async function reissueManagedDelivery(env: Env, user: User, id: string, value: unknown | (() => Promise<unknown>)): Promise<ManagedDelivery> {
+  const row = await env.DB.prepare("SELECT * FROM managed_deliveries WHERE id = ?").bind(id).first<ManagedRow>();
+  if (!row) throw new HttpError(404, "managed delivery not found");
+
+  await access(env, user, row.diagram_id, "write");
+
+  const body = await resolveBody(value);
+  const input = readReissueInput(body);
+
+  const requestHash = await sha256(JSON.stringify([id, input.expectedGeneration, input.expiresInDays ?? null]));
+
+  if (input.idempotencyKey) {
+    const cached = await checkIdempotency(env, user.id, input.idempotencyKey, "delivery-reissue", requestHash);
+    if (cached !== undefined) {
+      const deliveryId = (cached as { deliveryId: string }).deliveryId;
+      return getManagedDelivery(env, user, deliveryId);
+    }
+  }
+
+  if (input.expectedGeneration !== row.generation) throw new HttpError(409, "stale managed delivery generation");
+
+  const now = Date.now();
+  if (row.lifecycle === "revoked") throw new HttpError(410, "managed delivery unavailable");
+  if (row.expires_at !== null && row.expires_at <= now) throw new HttpError(410, "managed delivery unavailable");
+
+  if (row.audience !== "public") throw new HttpError(409, "managed delivery is not public");
+
+  const diagramRow = await access(env, user, row.diagram_id, "write");
+
+  // original creator current permission + dependency policy
+  const manifest = row.snapshot_id ? await readSnapshotIdentity(env, row.diagram_id, row.snapshot_id) : null;
+  if (!manifest) throw new HttpError(404, "managed delivery not found");
+  const snap = await env.DB.prepare("SELECT revision, renderer_version FROM render_snapshots WHERE id = ? AND diagram_id = ?").bind(row.snapshot_id, row.diagram_id).first<{ revision: string; renderer_version: string }>();
+  if (!snap) throw new HttpError(404, "managed delivery not found");
+
+  const keyring = await readDeliveryKeyring(env);
+
+  const policy = await deliveryAccess(env, {
+    creatorId: row.created_by,
+    diagramId: row.diagram_id,
+    space: diagramRow.space,
+    snapshotRevision: row.snapshot_revision,
+    capturedRendererVersion: row.renderer_version,
+    manifest,
+    audience: "public",
+    parentShareHash: row.parent_share_hash,
+  });
+  if (!policy.allowed) {
+    if (policy.state === "permission-denied") throw new HttpError(403, "forbidden");
+    throw new HttpError(404, "managed delivery not found");
+  }
+
+  // require current live parent share to bind
+  if (!diagramRow.share_token) throw new HttpError(409, "this diagram changed somewhere else; reload it before publishing");
+  const parentShareHash = await sha256(diagramRow.share_token);
+
+  const rawToken = randomToken(32);
+  const envelope = await encryptDeliveryToken(keyring, rawToken, { publicationId: row.id, diagramId: row.diagram_id });
+  const tokenHash = await sha256(rawToken);
+  const tokenEnvelope = JSON.stringify(envelope);
+
+  const requestedExpiry = input.expiresInDays ? now + input.expiresInDays * 86400000 : row.expires_at;
+  const retentionBound = row.created_at + 30 * 86400000;
+  const expiresAt = requestedExpiry === null ? null : Math.min(requestedExpiry as number, retentionBound);
+
+  const guard = crypto.randomUUID();
+  const newGeneration = row.generation + 1;
+  const statements = [
+    env.DB.prepare(
+      `INSERT INTO diagram_write_guards(id, valid) VALUES (?, CASE WHEN
+        (SELECT COUNT(*) FROM managed_deliveries WHERE id = ? AND generation = ?) = 1
+        AND (SELECT COUNT(*) FROM diagrams WHERE id = ? AND space = ?) = 1
+        AND (SELECT share_token FROM diagrams WHERE id = ?) = ?
+      THEN 1 ELSE 0 END)`,
+    ).bind(guard, id, row.generation, row.diagram_id, diagramRow.space, row.diagram_id, diagramRow.share_token),
+    env.DB.prepare(
+      `UPDATE managed_deliveries SET token_hash = ?, token_envelope = ?, parent_share_hash = ?, expires_at = ?, generation = ?, updated_at = ?, refreshed_at = ? WHERE id = ? AND generation = ?`,
+    ).bind(tokenHash, tokenEnvelope, parentShareHash, expiresAt, newGeneration, now, now, id, row.generation),
+    deliveryAuditStatement(env, {
+      actor: user.id,
+      operation: "delivery-reissue",
+      resource: id,
+      space: diagramRow.space,
+      result: "success",
+      context: { deliveryId: id, snapshotId: row.snapshot_id, audience: "public", generation: newGeneration },
+      idempotencyKey: input.idempotencyKey,
+      createdAt: now,
+    }),
+    ...idempotencyStatements(env, user.id, input.idempotencyKey, "delivery-reissue", id, { deliveryId: id }, requestHash),
+    env.DB.prepare("DELETE FROM diagram_write_guards WHERE id = ?").bind(guard),
+  ];
+
+  try {
+    await env.DB.batch(statements);
+  } catch (error) {
+    if (input.idempotencyKey) {
+      try {
+        const cached = await checkIdempotency(env, user.id, input.idempotencyKey, "delivery-reissue", requestHash);
+        if (cached !== undefined) {
+          const deliveryId = (cached as { deliveryId: string }).deliveryId;
+          return getManagedDelivery(env, user, deliveryId);
+        }
+      } catch (err) {
+        if (err instanceof HttpError && err.status === 409) throw err;
+      }
+    }
+    mapError(error);
+  }
+
+  return getManagedDelivery(env, user, id);
+}
