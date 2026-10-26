@@ -1,0 +1,13 @@
+flow "GitHub diagram workflow"
+
+step source "diagram source (.dg)"
+step cli "dg export"
+step light "architecture.svg"
+step dark "architecture-dark.svg"
+step readme "README.md"
+
+source -> cli "regenerate"
+cli -> light
+cli -> dark
+light -> readme "embed"
+dark -> readme "embed"

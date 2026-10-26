@@ -1,0 +1,46 @@
+name: Diagrams
+
+on:
+  push:
+    paths:
+      - ".github/workflows/diagrams.yml"
+      - "pnpm-lock.yaml"
+      - "package.json"
+      - "scripts/check-github-diagrams.mjs"
+      - "docs/examples/github/architecture.dg"
+      - "docs/examples/github/architecture.svg"
+      - "docs/examples/github/architecture-dark.svg"
+      - "apps/cli/**"
+      - "packages/**"
+  pull_request:
+    paths:
+      - ".github/workflows/diagrams.yml"
+      - "pnpm-lock.yaml"
+      - "package.json"
+      - "scripts/check-github-diagrams.mjs"
+      - "docs/examples/github/architecture.dg"
+      - "docs/examples/github/architecture.svg"
+      - "docs/examples/github/architecture-dark.svg"
+      - "apps/cli/**"
+      - "packages/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-diagrams:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.22.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/check-github-diagrams.mjs
