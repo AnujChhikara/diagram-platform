@@ -113,6 +113,11 @@
           }
         ]
       },
+      "triggers": {
+        "crons": [
+          "*/5 * * * *"
+        ]
+      },
       "assets": {
         "directory": "../web/dist",
         "binding": "ASSETS",

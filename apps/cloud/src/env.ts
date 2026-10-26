@@ -1,7 +1,9 @@
 export type Job =
   | { type: "render"; diagramId: string; version: number }
   | { type: "purge"; prefix: string }
-  | { type: "prune"; diagramId: string; userId: string };
+  | { type: "prune"; diagramId: string; userId: string }
+  | { type: "delivery-cleanup"; limit?: number }
+  | { type: "cleanup-deliveries"; limit?: number };
 
 export type Env = {
   API_RATE_LIMITER: RateLimit;

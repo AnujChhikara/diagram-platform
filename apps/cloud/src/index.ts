@@ -3,7 +3,7 @@ import { optimizeSaved } from "./optimize.ts";
 import { previewChanges } from "./preview.ts";
 import { captureSnapshot, deleteSnapshot, latestRender, listSnapshots, privateSnapshot, publicSnapshot, renderTheme } from "./render-snapshots.ts";
 import { createPublicationDraft, deletePublicationDraft, listPublicationDrafts, readPublicationDraft } from "./publications.ts";
-import { createManagedDelivery, getManagedDelivery, getManagedDeliveryUrls, listManagedDeliveries, readPublicManagedDeliveryArtifact, refreshManagedDelivery, reissueManagedDelivery, revokeManagedDelivery } from "./managed-deliveries.ts";
+import { createManagedDelivery, getManagedDelivery, getManagedDeliveryUrls, listManagedDeliveries, readManagedDeliveryArtifact, readPublicManagedDeliveryArtifact, refreshManagedDelivery, reissueManagedDelivery, revokeManagedDelivery } from "./managed-deliveries.ts";
 import { sha256 } from "./crypto.ts";
 import { BadRequest, ExportPreviewLimitError, MAX_OPTIMIZE_BODY_BYTES, OptimizeLimitError, formatSource, importAny, importFromMermaid, mermaidFor, optimizeRequest, type OptimizeOutcome, prepareExport, presetExportAvailable, previewExport, readExportPreviewRequest, readPngRequest, readRenderRequest, render } from "@dg/api";
 import { beginGoogle, currentUser, devLogin, finishGoogle, googleConfigured, logout, requireUser } from "./auth.ts";
@@ -50,6 +50,7 @@ import { renderPresetFile as renderCloudPresetFile, renderRaster, themeSvgFor, v
 import type { Env, Job } from "./env.ts";
 import { HttpError, isLocal, json, readBody, readJson, sameOrigin } from "./http.ts";
 import { renderStored, runJob } from "./jobs.ts";
+import { drainDeliveryCleanup } from "./delivery-cleanup.ts";
 import { copyShared, sharePage, sharedInfo } from "./share.ts";
 import { canonicalRedirect, pageRoute, shellResponse, signInRedirect } from "./spa.ts";
 import { handleMcp } from "./mcp.ts";
@@ -562,6 +563,28 @@ const routes: [string, RegExp, Route][] = [
     await readPublicManagedDeliveryArtifact(env, token!);
     return shellResponse(env, request, { private: false });
   }],
+  ["GET", new RegExp(`^/deliveries/${DIAGRAM}/view$`), async (request, env, [id]) => {
+    requireV1Publishing(env);
+    const user = await currentUser(request, env);
+    if (!user) return signInRedirect(`/deliveries/${id}/view`);
+    await readManagedDeliveryArtifact(env, user, id!);
+    return shellResponse(env, request, { private: true });
+  }],
+  ["GET", new RegExp(`^/api/v1/deliveries/${DIAGRAM}/viewer\\.svg$`), async (request, env, [id]) => {
+    requireV1Publishing(env);
+    const user = await accountUser(request, env);
+    const { object, etag } = await readManagedDeliveryArtifact(env, user, id!);
+    const normalizedEtag = etag.startsWith('"') ? etag : `"${etag}"`;
+    const ifNoneMatch = request.headers.get("if-none-match");
+    const matches = ifNoneMatch?.split(",").map((item) => item.trim().replace(/^W\//, "")).includes(normalizedEtag) ?? false;
+    return new Response(matches ? null : object.body, { status: matches ? 304 : 200, headers: {
+      "content-type": "image/svg+xml; charset=utf-8",
+      "etag": normalizedEtag,
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; font-src data:",
+    } });
+  }],
   ["GET", /^\/s\/([\w-]{16,40})$/, async (request, env, [token]) => sharePage(request, env, token!)],
   ["GET", /^\/api\/shared\/([\w-]{16,40})$/, async (request, env, [token]) => json(await sharedInfo(env, token!, await currentUser(request, env), new URL(request.url).searchParams.get("snapshot")))],
   [
@@ -590,7 +613,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (path === "/mcp") return mcp(request, env);
   for (const [method, pattern, handler] of routes) {
     const match = pattern.exec(path);
-    if (match && (method === request.method || (request.method === "HEAD" && method === "GET" && (path.startsWith("/s/") || path.startsWith("/p/"))))) return handler(request, env, match.slice(1));
+    if (match && (method === request.method || (request.method === "HEAD" && method === "GET" && (path.startsWith("/s/") || path.startsWith("/p/") || path.startsWith("/deliveries/"))))) return handler(request, env, match.slice(1));
   }
   if (/^\/(?:api|auth|s|mcp|p)(?:\/|$)/.test(path)) throw new HttpError(404, "not found");
   const page = pageRoute(path);
@@ -663,5 +686,10 @@ export default {
         else message.retry();
       }
     }
+  },
+  async scheduled(controller, env, ctx): Promise<void> {
+    const task = drainDeliveryCleanup(env, { limit: 100 });
+    if (ctx?.waitUntil) ctx.waitUntil(task);
+    else await task;
   },
 } satisfies ExportedHandler<Env, Job>;

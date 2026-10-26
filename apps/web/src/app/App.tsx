@@ -58,7 +58,7 @@ function ScrollToHash() {
 export function App() {
   useSessionReconciler();
   const location = useLocation();
-  const embedded = /^\/embed\/[\w-]+$/.test(location.pathname) || /^\/p\/[\w-]{43}$/.test(location.pathname);
+  const embedded = /^\/embed\/[\w-]+$/.test(location.pathname) || /^\/p\/[\w-]{43}$/.test(location.pathname) || /^\/deliveries\/[0-9a-f-]{36}\/view$/.test(location.pathname);
   const showHeader = !embedded;
   const showFooter = !embedded && (location.pathname.replace(/\/+$/, "") || "/") === paths.home;
   return (
@@ -85,6 +85,7 @@ export function App() {
           <Route path="/diagrams/:id/publishing" element={<PublishingPage />} />
           <Route path="/embed/:token" element={<EmbedPage />} />
           <Route path="/p/:token" element={<ManagedDeliveryViewer />} />
+          <Route path="/deliveries/:id/view" element={<ManagedDeliveryViewer />} />
           <Route path="/s/:token" element={<SharePage />} />
           <Route path="/view/:id" element={<PrivateViewPage />} />
           <Route path={paths.editor} element={<EditorPage />} />

@@ -9,6 +9,7 @@ import { readDeliveryKeyring, encryptDeliveryToken, decryptDeliveryToken } from 
 import { checkIdempotency, idempotencyStatements } from "./audit.ts";
 import { deliveryAuditStatement, deliveryAuditContextJson } from "./delivery-audit.ts";
 import { readSvgSource } from "@dg/export/source";
+import { trackDeliveryCandidate, isDeliveryArtifactReferenced, markDeliveryCleanupCompleted, markDeliveryCleanupFailed, claimDeliveryCandidate, drainDeliveryCleanup, reconcileCompletedCandidate } from "./delivery-cleanup.ts";
 
 export type ManagedDelivery = {
   id: string;
@@ -137,18 +138,26 @@ function mapError(error: unknown): never {
   if (message.includes("managed-delivery:diagram-active-limit")) throw new HttpError(409, "a diagram can have at most 20 non-expired active managed deliveries");
   if (message.includes("managed-delivery:workspace-storage-limit")) throw new HttpError(413, "workspace managed delivery artifact storage limit reached");
   if (message.includes("managed-delivery:snapshot-pinned")) throw new HttpError(409, "this frozen capture is pinned by an active managed delivery");
+  if (message.includes("managed-delivery:candidate-not-pending")) throw new HttpError(409, "this managed delivery artifact is no longer available");
   if (message.includes("managed-delivery:no-reactivation")) throw new HttpError(409, "a revoked managed delivery cannot be reactivated");
   if (message.includes("diagram_write_conflict")) throw new HttpError(409, "this diagram changed somewhere else; reload it before publishing");
   throw (error instanceof Error ? error : new Error(message));
 }
 
-async function cleanupCandidate(env: Env, deliveryId: string, artifactKey: string): Promise<void> {
-  try {
-    const row = await env.DB.prepare("SELECT id FROM managed_deliveries WHERE id = ? OR artifact_key = ?").bind(deliveryId, artifactKey).first();
-    if (!row) await env.BUCKET.delete(artifactKey);
-  } catch {
-    // Preserve the object if database state is uncertain.
+export async function cleanupCandidate(env: Env, deliveryId: string, artifactKey: string): Promise<void> {
+  // Fence the candidate before any R2 mutation so a late API commit cannot reference a deleted object.
+  const cleanupId = await claimDeliveryCandidate(env, artifactKey);
+  if (cleanupId) {
+    try {
+      await env.BUCKET.delete(artifactKey);
+      await markDeliveryCleanupCompleted(env, cleanupId, true);
+    } catch (error) {
+      await markDeliveryCleanupFailed(env, cleanupId, error);
+    }
+    return;
   }
+  // Reconcile a completed tombstone if a late upload materialized after cleanup.
+  await reconcileCompletedCandidate(env, artifactKey);
 }
 
 async function readSnapshotSvg(env: Env, diagramId: string, snapshotId: string): Promise<{ svg: string; bytes: number }> {
@@ -306,6 +315,7 @@ export async function createManagedDelivery(env: Env, user: User, diagramId: str
     publicTokenHash = await sha256(rawToken);
     publicTokenEnvelope = JSON.stringify(envelope);
   }
+  const candidateCleanupId = await trackDeliveryCandidate(env, artifactKey, id, "candidate");
   try {
     await env.BUCKET.put(artifactKey, svg, { httpMetadata: { contentType: "image/svg+xml" } });
   } catch (error) {
@@ -349,8 +359,9 @@ export async function createManagedDelivery(env: Env, user: User, diagramId: str
         AND (SELECT COALESCE(source_key, 'users/' || user_id || '/diagrams/' || id || '/v' || version || '.dg') FROM diagrams WHERE id = ?) = ?
         AND EXISTS (SELECT 1 FROM render_snapshots WHERE id = ? AND diagram_id = ? AND dependency_manifest IS NOT NULL)
         AND (? <> 'public' OR (SELECT share_token FROM diagrams WHERE id = ?) = ?)
+        AND EXISTS (SELECT 1 FROM delivery_cleanup WHERE id = ? AND status = 'pending' AND artifact_key = ?)
       THEN 1 ELSE 0 END)`,
-    ).bind(guard, diagramId, diagramRow.space, diagramId, input.expectedRevision, input.snapshotId, diagramId, input.audience, diagramId, diagramRow.share_token),
+    ).bind(guard, diagramId, diagramRow.space, diagramId, input.expectedRevision, input.snapshotId, diagramId, input.audience, diagramId, diagramRow.share_token, candidateCleanupId, artifactKey),
     env.DB.prepare(
       `INSERT INTO managed_deliveries (id, diagram_id, space, created_by, snapshot_id, snapshot_revision, renderer_version, label, audience, lifecycle, generation, created_at, updated_at, refreshed_at, expires_at, artifact_key, artifact_sha256, artifact_byte_count, token_hash, token_envelope, parent_share_hash)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -375,8 +386,9 @@ export async function createManagedDelivery(env: Env, user: User, diagramId: str
 
   try {
     await env.DB.batch(statements);
+    await markDeliveryCleanupCompleted(env, candidateCleanupId).catch(() => {});
   } catch (error) {
-    await cleanupCandidate(env, id, artifactKey);
+    // Defer candidate cleanup to guarded drain; immediate deletion can race a committed reference.
     if (input.idempotencyKey) {
       try {
         const cached = await checkIdempotency(env, user.id, input.idempotencyKey, "delivery-create", requestHash);
@@ -455,7 +467,7 @@ export async function revokeManagedDelivery(env: Env, user: User, id: string, va
   const now = Date.now();
   const newGeneration = row.generation + 1;
   const guard = crypto.randomUUID();
-  const statements = [
+  const statements: any[] = [
     env.DB.prepare(
       `INSERT INTO diagram_write_guards(id, valid) VALUES (?, CASE WHEN
         (SELECT COUNT(*) FROM managed_deliveries WHERE id = ? AND generation = ?) = 1
@@ -463,9 +475,16 @@ export async function revokeManagedDelivery(env: Env, user: User, id: string, va
       THEN 1 ELSE 0 END)`,
     ).bind(guard, id, row.generation, row.diagram_id, row.space),
     env.DB.prepare(
-      "UPDATE managed_deliveries SET lifecycle = 'revoked', generation = ?, updated_at = ? WHERE id = ? AND generation = ?",
+      "UPDATE managed_deliveries SET lifecycle = 'revoked', generation = ?, updated_at = ?, artifact_key = NULL, artifact_sha256 = NULL, artifact_byte_count = NULL WHERE id = ? AND generation = ?",
     ).bind(newGeneration, now, id, row.generation),
-    deliveryAuditStatement(env, {
+  ];
+  if (row.artifact_key) {
+    statements.push(env.DB.prepare(
+      `INSERT INTO delivery_cleanup (id, artifact_key, delivery_id, reason, created_at, eligible_at, status)
+       VALUES (?, ?, ?, 'revoked', ?, ?, 'pending')`,
+    ).bind(crypto.randomUUID(), row.artifact_key, id, now, now));
+  }
+  statements.push(deliveryAuditStatement(env, {
       actor: user.id,
       operation: "delivery-revoke",
       resource: id,
@@ -477,7 +496,7 @@ export async function revokeManagedDelivery(env: Env, user: User, id: string, va
     }),
     ...idempotencyStatements(env, user.id, input.idempotencyKey, "delivery-revoke", id, { deliveryId: id }, requestHash),
     env.DB.prepare("DELETE FROM diagram_write_guards WHERE id = ?").bind(guard),
-  ];
+  );
 
   try {
     await env.DB.batch(statements);
@@ -499,9 +518,9 @@ export async function revokeManagedDelivery(env: Env, user: User, id: string, va
   if (row.artifact_key) {
     try {
       await env.BUCKET.delete(row.artifact_key);
-      await env.DB.prepare("UPDATE managed_deliveries SET artifact_key = NULL, artifact_sha256 = NULL, artifact_byte_count = NULL, updated_at = ? WHERE id = ?").bind(Date.now(), id).run();
+      await env.DB.prepare("UPDATE delivery_cleanup SET status = 'completed', completed_at = ? WHERE artifact_key = ? AND status = 'pending'").bind(Date.now(), row.artifact_key).run();
     } catch {
-      // Retain failed cleanup for later GC.
+      // Retain failed cleanup for later GC; durable row remains pending.
     }
   }
 
@@ -754,6 +773,7 @@ export async function refreshManagedDelivery(env: Env, user: User, id: string, v
   const artifactKey = `renders/${row.diagram_id}/deliveries/${row.id}/${crypto.randomUUID()}.svg`;
   const artifactSha = await sha256(svg);
 
+  const refreshCandidateCleanupId = await trackDeliveryCandidate(env, artifactKey, id, "candidate");
   try {
     await env.BUCKET.put(artifactKey, svg, { httpMetadata: { contentType: "image/svg+xml" } });
   } catch (error) {
@@ -799,7 +819,7 @@ export async function refreshManagedDelivery(env: Env, user: User, id: string, v
   const retentionBound = row.created_at + 30 * 86400000;
   const expiresAt = requestedExpiry === null ? null : Math.min(requestedExpiry as number, retentionBound);
   const guard = crypto.randomUUID();
-  const statements = [
+  const statements: any[] = [
     env.DB.prepare(
       `INSERT INTO diagram_write_guards(id, valid) VALUES (?, CASE WHEN
         (SELECT COUNT(*) FROM diagrams WHERE id = ? AND space = ?) = 1
@@ -808,11 +828,12 @@ export async function refreshManagedDelivery(env: Env, user: User, id: string, v
         AND (SELECT COUNT(*) FROM managed_deliveries WHERE id = ? AND generation = ?) = 1
         AND (? <> 'public' OR (SELECT share_token FROM diagrams WHERE id = ?) = ?)
         AND (SELECT COALESCE(SUM(artifact_byte_count),0) FROM managed_deliveries WHERE space = ? AND id <> ?) + ? <= 67108864
+        AND EXISTS (SELECT 1 FROM delivery_cleanup WHERE id = ? AND status = 'pending' AND artifact_key = ?)
       THEN 1 ELSE 0 END)`,
     ).bind(
       guard, row.diagram_id, diagramRow.space, row.diagram_id, input.expectedRevision, input.snapshotId, row.diagram_id,
       id, input.expectedGeneration, row.audience, row.diagram_id, diagramRow.share_token,
-      diagramRow.space, id, bytes,
+      diagramRow.space, id, bytes, refreshCandidateCleanupId, artifactKey,
     ),
     env.DB.prepare(
       `UPDATE managed_deliveries SET snapshot_id = ?, snapshot_revision = ?, renderer_version = ?, label = ?, expires_at = ?, artifact_key = ?, artifact_sha256 = ?, artifact_byte_count = ?, generation = ?, updated_at = ?, refreshed_at = ? WHERE id = ? AND generation = ?`,
@@ -820,7 +841,14 @@ export async function refreshManagedDelivery(env: Env, user: User, id: string, v
       input.snapshotId, snap.revision, snap.renderer_version, label, expiresAt, artifactKey, artifactSha, bytes,
       newGeneration, now, now, id, input.expectedGeneration,
     ),
-    deliveryAuditStatement(env, {
+  ];
+  if (oldArtifactKey && oldArtifactKey !== artifactKey) {
+    statements.push(env.DB.prepare(
+      `INSERT INTO delivery_cleanup (id, artifact_key, delivery_id, reason, created_at, eligible_at, status)
+       VALUES (?, ?, ?, 'replaced', ?, ?, 'pending')`,
+    ).bind(crypto.randomUUID(), oldArtifactKey, id, now, now));
+  }
+  statements.push(deliveryAuditStatement(env, {
       actor: user.id,
       operation: "delivery-refresh",
       resource: id,
@@ -832,12 +860,13 @@ export async function refreshManagedDelivery(env: Env, user: User, id: string, v
     }),
     ...idempotencyStatements(env, user.id, input.idempotencyKey, "delivery-refresh", id, { deliveryId: id }, requestHash),
     env.DB.prepare("DELETE FROM diagram_write_guards WHERE id = ?").bind(guard),
-  ];
+  );
 
   try {
     await env.DB.batch(statements);
+    await markDeliveryCleanupCompleted(env, refreshCandidateCleanupId).catch(() => {});
   } catch (error) {
-    await cleanupCandidate(env, idNew, artifactKey);
+    // Defer candidate cleanup to guarded drain; immediate deletion can race a committed reference.
     if (input.idempotencyKey) {
       try {
         const cached = await checkIdempotency(env, user.id, input.idempotencyKey, "delivery-refresh", requestHash);
@@ -855,8 +884,9 @@ export async function refreshManagedDelivery(env: Env, user: User, id: string, v
   if (oldArtifactKey && oldArtifactKey !== artifactKey) {
     try {
       await env.BUCKET.delete(oldArtifactKey);
+      await env.DB.prepare("UPDATE delivery_cleanup SET status = 'completed', completed_at = ? WHERE artifact_key = ? AND status = 'pending'").bind(Date.now(), oldArtifactKey).run();
     } catch {
-      // retain failed cleanup
+      // retain failed cleanup; durable row remains pending.
     }
   }
 

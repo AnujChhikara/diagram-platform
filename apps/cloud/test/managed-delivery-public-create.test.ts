@@ -7,6 +7,7 @@ import { captureSnapshot, deleteSnapshot } from '../src/render-snapshots.ts';
 import { createTeam } from '../src/teams.ts';
 import { teamSpace } from '../src/spaces.ts';
 import { ManagedDelivery, createManagedDelivery, listManagedDeliveries, getManagedDelivery, revokeManagedDelivery, readManagedDeliveryArtifact } from '../src/managed-deliveries.ts';
+import { drainDeliveryCleanup } from '../src/delivery-cleanup.ts';
 import { readSvgSource } from '@dg/export/source';
 import { base64url, sha256, randomToken } from '../src/crypto.ts';
 import { readDeliveryKeyring, decryptDeliveryToken } from '../src/delivery-crypto.ts';
@@ -26,6 +27,7 @@ beforeAll(async () => {
 afterAll(async () => harness?.close());
 beforeEach(async () => {
   await harness.env.DB.batch([
+    harness.env.DB.prepare('DELETE FROM delivery_cleanup'),
     harness.env.DB.prepare('DELETE FROM managed_deliveries'),
     harness.env.DB.prepare('DELETE FROM audit_log'),
     harness.env.DB.prepare('DELETE FROM idempotency_keys'),
@@ -245,6 +247,7 @@ it('concurrent public same key elects one winner', async () => {
   expect(await countRows(env, 'SELECT COUNT(*) AS c FROM managed_deliveries')).toBe(1);
   expect(await countRows(env, "SELECT COUNT(*) AS c FROM audit_log WHERE operation = 'delivery-create'")).toBe(1);
   expect(await countRows(env, 'SELECT COUNT(*) AS c FROM idempotency_keys')).toBe(1);
+  await drainDeliveryCleanup(env, { now: Date.now() + 61000, limit: 10 });
   const listed = await baseBucket.list({ prefix: `renders/${view.id}/deliveries/` });
   expect(listed.objects).toHaveLength(1);
 });

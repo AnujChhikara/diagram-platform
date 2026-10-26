@@ -31,3 +31,14 @@ it('shows revoked for a 410 response', async () => {
   mount();
   await screen.findByText('This link no longer works');
 });
+
+it('fetches private viewer SVG with same-origin credentials', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(svg, { status: 200, headers: { 'content-type': 'image/svg+xml' } })));
+  render(
+    <MemoryRouter initialEntries={['/deliveries/private123/view']}>
+      <Routes><Route path="/deliveries/:id/view" element={<ManagedDeliveryViewer />} /></Routes>
+    </MemoryRouter>,
+  );
+  await waitFor(() => expect(screen.getByRole('img')).toBeTruthy());
+  expect(vi.mocked(fetch)).toHaveBeenCalledWith('/api/v1/deliveries/private123/viewer.svg', expect.objectContaining({ credentials: 'same-origin', cache: 'no-store' }));
+});

@@ -161,11 +161,12 @@ describe("managed deliveries panel", () => {
   });
 
   it("does not eagerly expose private delivery links", async () => {
-    const privateDelivery = { ...delivery, id: "del-private", audience: "private" as const };
+    const privateDelivery = { ...delivery, id: "del-private", audience: "private" as const, label: "Private docs" };
     vi.mocked(publishing.listManagedDeliveries).mockResolvedValue({ items: [privateDelivery], deliveries: [privateDelivery], diagram, nextCursor: undefined });
     mount();
-    await screen.findByText("Public docs");
+    await screen.findByText("Private docs");
     expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Open private viewer" }).getAttribute("href")).toBe("/deliveries/del-private/view");
   });
 
   it("hides copy and open actions for viewers", async () => {

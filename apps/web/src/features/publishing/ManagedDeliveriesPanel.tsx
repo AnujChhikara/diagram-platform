@@ -367,6 +367,9 @@ export function ManagedDeliveriesPanel({ id, diagramId, userId, viewerId, accoun
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    {delivery.audience === "private" && delivery.lifecycle === "active" ? (
+                      <a className="btn btn-outline btn-sm" href={`/deliveries/${encodeURIComponent(delivery.id)}/view`} target="_blank" rel="noopener noreferrer">Open private viewer</a>
+                    ) : null}
                     {canManage && delivery.audience === "public" && delivery.lifecycle === "active" ? (
                       <>
                         <Button type="button" variant="outline" size="sm" disabled={isPending} onClick={() => void handleCopy(delivery)}>Copy link</Button>

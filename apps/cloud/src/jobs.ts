@@ -1,4 +1,5 @@
 import { pruneVersions, renderKey, spaceFiles, thumbKey, type DiagramRow } from "./diagrams.ts";
+import { drainDeliveryCleanup } from "./delivery-cleanup.ts";
 import { lightSvgFor, svgFor, thumbnailFor } from "./engine.ts";
 import { workspaceStamp } from "./render-cache.ts";
 import type { Env, Job } from "./env.ts";
@@ -41,5 +42,9 @@ async function purge(env: Env, prefix: string): Promise<void> {
 export async function runJob(env: Env, job: Job): Promise<void> {
   if (job.type === "render") return renderJob(env, job.diagramId, job.version);
   if (job.type === "purge") return purge(env, job.prefix);
+  if (job.type === "delivery-cleanup" || job.type === "cleanup-deliveries") {
+    await drainDeliveryCleanup(env, { limit: (job as { limit?: number }).limit });
+    return;
+  }
   return pruneVersions(env, job.userId, job.diagramId);
 }

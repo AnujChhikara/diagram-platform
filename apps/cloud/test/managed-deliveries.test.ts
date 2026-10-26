@@ -7,6 +7,7 @@ import { captureSnapshot, deleteSnapshot } from '../src/render-snapshots.ts';
 import { createTeam } from '../src/teams.ts';
 import { teamSpace } from '../src/spaces.ts';
 import { ManagedDelivery, createManagedDelivery, listManagedDeliveries, getManagedDelivery, revokeManagedDelivery, readManagedDeliveryArtifact } from '../src/managed-deliveries.ts';
+import { trackDeliveryCandidate, drainDeliveryCleanup } from '../src/delivery-cleanup.ts';
 import { readSvgSource } from '@dg/export/source';
 
 let harness: Awaited<ReturnType<typeof database>>;
@@ -21,6 +22,7 @@ beforeAll(async () => {
 afterAll(async () => harness?.close());
 beforeEach(async () => {
   await harness.env.DB.batch([
+    harness.env.DB.prepare('DELETE FROM delivery_cleanup'),
     harness.env.DB.prepare('DELETE FROM managed_deliveries'),
     harness.env.DB.prepare('DELETE FROM audit_log'),
     harness.env.DB.prepare('DELETE FROM idempotency_keys'),
@@ -481,6 +483,7 @@ it('concurrent identical creates elect one winner', async () => {
   expect(await countRows(env, 'SELECT COUNT(*) AS c FROM managed_deliveries')).toBe(1);
   expect(await countRows(env, "SELECT COUNT(*) AS c FROM audit_log WHERE operation = 'delivery-create'")).toBe(1);
   expect(await countRows(env, 'SELECT COUNT(*) AS c FROM idempotency_keys')).toBe(1);
+  await drainDeliveryCleanup(env, { now: Date.now() + 61000, limit: 10 });
   const listed = await baseBucket.list({ prefix: `renders/${view.id}/deliveries/` });
   expect(listed.objects).toHaveLength(1);
 });
@@ -577,8 +580,10 @@ it('quota collision trigger rejects 413 and cleans candidate', async () => {
   env.BUCKET.put = async (key: string, value: any, opts: any) => {
     artifactKey = key;
     for (let i = 0; i < 8; i++) {
+      const otherKey = `renders/${view.id}/other/${i}.svg`;
+      await trackDeliveryCandidate(env, otherKey, null, 'candidate', 0);
       await env.DB.prepare(`INSERT INTO managed_deliveries (id, diagram_id, space, created_by, snapshot_id, snapshot_revision, renderer_version, label, audience, lifecycle, generation, created_at, updated_at, refreshed_at, expires_at, artifact_key, artifact_sha256, artifact_byte_count, token_hash, token_envelope, parent_share_hash) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, 'private', 'active', 1, ?, ?, ?, NULL, ?, ?, 8388608, NULL, NULL, NULL)`).bind(
-        crypto.randomUUID(), view.id, 'u:alice', alice.id, 'rev', 'rv', `other${i}`, Date.now(), Date.now(), Date.now(), `renders/${view.id}/other/${i}.svg`, `sha${i}`,
+        crypto.randomUUID(), view.id, 'u:alice', alice.id, 'rev', 'rv', `other${i}`, Date.now(), Date.now(), Date.now(), otherKey, `sha${i}`,
       ).run();
     }
     return origPut(key, value, opts);
@@ -593,6 +598,7 @@ it('quota collision trigger rejects 413 and cleans candidate', async () => {
   expect(await countRows(env, 'SELECT COUNT(*) AS c FROM managed_deliveries WHERE artifact_key = ?', [artifactKey])).toBe(0);
   expect(await countRows(env, 'SELECT COUNT(*) AS c FROM audit_log')).toBe(beforeAudit);
   expect(await countRows(env, 'SELECT COUNT(*) AS c FROM idempotency_keys')).toBe(beforeReceipts);
+  const dr = await drainDeliveryCleanup(env, { now: Date.now() + 180000, limit: 10 });
   expect(await env.BUCKET.get(artifactKey)).toBeNull();
 });
 
