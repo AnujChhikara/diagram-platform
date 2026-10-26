@@ -2,6 +2,7 @@ import { layoutOptimizerEnabled, requireLayoutOptimizer, requireV1Publishing, v1
 import { optimizeSaved } from "./optimize.ts";
 import { previewChanges } from "./preview.ts";
 import { captureSnapshot, deleteSnapshot, latestRender, listSnapshots, privateSnapshot, publicSnapshot, renderTheme } from "./render-snapshots.ts";
+import { storeClientScene } from "./client-render.ts";
 import { createPublicationDraft, deletePublicationDraft, listPublicationDrafts, readPublicationDraft } from "./publications.ts";
 import { createManagedDelivery, getManagedDelivery, getManagedDeliveryUrls, listManagedDeliveries, readManagedDeliveryArtifact, readPublicManagedDeliveryArtifact, refreshManagedDelivery, reissueManagedDelivery, revokeManagedDelivery } from "./managed-deliveries.ts";
 import { sha256 } from "./crypto.ts";
@@ -384,6 +385,21 @@ const routes: [string, RegExp, Route][] = [
     if (format === "png") return imageResponse(request, await viewerPng(rendered.svg) as BodyInit, "image/png", await sha256(`${rendered.id}:png`), false);
     return imageResponse(request, rendered.svg, "image/svg+xml; charset=utf-8", rendered.id, false);
   }],
+  [
+    "POST",
+    new RegExp(`^/api/diagrams/${DIAGRAM}/client-scene$`),
+    async (request, env, [id]) => {
+      sameOrigin(request, env);
+      const user = await accountUser(request, env);
+      const body = record(await readJson(request, 1050000));
+      const keys = Object.keys(body);
+      if (keys.length !== 2 || !keys.includes("revision") || !keys.includes("scene")) throw new HttpError(400, "body must contain exactly revision and scene");
+      if (typeof body.revision !== "string") throw new HttpError(400, "revision must be a string");
+      if (typeof body.scene !== "object" || body.scene === null || Array.isArray(body.scene)) throw new HttpError(400, "scene must be an object");
+      await storeClientScene(env, user, id!, body.revision, body.scene);
+      return json({ ok: true });
+    },
+  ],
   [
     "PUT",
     new RegExp(`^/api/diagrams/${DIAGRAM}$`),
