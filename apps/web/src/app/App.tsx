@@ -18,6 +18,7 @@ const AccountPage = lazy(() => import("../features/account/AccountPage.tsx").the
 const TeamsPage = lazy(() => import("../features/teams/TeamsPage.tsx").then((m) => ({ default: m.TeamsPage })));
 const SharePage = lazy(() => import("../features/share/SharePage.tsx").then((m) => ({ default: m.SharePage })));
 const EmbedPage = lazy(() => import("../features/share/EmbedPage.tsx").then((m) => ({ default: m.EmbedPage })));
+const ManagedDeliveryViewer = lazy(() => import("../features/share/ManagedDeliveryViewer.tsx").then((m) => ({ default: m.ManagedDeliveryViewer })));
 const PrivateViewPage = lazy(() => import("../features/share/PrivateViewPage.tsx").then((m) => ({ default: m.PrivateViewPage })));
 const PublishingPage = lazy(() => import("../features/publishing/PublishingPage.tsx").then((m) => ({ default: m.PublishingPage })));
 const EditorPage = lazy(() => import("../features/editor/EditorPage.tsx").then((m) => ({ default: m.EditorPage })));
@@ -57,7 +58,7 @@ function ScrollToHash() {
 export function App() {
   useSessionReconciler();
   const location = useLocation();
-  const embedded = /^\/embed\/[\w-]+$/.test(location.pathname);
+  const embedded = /^\/embed\/[\w-]+$/.test(location.pathname) || /^\/p\/[\w-]{43}$/.test(location.pathname);
   const showHeader = !embedded;
   const showFooter = !embedded && (location.pathname.replace(/\/+$/, "") || "/") === paths.home;
   return (
@@ -83,6 +84,7 @@ export function App() {
           <Route path={paths.teams} element={<TeamsPage />} />
           <Route path="/diagrams/:id/publishing" element={<PublishingPage />} />
           <Route path="/embed/:token" element={<EmbedPage />} />
+          <Route path="/p/:token" element={<ManagedDeliveryViewer />} />
           <Route path="/s/:token" element={<SharePage />} />
           <Route path="/view/:id" element={<PrivateViewPage />} />
           <Route path={paths.editor} element={<EditorPage />} />

@@ -3,7 +3,7 @@ import { optimizeSaved } from "./optimize.ts";
 import { previewChanges } from "./preview.ts";
 import { captureSnapshot, deleteSnapshot, latestRender, listSnapshots, privateSnapshot, publicSnapshot, renderTheme } from "./render-snapshots.ts";
 import { createPublicationDraft, deletePublicationDraft, listPublicationDrafts, readPublicationDraft } from "./publications.ts";
-import { createManagedDelivery, getManagedDelivery, getManagedDeliveryUrls, listManagedDeliveries, refreshManagedDelivery, reissueManagedDelivery, revokeManagedDelivery } from "./managed-deliveries.ts";
+import { createManagedDelivery, getManagedDelivery, getManagedDeliveryUrls, listManagedDeliveries, readPublicManagedDeliveryArtifact, refreshManagedDelivery, reissueManagedDelivery, revokeManagedDelivery } from "./managed-deliveries.ts";
 import { sha256 } from "./crypto.ts";
 import { BadRequest, ExportPreviewLimitError, MAX_OPTIMIZE_BODY_BYTES, OptimizeLimitError, formatSource, importAny, importFromMermaid, mermaidFor, optimizeRequest, type OptimizeOutcome, prepareExport, presetExportAvailable, previewExport, readExportPreviewRequest, readPngRequest, readRenderRequest, render } from "@dg/api";
 import { beginGoogle, currentUser, devLogin, finishGoogle, googleConfigured, logout, requireUser } from "./auth.ts";
@@ -543,6 +543,25 @@ const routes: [string, RegExp, Route][] = [
   ["GET", /^\/s\/([\w-]{16,40})\.png$/, async (request, env, [token]) => sharedPng(env, token!, request)],
   ["GET", /^\/s\/([\w-]{16,40})\.svg$/, async (request, env, [token]) => sharedSvg(env, token!, request)],
   ["GET", /^\/embed\/([\w-]{16,40})$/, async (request, env, [token]) => { requireV1Publishing(env); return sharePage(request, env, token!); }],
+  ["GET", /^\/p\/([A-Za-z0-9_-]{43})\.svg$/, async (request, env, [token]) => {
+    requireV1Publishing(env);
+    const { object, etag } = await readPublicManagedDeliveryArtifact(env, token!);
+    const normalizedEtag = etag.startsWith('"') ? etag : `"${etag}"`;
+    const ifNoneMatch = request.headers.get("if-none-match");
+    const matches = ifNoneMatch?.split(",").map((item) => item.trim().replace(/^W\//, "")).includes(normalizedEtag) ?? false;
+    return new Response(matches ? null : object.body, { status: matches ? 304 : 200, headers: {
+      "content-type": "image/svg+xml; charset=utf-8",
+      "etag": normalizedEtag,
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; font-src data:",
+    } });
+  }],
+  ["GET", /^\/p\/([A-Za-z0-9_-]{43})$/, async (request, env, [token]) => {
+    requireV1Publishing(env);
+    await readPublicManagedDeliveryArtifact(env, token!);
+    return shellResponse(env, request, { private: false });
+  }],
   ["GET", /^\/s\/([\w-]{16,40})$/, async (request, env, [token]) => sharePage(request, env, token!)],
   ["GET", /^\/api\/shared\/([\w-]{16,40})$/, async (request, env, [token]) => json(await sharedInfo(env, token!, await currentUser(request, env), new URL(request.url).searchParams.get("snapshot")))],
   [
@@ -571,9 +590,9 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (path === "/mcp") return mcp(request, env);
   for (const [method, pattern, handler] of routes) {
     const match = pattern.exec(path);
-    if (match && (method === request.method || (request.method === "HEAD" && method === "GET" && path.startsWith("/s/")))) return handler(request, env, match.slice(1));
+    if (match && (method === request.method || (request.method === "HEAD" && method === "GET" && (path.startsWith("/s/") || path.startsWith("/p/"))))) return handler(request, env, match.slice(1));
   }
-  if (/^\/(?:api|auth|s|mcp)(?:\/|$)/.test(path)) throw new HttpError(404, "not found");
+  if (/^\/(?:api|auth|s|mcp|p)(?:\/|$)/.test(path)) throw new HttpError(404, "not found");
   const page = pageRoute(path);
   if (page.kind !== "asset" && request.method !== "GET" && request.method !== "HEAD") throw new HttpError(405, "method not allowed");
   if (page.kind === "redirect") {
@@ -598,7 +617,7 @@ async function route(request: Request, env: Env): Promise<Response> {
 function secured(response: Response, request: Request, env: Env): Response {
   const headers = new Headers(response.headers);
   headers.set("x-content-type-options", "nosniff");
-  const publicEmbed = response.status === 200 && /^\/embed\/[\w-]{16,40}$/.test(new URL(request.url).pathname);
+  const publicEmbed = response.status === 200 && (/^\/embed\/[\w-]{16,40}$/.test(new URL(request.url).pathname) || /^\/p\/[\w-]{43}$/.test(new URL(request.url).pathname));
   if (publicEmbed) headers.delete("x-frame-options");
   else headers.set("x-frame-options", "DENY");
   headers.set("referrer-policy", "no-referrer");
