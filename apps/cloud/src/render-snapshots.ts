@@ -8,7 +8,7 @@ import type { Env, User } from './env.ts';
 import { HttpError } from './http.ts';
 import { sha256 } from './crypto.ts';
 import { themeSvgFor } from './engine.ts';
-import { readClientScene } from './client-render.ts';
+import { readClientScene, clientSceneKey } from './client-render.ts';
 import { workspaceStamp } from './render-cache.ts';
 
 export type RenderTheme = 'light' | 'dark' | 'auto';
@@ -31,7 +31,25 @@ export async function latestRender(env: Env, row: DiagramRow, theme: RenderTheme
  if (compiled.doc.nodes.length > 1000) throw new HttpError(413, "The viewer supports at most 1,000 nodes. Split this diagram into smaller views.");
  const digest = await dependencyDigest(files, row.name);
  if (!digest) throw new HttpError(422, 'This diagram has errors, so there is nothing to show.');
- const identity = await renderIdentityHash({ diagramId: row.id, revision: sourceRevision(row), dependencyDigest: digest, rendererVersion: RENDERER_VERSION, presetId: 'raw', theme, format: 'svg', options: { source, fonts: true, background: true } });
+ // Validate the currently stored client scene through R2 HEAD before cache lookup so
+ // a scene replaced under the same workspace stamp/source revision invalidates the
+ // cached SVG. Full body parsing is deliberately deferred to the render path.
+ const sceneKey = clientSceneKey(row.id, stamp);
+ const bucket = env.BUCKET as unknown as { head?: (key: string) => Promise<any>; get: (key: string) => Promise<any> };
+ const head = typeof bucket.head === 'function' ? await bucket.head(sceneKey) : await bucket.get(sceneKey);
+ let clientSceneDigest: string | null = null;
+ if (head) {
+  const metadata = head.customMetadata as Record<string, string> | undefined;
+  if (
+   metadata?.workspaceStamp === stamp &&
+   metadata?.sourceRevision === sourceRevision(row) &&
+   metadata?.rendererVersion === RENDERER_VERSION &&
+   typeof metadata?.sha256 === 'string'
+  ) {
+   clientSceneDigest = metadata.sha256;
+  }
+ }
+ const identity = await renderIdentityHash({ diagramId: row.id, revision: sourceRevision(row), dependencyDigest: digest, rendererVersion: RENDERER_VERSION, presetId: 'raw', theme, format: 'svg', options: { source, fonts: true, background: true, clientSceneDigest } });
  const key = `renders/${row.id}/latest-${theme}-${source ? 'source' : 'image'}.svg`;
  const cached = await env.BUCKET.get(key);
  let svg: string | undefined;

@@ -56,3 +56,77 @@ it('still falls back to the server renderer for small old sources', async () => 
  expect(vi.mocked(themeSvgFor).mock.calls.length).toBeGreaterThan(beforeCalls);
  expect(rendered.svg).toBeTruthy();
 });
+
+it('returns a freshly uploaded client scene instead of a stale cached render', async () => {
+ const { env } = harness;
+ const diagram = await createDiagram(env, alice, 'u:alice', 'big.dg', bigSource);
+ const row = await access(env, alice, diagram.id, 'read');
+ const sceneA = { width: 123, height: 87, items: [] as any[] };
+ const sceneB = { width: 456, height: 99, items: [] as any[] };
+ await storeClientScene(env, alice, diagram.id, diagram.revision, sceneA);
+ const beforeCalls = vi.mocked(themeSvgFor).mock.calls.length;
+ const first = await latestRender(env, row, 'light', true);
+ expect(first.svg).toContain('width="123"');
+ await storeClientScene(env, alice, diagram.id, diagram.revision, sceneB);
+ const second = await latestRender(env, row, 'light', true);
+ expect(second.svg).toContain('width="456"');
+ expect(second.svg).not.toContain('width="123"');
+ expect(vi.mocked(themeSvgFor).mock.calls.length).toBe(beforeCalls);
+});
+
+it('does not serve a stale cached response when client scene HEAD fails', async () => {
+ const { env } = harness;
+ const diagram = await createDiagram(env, alice, 'u:alice', 'small.dg', 'flow\nstep x "X"');
+ const row = await access(env, alice, diagram.id, 'read');
+ const first = await latestRender(env, row, 'light', false);
+ expect(first.svg).not.toContain('width="123"');
+ const scene = { width: 123, height: 87, items: [] as any[] };
+ await storeClientScene(env, alice, diagram.id, diagram.revision, scene);
+ const second = await latestRender(env, row, 'light', false);
+ expect(second.svg).toContain('width="123"');
+ const originalBucket = env.BUCKET;
+ let headCalls = 0;
+ const proxy = new Proxy(originalBucket, {
+  get(target, prop) {
+   if (prop === 'head') {
+    return async (...args: any[]) => {
+     if (headCalls++ === 0) throw new Error('boom');
+     return originalBucket.head(...args as any);
+    };
+   }
+   const v = (target as any)[prop];
+   return typeof v === 'function' ? v.bind(target) : v;
+  },
+ });
+ (env as any).BUCKET = proxy;
+ try {
+  await expect(latestRender(env, row, 'light', false)).rejects.toThrow('boom');
+ } finally {
+  (env as any).BUCKET = originalBucket;
+ }
+});
+
+it('falls back to get for scene metadata when BUCKET has no head method', async () => {
+ const { env } = harness;
+ const diagram = await createDiagram(env, alice, 'u:alice', 'big.dg', bigSource);
+ const row = await access(env, alice, diagram.id, 'read');
+ await storeClientScene(env, alice, diagram.id, diagram.revision, scene);
+ const originalBucket = env.BUCKET;
+ let getCalls = 0;
+ const noHeadBucket = {
+  get: async (...args: any[]) => {
+   getCalls++;
+   return (originalBucket as any).get(...args);
+  },
+  put: originalBucket.put.bind(originalBucket),
+  delete: originalBucket.delete.bind(originalBucket),
+ };
+ (env as any).BUCKET = noHeadBucket;
+ try {
+  const rendered = await latestRender(env, row, 'light', true);
+  expect(rendered.svg).toContain('width="123"');
+  expect(getCalls).toBeGreaterThan(0);
+ } finally {
+  (env as any).BUCKET = originalBucket;
+ }
+});
