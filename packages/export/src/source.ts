@@ -6,7 +6,7 @@ export const SOURCE_VERSION = 1;
 
 export type EmbeddedSource = { entry: string; files: Record<string, string> };
 
-const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
 const SVG_METADATA = new RegExp(`<metadata id="${SOURCE_KEY}">([\\s\\S]*?)</metadata>`);
 const DEFLATE_METHOD = 0;
 const SOURCE_TOO_LARGE = "the embedded dg source exceeds 8 MiB; open the .dg files directly or reduce the included dependencies";
@@ -28,14 +28,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isPng(bytes: Uint8Array): boolean {
+  return bytes.length >= PNG_SIGNATURE.length && PNG_SIGNATURE.every((value, index) => bytes[index] === value);
+}
+
+function utf8Length(text: string): number {
+  return new TextEncoder().encode(text).byteLength;
+}
+
 export function encodeSource(source: EmbeddedSource): string {
   const text = JSON.stringify({ dg: SOURCE_VERSION, entry: source.entry, files: source.files });
-  if (Buffer.byteLength(text, "utf8") > SOURCE_JSON_MAX_BYTES) throw new SourceError(SOURCE_TOO_LARGE);
+  if (utf8Length(text) > SOURCE_JSON_MAX_BYTES) throw new SourceError(SOURCE_TOO_LARGE);
   return text;
 }
 
 export function decodeSource(text: string): EmbeddedSource {
-  if (Buffer.byteLength(text, "utf8") > SOURCE_JSON_MAX_BYTES) throw new SourceError(SOURCE_TOO_LARGE);
+  if (utf8Length(text) > SOURCE_JSON_MAX_BYTES) throw new SourceError(SOURCE_TOO_LARGE);
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -63,7 +71,7 @@ function chunk(type: string, data: Buffer): Buffer {
 }
 
 function chunks(png: Buffer): { type: string; start: number; end: number; data: Buffer }[] {
-  if (!png.subarray(0, 8).equals(PNG_SIGNATURE)) throw new SourceError("not a PNG file");
+  if (!isPng(png)) throw new SourceError("not a PNG file");
   const list: { type: string; start: number; end: number; data: Buffer }[] = [];
   for (let offset = 8; offset < png.length; ) {
     if (offset + 12 > png.length) throw new SourceError(PNG_TRUNCATED);
@@ -79,7 +87,7 @@ function chunks(png: Buffer): { type: string; start: number; end: number; data: 
 }
 
 export function embedInPng(png: Buffer, payload: string): Buffer {
-  if (Buffer.byteLength(payload, "utf8") > SOURCE_JSON_MAX_BYTES) throw new SourceError(SOURCE_TOO_LARGE);
+  if (utf8Length(payload) > SOURCE_JSON_MAX_BYTES) throw new SourceError(SOURCE_TOO_LARGE);
   const iend = chunks(png).find((item) => item.type === "IEND");
   if (!iend) throw new SourceError("PNG has no end chunk");
   const header = Buffer.from(`${SOURCE_KEY}\0\u0001\u0000\0\0`, "latin1");
@@ -127,7 +135,7 @@ export function readSvgSource(svg: string): string | undefined {
 
 export function readEmbeddedSource(bytes: Buffer): EmbeddedSource {
   if (bytes.length > EMBEDDED_FILE_MAX_BYTES) throw new SourceError(FILE_TOO_LARGE);
-  const text = bytes.subarray(0, 8).equals(PNG_SIGNATURE) ? readPngSource(bytes) : readSvgSource(bytes.toString("utf8"));
+  const text = isPng(bytes) ? readPngSource(bytes) : readSvgSource(bytes.toString("utf8"));
   if (text === undefined) throw new SourceError("no dg source is embedded in this file; export it again with the source included");
   return decodeSource(text);
 }

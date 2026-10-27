@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { SourceError, decodeSource, embedInPng, encodeSource, readEmbeddedSource, readPngSource, svgToPng } from "../src/index.ts";
@@ -105,6 +106,23 @@ describe("malformed PNG chunks and headers", () => {
     expect(() => readPngSource(png(itxt(1, 0, Buffer.from("not deflate"))))).toThrow(/corrupt or truncated/);
     const cut = deflateSync(Buffer.from(encodeSource(SOURCE))).subarray(0, 8);
     expect(() => readPngSource(png(itxt(1, 0, cut)))).toThrow(SourceError);
+  });
+});
+
+describe("browser-safe source paths", () => {
+  it("imports and round-trips text sources without a Buffer global", () => {
+    const source = { entry: "a.dg", files: { "a.dg": 'flow "Ünïcode ✓"\na -> b\n', "model.dg": "model m\n" } };
+    const moduleUrl = new URL("../src/source.ts", import.meta.url).href;
+    const script = `
+      globalThis.Buffer = undefined;
+      const { decodeSource, encodeSource } = await import(${JSON.stringify(moduleUrl)});
+      const source = ${JSON.stringify(source)};
+      const text = encodeSource(source);
+      if (JSON.stringify(decodeSource(text)) !== JSON.stringify(source)) throw new Error("source round-trip failed without Buffer");
+      console.log("ok");
+    `;
+    const output = execFileSync(process.execPath, ["--input-type=module", "--eval", script], { encoding: "utf8" });
+    expect(output.trim()).toBe("ok");
   });
 });
 
