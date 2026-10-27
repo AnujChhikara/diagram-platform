@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FONT_FILES, FONT_URLS, fontBytes, measureText, provideFonts } from "@dg/fonts";
+import { FONT_FILES, fontBytes, measureText, provideFonts } from "@dg/fonts";
 import { renderDiagram } from "../src/shared/api.ts";
 
 const moduleUrl = new URL("../../../packages/fonts/src/index.ts", import.meta.url).href;
@@ -24,13 +26,46 @@ describe("node and cloud font paths", () => {
 });
 
 describe("browser font provisioning", () => {
+  // Worker bundles start with an import.meta.url that can't be used as a URL base.
+  // Importing @dg/fonts must not resolve font paths until Node/Cloud asks for them.
+  it("imports @dg/fonts when import.meta.url cannot be a URL base", () => {
+    const dir = mkdtempSync(join(tmpdir(), "dg-fonts-loader-"));
+    const loader = join(dir, "loader.mjs");
+    writeFileSync(
+      loader,
+      `
+      export async function load(url, context, nextLoad) {
+        const result = await nextLoad(url, context);
+        if (url.endsWith("/packages/fonts/src/index.ts")) {
+          return { ...result, source: String(result.source).replaceAll("import.meta.url", "undefined") };
+        }
+        return result;
+      }
+      `,
+    );
+    try {
+      const script = `
+        const { measureText } = await import(${JSON.stringify(moduleUrl)});
+        if (typeof measureText !== "function") throw new Error("module did not load");
+        console.log("ok");
+      `;
+      const output = execFileSync(
+        process.execPath,
+        ["--no-warnings", "--experimental-loader", loader, "--input-type=module", "--eval", script],
+        { encoding: "utf8" },
+      );
+      expect(output.trim()).toBe("ok");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   // Emulates a browser runtime: no process.getBuiltinModule ("node:fs"/"node:url"
   // unavailable), and no @dg/api render measuring text before provideFonts() runs.
   it("imports @dg/fonts without Node builtins and measures only after provideFonts", () => {
     const script = `
       globalThis.process = undefined;      // like a browser bundle with builtins externalized
-      const { provideFonts, measureText, fontBytes, FONT_URLS } = await import(${JSON.stringify(moduleUrl)});
-      if (!/Inter-Regular\\.ttf$/.test(FONT_URLS.regular)) throw new Error("font URL missing");
+      const { provideFonts, measureText, fontBytes } = await import(${JSON.stringify(moduleUrl)});
       let failure;
       try { measureText("abc", 12); } catch (error) { failure = error; }
       if (!(failure instanceof Error)) throw new Error("measuring before provideFonts must fail without Node fs");

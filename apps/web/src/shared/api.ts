@@ -1,3 +1,7 @@
+import { provideFonts, type FontWeight } from "@dg/fonts";
+import interRegularUrl from "../../../../packages/fonts/files/Inter-Regular.ttf?url";
+import interSemiboldUrl from "../../../../packages/fonts/files/Inter-SemiBold.ttf?url";
+
 export type Severity = "error" | "warning";
 
 export type Diagnostic = {
@@ -47,13 +51,20 @@ const isBrowser = typeof window !== "undefined";
 
 let browserFonts: Promise<void> | undefined;
 
+// Browser-only asset URLs. Vite emits hashed files for these imports; Node/Cloud read
+// the same TTFs from disk via @dg/fonts instead.
+const BROWSER_FONT_URLS: Record<FontWeight, string> = {
+  regular: interRegularUrl,
+  semibold: interSemiboldUrl,
+};
+
 // Node/Cloud fonts come from disk via @dg/fonts; the browser bundle has no Node builtins,
 // so fetch the bundled TTF assets and hand the bytes to @dg/fonts before any render measures text.
 function provisionBrowserFonts(): Promise<void> {
   if (!isBrowser) return Promise.resolve();
   browserFonts ??= Promise.all(
-    (Object.keys(FONT_URLS) as FontWeight[]).map(async (weight) => {
-      const response = await fetch(FONT_URLS[weight]);
+    (Object.keys(BROWSER_FONT_URLS) as FontWeight[]).map(async (weight) => {
+      const response = await fetch(BROWSER_FONT_URLS[weight]);
       if (!response.ok) throw new ApiError(`font asset unavailable (${response.status})`);
       return [weight, await response.arrayBuffer()] as const;
     }),
@@ -77,8 +88,6 @@ async function post(path: string, body: unknown, signal?: AbortSignal): Promise<
   }
   return response;
 }
-
-import { FONT_URLS, provideFonts, type FontWeight } from "@dg/fonts";
 
 export async function renderDiagram(
   files: Files,

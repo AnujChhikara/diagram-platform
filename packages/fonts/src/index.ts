@@ -6,21 +6,9 @@ export const FONT_FAMILY = "Inter";
 export const FONT_STACK = "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif";
 export const CSS_WEIGHT: Record<FontWeight, number> = { regular: 400, semibold: 600 };
 
-// Static relative URLs so Vite rewrites them to bundled asset URLs in the browser;
-// in Node ESM they resolve to file:// URLs next to this module.
-const FONT_URL_OBJECTS: Record<FontWeight, URL> = {
-  regular: new URL("../files/Inter-Regular.ttf", import.meta.url),
-  semibold: new URL("../files/Inter-SemiBold.ttf", import.meta.url),
-};
-
-/** Fetchable font asset URLs for the browser (hashed Vite assets in production builds). */
-export const FONT_URLS: Record<FontWeight, string> = {
-  get regular() {
-    return FONT_URL_OBJECTS.regular.href;
-  },
-  get semibold() {
-    return FONT_URL_OBJECTS.semibold.href;
-  },
+const FONT_FILE_NAMES: Record<FontWeight, string> = {
+  regular: "Inter-Regular.ttf",
+  semibold: "Inter-SemiBold.ttf",
 };
 
 type NodeFs = typeof import("node:fs");
@@ -41,12 +29,18 @@ function nodeFs(): NodeFs {
 
 export const FONT_FILES: Record<FontWeight, string> = {
   get regular() {
-    return filePath(FONT_URL_OBJECTS.regular);
+    return nodeFontPath("regular");
   },
   get semibold() {
-    return filePath(FONT_URL_OBJECTS.semibold);
+    return nodeFontPath("semibold");
   },
 };
+
+// Resolve disk paths lazily. Worker bundles evaluate this module at startup with an
+// import.meta.url that can't be used as a URL base, and only Node/Cloud read from disk.
+function nodeFontPath(weight: FontWeight): string {
+  return filePath(new URL(`../files/${FONT_FILE_NAMES[weight]}`, import.meta.url));
+}
 
 function filePath(url: URL): string {
   const pathname = decodeURIComponent(url.pathname);
@@ -67,12 +61,8 @@ export function provideFonts(bytes: Record<FontWeight, ArrayBuffer>): void {
 export function fontBytes(weight: FontWeight): ArrayBuffer {
   const given = provided.get(weight);
   if (given) return given;
-  const bytes = nodeFs().readFileSync(filePath(fontUrl(weight)));
+  const bytes = nodeFs().readFileSync(nodeFontPath(weight));
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-}
-
-function fontUrl(weight: FontWeight): URL {
-  return FONT_URL_OBJECTS[weight];
 }
 
 function font(weight: FontWeight): Font {
