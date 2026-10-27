@@ -1,12 +1,12 @@
 # V1 operations evidence — 26 October 2026
 
-Managed publishing remains feature-gated. Migration `0014_delivery_cleanup.sql` must be applied before deploying the Worker revision that schedules delivery cleanup. Keep the existing production variables and feature flags unchanged during that deployment. Current production Worker: `0f516c3c-5c79-451f-80c6-34286917b63c`; deployed source commit is `42e7562`; previous active version before this deploy was Secret Change `2ed57196-b293-4827-912b-d8690d051629` (code `f0e099d`), and the older source deploy `4531813f-60e3-4aaf-a7eb-31083946ccf6` (source `f0e099d`) predates it. Rollback Worker `dfb3cafa-b56b-44a9-9f59-b1e4d7c7ded8` (source `9327126`) remains available. The Free-plan rendering redesign (browser-local web render, revision-bound scenes in R2 for saves over 40 nodes, scene-backed viewer/snapshot, Queue skip over 40, bounded stale-scene cleanup, public render limit of 40 nodes or 48 edges) ships with this revision; managed publishing itself remains off.
+Managed publishing remains feature-gated. Migration `0014_delivery_cleanup.sql` must be applied before deploying the Worker revision that schedules delivery cleanup. Keep the existing production variables and feature flags unchanged during that deployment. Current production Worker: `d5f9fcc6-51ee-4a8e-96dc-73b9113bbea9`; deployed source commit is `ba27787`; previous active version before this deploy was source deploy `0f516c3c-5c79-451f-80c6-34286917b63c` (source `42e7562`), and the Secret Change `2ed57196-b293-4827-912b-d8690d051629` (code `f0e099d`) and older source deploy `4531813f-60e3-4aaf-a7eb-31083946ccf6` (source `f0e099d`) predate it. Rollback Worker `dfb3cafa-b56b-44a9-9f59-b1e4d7c7ded8` (source `9327126`) remains available. The Free-plan rendering redesign (browser-local web render, revision-bound scenes in R2 for saves over 40 nodes, scene-backed viewer/snapshot, Queue skip over 40, bounded stale-scene cleanup, public render limit of 40 nodes or 48 edges) ships with this revision; managed publishing itself remains off. Cloud viewer cache identity now includes the current client-scene digest via R2 HEAD, preventing stale SVG when a same-revision scene is replaced; no-head legacy/test binding fallback uses get metadata; HEAD errors fail closed.
 
 ## Production smoke (2026-10-26)
 
 - `/api/health` returned 200 using a browser user agent.
 - `/api/me` reported `cloud:true`, `google:true`, `user:null`, `v1:false`, `layoutOptimizer:false`.
-- A public valid 100-node/120-edge `/api/render` request returned 422 under the Free-plan limit.
+- A public 100-node `/api/render` request returned 422 on the second bounded probe after one connection reset.
 - The five-minute cleanup trigger is present.
 - Large saved render/view/snapshot was not exercised on production; the redesign is locally integration-tested only.
 
@@ -15,6 +15,7 @@ Managed publishing remains feature-gated. Migration `0014_delivery_cleanup.sql` 
 - Web rendering is browser-local.
 - Saves over 40 nodes upload a revision-bound, validated scene to R2 by an authorized writer.
 - Cloud viewer and snapshot read from the stored scene.
+- Cloud viewer cache identity includes the current client-scene digest via R2 HEAD; no-head legacy/test binding fallback uses get metadata; HEAD errors fail closed.
 - Queue processing skips diagrams over 40 nodes.
 - Stale-scene cleanup is bounded and runs after a successful scene upload, not on the five-minute cron.
 - Public `/api/render` rejects requests over 40 nodes or 48 edges with 422.
