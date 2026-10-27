@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import opentype, { type Font, type Glyph } from "opentype.js";
 
 export type FontWeight = "regular" | "semibold";
@@ -8,20 +6,53 @@ export const FONT_FAMILY = "Inter";
 export const FONT_STACK = "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif";
 export const CSS_WEIGHT: Record<FontWeight, number> = { regular: 400, semibold: 600 };
 
-const FONT_FILE_NAMES: Record<FontWeight, string> = { regular: "Inter-Regular.ttf", semibold: "Inter-SemiBold.ttf" };
+// Static relative URLs so Vite rewrites them to bundled asset URLs in the browser;
+// in Node ESM they resolve to file:// URLs next to this module.
+const FONT_URL_OBJECTS: Record<FontWeight, URL> = {
+  regular: new URL("../files/Inter-Regular.ttf", import.meta.url),
+  semibold: new URL("../files/Inter-SemiBold.ttf", import.meta.url),
+};
 
-function fontPath(weight: FontWeight): string {
-  return fileURLToPath(new URL(`../files/${FONT_FILE_NAMES[weight]}`, import.meta.url).href);
+/** Fetchable font asset URLs for the browser (hashed Vite assets in production builds). */
+export const FONT_URLS: Record<FontWeight, string> = {
+  get regular() {
+    return FONT_URL_OBJECTS.regular.href;
+  },
+  get semibold() {
+    return FONT_URL_OBJECTS.semibold.href;
+  },
+};
+
+type NodeFs = typeof import("node:fs");
+
+let fsCache: NodeFs | undefined;
+
+function nodeFs(): NodeFs {
+  if (!fsCache) {
+    const found = (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process
+      ?.getBuiltinModule?.("node:fs") as NodeFs | undefined;
+    if (!found) {
+      throw new Error("@dg/fonts needs provideFonts() with font bytes before measuring text in the browser");
+    }
+    fsCache = found;
+  }
+  return fsCache;
 }
 
 export const FONT_FILES: Record<FontWeight, string> = {
   get regular() {
-    return fontPath("regular");
+    return filePath(FONT_URL_OBJECTS.regular);
   },
   get semibold() {
-    return fontPath("semibold");
+    return filePath(FONT_URL_OBJECTS.semibold);
   },
 };
+
+function filePath(url: URL): string {
+  const pathname = decodeURIComponent(url.pathname);
+  const onWindows = (globalThis as { process?: { platform?: string } }).process?.platform === "win32";
+  return onWindows && /^\/[A-Za-z]:/.test(pathname) ? pathname.slice(1) : pathname;
+}
 
 const provided = new Map<FontWeight, ArrayBuffer>();
 const loaded = new Map<FontWeight, Font>();
@@ -36,8 +67,12 @@ export function provideFonts(bytes: Record<FontWeight, ArrayBuffer>): void {
 export function fontBytes(weight: FontWeight): ArrayBuffer {
   const given = provided.get(weight);
   if (given) return given;
-  const bytes = readFileSync(FONT_FILES[weight]);
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const bytes = nodeFs().readFileSync(filePath(fontUrl(weight)));
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+}
+
+function fontUrl(weight: FontWeight): URL {
+  return FONT_URL_OBJECTS[weight];
 }
 
 function font(weight: FontWeight): Font {

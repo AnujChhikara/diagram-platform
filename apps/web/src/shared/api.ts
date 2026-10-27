@@ -43,6 +43,26 @@ export class ApiError extends Error {
   constructor(message: string, readonly status?: number) { super(message); }
 }
 
+const isBrowser = typeof window !== "undefined";
+
+let browserFonts: Promise<void> | undefined;
+
+// Node/Cloud fonts come from disk via @dg/fonts; the browser bundle has no Node builtins,
+// so fetch the bundled TTF assets and hand the bytes to @dg/fonts before any render measures text.
+function provisionBrowserFonts(): Promise<void> {
+  if (!isBrowser) return Promise.resolve();
+  browserFonts ??= Promise.all(
+    (Object.keys(FONT_URLS) as FontWeight[]).map(async (weight) => {
+      const response = await fetch(FONT_URLS[weight]);
+      if (!response.ok) throw new ApiError(`font asset unavailable (${response.status})`);
+      return [weight, await response.arrayBuffer()] as const;
+    }),
+  ).then((entries) => {
+    provideFonts(Object.fromEntries(entries) as Record<FontWeight, ArrayBuffer>);
+  });
+  return browserFonts;
+}
+
 async function post(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
   const init: RequestInit = {
     method: "POST",
@@ -58,6 +78,8 @@ async function post(path: string, body: unknown, signal?: AbortSignal): Promise<
   return response;
 }
 
+import { FONT_URLS, provideFonts, type FontWeight } from "@dg/fonts";
+
 export async function renderDiagram(
   files: Files,
   entry: string,
@@ -71,7 +93,10 @@ export async function renderDiagram(
     throw new DOMException('The operation was aborted', 'AbortError');
   }
 
-  const { render } = await import('@dg/api');
+  const [{ render }] = await Promise.all([
+    import('@dg/api'),
+    provisionBrowserFonts(),
+  ]);
 
   if (signal?.aborted) {
     throw new DOMException('The operation was aborted', 'AbortError');

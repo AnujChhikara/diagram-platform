@@ -172,6 +172,9 @@ importers:
       '@dg/export':
         specifier: workspace:*
         version: link:../../packages/export
+      '@dg/fonts':
+        specifier: workspace:*
+        version: link:../../packages/fonts
       '@dg/model':
         specifier: workspace:*
         version: link:../../packages/model
