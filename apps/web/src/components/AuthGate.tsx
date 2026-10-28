@@ -2,6 +2,7 @@ import { RouteSkeleton } from "./Loading.tsx";
 import { Fragment, type ReactNode } from "react";
 import { useRetrySession, useSessionState } from "../app/session.ts";
 import { signInUrl } from "../shared/session.ts";
+import { markSignInStarted } from "../shared/journey.ts";
 import type { Account } from "../shared/cloud.ts";
 
 export type GateProps = {
@@ -67,7 +68,7 @@ export function AuthGate({ children, pending, local, signedOut, allowLocal = fal
             <p className="gate-lead m-0 text-[var(--text-muted)] leading-[1.55]">Your diagrams are saved to your account, with their history and share links.</p>
           </>
         )}
-        <a className="btn btn-primary" href={signInUrl()}>
+        <a className="btn btn-primary" href={signInUrl()} onClick={markSignInStarted}>
           Sign in with Google
         </a>
       </div></main>

@@ -1,5 +1,6 @@
 import { usePageMeta } from "../../app/meta.ts";
 import { AppLink } from "../../components/AppLink.tsx";
+import { AnalyticsChoice } from "../../components/AnalyticsChoice.tsx";
 
 export function PrivacyPage() {
   usePageMeta(
@@ -15,7 +16,7 @@ export function PrivacyPage() {
             Privacy
           </p>
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">Privacy Notice</h1>
-          <p className="text-sm text-[var(--text-muted)]">Last updated: October 26, 2026</p>
+          <p className="text-sm text-[var(--text-muted)]">Last updated: October 27, 2026</p>
         </header>
 
         <section className="space-y-3">
@@ -35,6 +36,7 @@ export function PrivacyPage() {
             <li><strong className="text-[var(--text)]">Google OAuth identity:</strong> Email address, display name, profile photo, and unique Google account identifier when you authenticate.</li>
             <li><strong className="text-[var(--text)]">Diagram data:</strong> Saved diagram source code, files, version histories, and sharing configurations.</li>
             <li><strong className="text-[var(--text)]">Account usage &amp; sessions:</strong> Usage records, quota allowances, active sessions, and team memberships where applicable.</li>
+            <li><strong className="text-[var(--text)]">Product analytics (only if you allow them):</strong> A small set of PostHog events describing the journey through the app — which page is open, and milestones like opening the editor, signing in, creating, saving, failing to save or exporting a diagram, and setting an agent up. Event values are generic labels only (page names, diagram kinds, file formats, failure reasons, setup steps). Every event carries pseudonymous identifiers only — a random per-browser id and, while signed in, your opaque dg account id — and the choice to allow or decline is itself stored in this browser.</li>
           </ul>
         </section>
 
@@ -53,9 +55,20 @@ export function PrivacyPage() {
         </section>
 
         <section className="space-y-3">
+          <h2 className="text-xl font-semibold tracking-tight">Product Analytics (Your Choice)</h2>
+          <p>
+            dg sends product analytics through PostHog <strong className="text-[var(--text)]">only if you answer Allow below or in the on-screen prompt</strong>. Decline means nothing is tracked, exactly as today. Events are minimal and pre-bounded: <code>dg_page_view</code> carries only a generic page name (<code>home</code>, <code>editor</code>, <code>docs</code>…); shared pages, embedded viewers and anything containing a token or an identifier are excluded. <code>dg_diagram_created</code>, <code>dg_diagram_saved</code> and <code>dg_diagram_save_failed</code> carry a diagram kind (for example <code>architecture</code>) or a save-failure reason (<code>auth</code>, <code>conflict</code>, <code>rate_limited</code>…). <code>dg_export_started</code>, <code>…succeeded</code> and <code>…failed</code> carry a file format. <code>dg_sign_in_started</code>, <code>dg_sign_in_succeeded</code>, <code>dg_editor_opened</code> and <code>dg_agent_setup</code> carry no detail at all, or one bounded milestone such as <code>token_created</code>. Every event is tagged only with pseudonymous identifiers: a random id PostHog generates and keeps in this browser to tell this browser from others, and, while you are signed in, your opaque dg account id — so the two can be linked. Your email, name, Google identity and any real-world detail never enter the analytics stream.
+          </p>
+          <p>
+            Never collected: diagram text or titles, file names, raw URLs or query strings, share or access tokens, emails or any information extracted from diagram content, and raw error messages. Keystrokes are never sent; "saved" is recorded only when the server confirmed the write. You can change this choice below at any time; when you decline, the choice only affects this browser, and your account data is unaffected.
+          </p>
+          <AnalyticsChoice />
+        </section>
+
+        <section className="space-y-3">
           <h2 className="text-xl font-semibold tracking-tight">Local Storage &amp; Cookies</h2>
           <p>
-            Browser local storage is utilized to persist interface preferences and active editor states. Session cookies help to keep your session authenticated.
+            Browser local storage is utilized to persist interface preferences and active editor states, together with your product analytics consent choice. Session cookies help to keep your session authenticated.
           </p>
         </section>
 

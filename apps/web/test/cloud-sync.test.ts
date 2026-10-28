@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CloudSync, type RemoteDiagram, type SyncState } from "../src/shared/cloud.ts";
 
+/** Stand-in for the analytics core so creation/failure events are verifiable. */
+const analytics = vi.hoisted(() => ({ captured: [] as Array<{ event: string; props?: Record<string, string | number | boolean> }> }));
+vi.mock("../src/shared/analytics.ts", () => ({
+  captureAnalytics: (event: string, props?: Record<string, string | number | boolean>) => {
+    analytics.captured.push(props === undefined ? { event } : { event, props });
+  },
+}));
+
 type Call = { method: string; path: string; body?: Record<string, unknown> };
 
 function diagram(name: string, id: string, version = 1): RemoteDiagram {
@@ -21,7 +29,55 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  analytics.captured.length = 0;
+});
+
+describe("cloud sync creation tracking", () => {
+  it("fires dg_diagram_created once, on the confirmed createRemote result", async () => {
+    const calls = fakeServer((call) => (call.method === "POST" ? json(diagram(String(call.body!.name), "new-id"), 201) : json(diagram("a.dg", "a-id", 2))));
+    const sync = new CloudSync(undefined, { diagrams: [diagram("a.dg", "a-id")], sources: { "a.dg": "flow" } }, () => undefined, vi.fn());
+    sync.schedule({ "a.dg": "flow\n# edited", "new.dg": 'sequence "Login"\n' });
+    await sync.flush();
+    expect(calls.some((call) => call.method === "POST" && call.body?.name === "new.dg")).toBe(true);
+    expect(analytics.captured.filter((event) => event.event === "dg_diagram_created")).toEqual([{ event: "dg_diagram_created", props: { kind: "sequence" } }]);
+    // Re-flushing unchanged files must not repeat the event.
+    await sync.flush();
+    expect(analytics.captured.filter((event) => event.event === "dg_diagram_created")).toHaveLength(1);
+    // A later PUT save of an existing file never counts as a creation.
+    analytics.captured.length = 0;
+    sync.schedule({ "a.dg": "flow\n# more" });
+    await sync.flush();
+    expect(analytics.captured.some((event) => event.event === "dg_diagram_created")).toBe(false);
+    sync.dispose();
+  });
+
+  it("does not fire a creation event when the kind is unknown, and still tracks the save", async () => {
+    const calls = fakeServer((call) => (call.method === "POST" ? json(diagram(String(call.body!.name), "new-id"), 201) : json(diagram("a.dg", "a-id", 2))));
+    const sync = new CloudSync(undefined, { diagrams: [diagram("a.dg", "a-id")], sources: { "a.dg": "flow" } }, () => undefined, vi.fn());
+    sync.schedule({ "a.dg": "flow\n# edited", "draft.dg": "# only a comment, no header\n" });
+    await sync.flush();
+    expect(calls.some((call) => call.method === "POST" && call.body?.name === "draft.dg")).toBe(true);
+    // The headerless draft is created and saved, but an unknown kind never
+    // fires dg_diagram_created or joins the save event: only the known-kind
+    // flow edit does.
+    expect(analytics.captured.filter((event) => event.event === "dg_diagram_created")).toEqual([]);
+    expect(analytics.captured).toEqual([{ event: "dg_diagram_saved", props: { kind: "flow" } }]);
+    sync.dispose();
+  });
+
+  it("does not fire a creation event when the create fails, and records the failure reason", async () => {
+    fakeServer(() => json({ error: "Daily new diagram allowance exhausted" }, 402));
+    const sync = new CloudSync(undefined, { diagrams: [], sources: {} }, () => undefined, vi.fn());
+    sync.schedule({ "new.dg": "flow\n" });
+    await sync.flush();
+    expect(analytics.captured.some((event) => event.event === "dg_diagram_created")).toBe(false);
+    expect(analytics.captured.some((event) => event.event === "dg_diagram_save_failed" && event.props?.reason === "allowance")).toBe(true);
+    expect(sync.idOf("new.dg")).toBeUndefined();
+    sync.dispose();
+  });
+});
 
 describe("cloud sync", () => {
   it("creates new files, saves changed ones and deletes removed ones", async () => {

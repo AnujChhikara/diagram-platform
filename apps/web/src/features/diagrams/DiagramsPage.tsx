@@ -20,8 +20,9 @@ import {
 } from "../../shared/cloud.ts";
 import { confirmDialog, promptDialog } from "../../shared/confirm.ts";
 import { shareDialog } from "../../shared/share-dialog.ts";
-import { exactTime, timeAgo } from "../../shared/time.ts";
+import { trackDiagramCreated } from "../../shared/journey.ts";
 import { readStorage, toast, writeStorage } from "../../shared/ui.ts";
+import { exactTime, timeAgo } from "../../shared/time.ts";
 import { keys } from "../../app/keys.ts";
 import { AppLink } from "../../components/AppLink.tsx";
 import { AuthGate } from "../../components/AuthGate.tsx";
@@ -165,10 +166,11 @@ function Diagrams({ userId }: { userId: string }) {
       const { source } = await readRemote(diagram.id);
       const name = copyName(diagram.name, new Set(diagrams.map((item) => item.name)));
       await createRemote(name, source, space || undefined);
-      return name;
+      return { name, kind: diagram.kind };
     },
-    onSuccess: (name) => {
+    onSuccess: ({ name, kind }) => {
       invalidate();
+      trackDiagramCreated(kind);
       toast(`Made ${name}`);
     },
     onError: (error: unknown) => toast(error instanceof Error ? error.message : "Could not duplicate", "error"),

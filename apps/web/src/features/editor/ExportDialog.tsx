@@ -6,6 +6,7 @@ import type { Diagnostic, Files } from "../../shared/api.ts";
 import { keys } from "../../app/keys.ts";
 import { optimizeDraft, type OptimizeContentBox, type OptimizeDirection, type OptimizePlacement, type OptimizeProposal } from "../../shared/optimize-api.ts";
 import { requestExportFile, requestExportPreview, type PresetExportPayload } from "./export-client.ts";
+import { trackExportFailed, trackExportStarted, trackExportSucceeded } from "../../shared/journey.ts";
 
 export type ExportSnapshot = {
   id: string;
@@ -298,6 +299,8 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
     downloadController.current = controller;
     setDownloading(true);
     setDownloadError("");
+    trackExportStarted(selectedFormat);
+    let delivery: "succeeded" | undefined;
     try {
       const result = await requestExportFile(payload, `${sourceName(snapshot.entry)}.${extension(selectedFormat)}`, controller.signal);
       if (controller.signal.aborted || !dialogRef.current?.open) return;
@@ -310,6 +313,7 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
       document.body.append(anchor);
       anchor.click();
       anchor.remove();
+      delivery = "succeeded";
       const timer = window.setTimeout(() => {
         URL.revokeObjectURL(url);
         activeUrls.current.delete(url);
@@ -317,8 +321,12 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
       }, 1000);
       revokeTimers.current.add(timer);
     } catch (error) {
-      if (!controller.signal.aborted) setDownloadError(error instanceof Error ? error.message : "Could not download this export.");
+      if (!controller.signal.aborted) {
+        setDownloadError(error instanceof Error ? error.message : "Could not download this export.");
+        trackExportFailed(selectedFormat);
+      }
     } finally {
+      if (delivery !== undefined) trackExportSucceeded(selectedFormat);
       if (downloadController.current === controller) {
         downloadController.current = undefined;
         setDownloading(false);

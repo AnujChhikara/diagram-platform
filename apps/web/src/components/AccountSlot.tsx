@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { signInUrl } from "../shared/session.ts";
 import { toggleScheme } from "../shared/theme.ts";
+import { markSignInStarted } from "../shared/journey.ts";
 import { useScheme } from "../app/use-scheme.ts";
 import { useRetrySession, useSessionState, useSignOut } from "../app/session.ts";
 import { toast } from "../shared/ui.ts";
@@ -262,7 +263,10 @@ export function AccountSlot() {
                 <a
                   className="btn btn-primary account-signin flex items-center justify-center w-full min-h-[44px] px-3 text-[13.5px] font-medium no-underline rounded-[var(--radius-sm)]"
                   href={signInUrl()}
-                  onClick={closePopover}
+                  onClick={() => {
+                    closePopover();
+                    markSignInStarted();
+                  }}
                 >
                   Sign in
                 </a>

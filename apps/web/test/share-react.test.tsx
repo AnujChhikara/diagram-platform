@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Link, MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { SharePage } from "../src/features/share/SharePage.tsx";
@@ -12,6 +12,8 @@ import { toast } from "../src/shared/ui.ts";
 let session: SessionState = { status: "signed-in", user: { id: "a", email: "a@example.test", name: "A", avatarUrl: null }, google: true };
 vi.mock("../src/app/session.ts", () => ({ useSessionState: () => session }));
 vi.mock("../src/shared/cloud.ts", () => ({ sharedDiagram: vi.fn(), copyShared: vi.fn() }));
+vi.mock("../src/shared/journey.ts", () => ({ trackDiagramCreated: vi.fn() }));
+import { trackDiagramCreated } from "../src/shared/journey.ts";
 vi.mock("../src/shared/ui.ts", () => ({ toast: vi.fn() }));
 vi.mock("../src/shared/dg-language.ts", () => ({ highlightToHtml: (source: string) => source }));
 const info: cloud.SharedDiagram = { name: "one.dg", title: "One", kind: "flow", updatedAt: 1, source: "flow", owned: false, image: "/s/first.svg", png: "/s/first.png" };
@@ -28,6 +30,18 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 describe("shared diagrams", () => {
+  it("tracks diagram created with the kind bound when the copy started, not the later cache state", async () => {
+    let reply: (value: { name: string }) => void = () => undefined;
+    vi.mocked(cloud.copyShared).mockReturnValue(new Promise((resolve) => { reply = resolve; }));
+    const page = mount("/s/first");
+    fireEvent.click(await screen.findByRole("button", { name: "Make a copy" }));
+    await waitFor(() => expect(cloud.copyShared).toHaveBeenCalledWith("first"));
+    // The shared cache refreshes to a different kind while the copy is in flight.
+    await act(async () => { page.client.setQueryData(keys.shared("first", "a"), { ...info, kind: "sequence" }); });
+    await act(async () => { reply({ name: "one-copy.dg" }); });
+    await waitFor(() => expect(trackDiagramCreated).toHaveBeenCalledWith("flow"));
+    expect(trackDiagramCreated).toHaveBeenCalledTimes(1);
+  });
   it("lets a failed automatic copy retry from the button", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("<svg viewBox='0 0 10 10'></svg>", { headers: { "content-type": "image/svg+xml" } })));
     vi.mocked(cloud.copyShared).mockRejectedValueOnce(new Error("Try again"));

@@ -1,4 +1,5 @@
 import type { Files } from "./api.ts";
+import { diagramKind, saveFailureReason, trackDiagramCreated, trackDiagramSaved, trackSaveFailure } from "./journey.ts";
 
 export type Account = { id: string; email: string; name: string | null; avatarUrl: string | null };
 
@@ -248,6 +249,7 @@ export class CloudSync {
 
   private async push(files: Files): Promise<void> {
     let mayRetry = true;
+    const writtenSources: string[] = [];
     try {
       for (const [name, source] of Object.entries(files)) {
         this.assertActive();
@@ -258,12 +260,18 @@ export class CloudSync {
           const created = await createRemote(name, source, this.space, this.controller.signal);
           this.assertActive();
           mayRetry = true;
+          writtenSources.push(source);
           this.remote.set(name, { id: created.id, version: created.version, revision: created.revision, source, shared: false });
+          // A diagram counts as created only when the server confirmed the create, once per new file,
+          // and only for a known kind — an unknown header produces no event.
+          const kind = diagramKind(source);
+          if (kind !== null) trackDiagramCreated(kind);
         } else if (known.source !== source) {
           const checkpoint = this.checkpoints.has(name);
           const saved = await call<RemoteDiagram>(`/api/diagrams/${known.id}`, { method: "PUT", signal: this.controller.signal, body: JSON.stringify({ source, version: known.version, revision: known.revision, checkpoint }) });
           this.assertActive();
           this.checkpoints.delete(name);
+          writtenSources.push(source);
           this.remote.set(name, { ...known, version: saved.version, revision: saved.revision, source });
         }
       }
@@ -288,9 +296,15 @@ export class CloudSync {
         await call(`/api/diagrams/${known.id}/client-scene`, { method: "POST", signal: this.controller.signal, body: JSON.stringify({ revision: known.revision, scene }) });
         this.assertActive();
       }
-      if (!this.disposed) this.onState("saved");
+      if (!this.disposed) {
+        for (const kind of new Set(writtenSources.map((source) => diagramKind(source)).filter((kind): kind is string => kind !== null))) {
+          trackDiagramSaved(kind);
+        }
+        this.onState("saved");
+      }
     } catch (error) {
       if (this.disposed) return;
+      trackSaveFailure(saveFailureReason(error));
       if (error instanceof CloudError && error.status === 409 && error.message.includes("changed somewhere else")) {
         this.onState("error", error.message);
         this.onConflict();

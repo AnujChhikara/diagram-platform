@@ -10,6 +10,7 @@ import { toast } from "../../shared/ui.ts";
 import { keys } from "../../app/keys.ts";
 import { useSessionState } from "../../app/session.ts";
 import { usePageMeta } from "../../app/meta.ts";
+import { markSignInStarted, trackAgentSetup } from "../../shared/journey.ts";
 import { MCP_URL, TOKEN_PLACEHOLDER, remoteClients, type Client } from "./clients.ts";
 
 function TokenPanel({ userId, onToken }: { userId: string; onToken: (token: string) => void }) {
@@ -18,6 +19,7 @@ function TokenPanel({ userId, onToken }: { userId: string; onToken: (token: stri
   const create = useMutation({
     mutationFn: (name: string) => createToken(name),
     onSuccess: (made) => {
+      trackAgentSetup("token_created");
       setFreshToken(made.token);
       onToken(made.token);
       void tokens.refetch();
@@ -174,6 +176,7 @@ function AgentsContent() {
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(MCP_URL);
+                    trackAgentSetup("server_url_copied");
                     toast("Copied");
                   } catch {
                     toast("Could not copy; select the text instead", "error");
@@ -323,7 +326,7 @@ function AgentsContent() {
               ) : (
                 <div className="token-panel grid grid-cols-[minmax(0,1fr)] gap-[14px] mb-5 p-5 border border-[var(--border)] rounded-[var(--radius-lg)] bg-[var(--surface)] min-w-0">
                   <p className="text-[var(--text-muted)]">Sign in to create an access token for your agents.</p>
-                  <a className="btn btn-primary justify-self-start" href={`/auth/google?return=${encodeURIComponent("/agents")}`}>
+                  <a className="btn btn-primary justify-self-start" href={`/auth/google?return=${encodeURIComponent("/agents")}`} onClick={markSignInStarted}>
                     Sign in
                   </a>
                 </div>
@@ -378,6 +381,7 @@ function AgentsContent() {
                           onClick={async () => {
                             try {
                               await navigator.clipboard.writeText(snippet.code);
+                              trackAgentSetup("instructions_copied");
                               toast("Copied");
                             } catch {
                               toast("Could not copy; select the text instead", "error");

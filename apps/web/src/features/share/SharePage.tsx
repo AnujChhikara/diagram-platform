@@ -8,6 +8,7 @@ import { copyShared, sharedDiagram, type SharedDiagram } from "../../shared/clou
 import { highlightToHtml } from "../../shared/dg-language.ts";
 import { exactTime, timeAgo } from "../../shared/time.ts";
 import { toast } from "../../shared/ui.ts";
+import { trackDiagramCreated } from "../../shared/journey.ts";
 import { AppLink } from "../../components/AppLink.tsx";
 import { usePageMeta } from "../../app/meta.ts";
 import { ANONYMOUS, keys } from "../../app/keys.ts";
@@ -80,9 +81,13 @@ function SharedView() {
     retry: false,
   });
 
-  const copy = useMutation({
+  const copy = useMutation<{ name: string }, unknown, string>({
     mutationFn: () => snapshot ? copyShared(token, snapshot) : copyShared(token),
-    onSuccess: ({ name }) => {
+    onSuccess: ({ name }, kind) => {
+      // The kind is bound to the mutation, resolved when the copy started —
+      // the `shared` query cache may have refreshed (or gone stale) by the
+      // time the copy resolves, so it must not be read here.
+      trackDiagramCreated(kind);
       if (session.status === "signed-in") void queryClient.invalidateQueries({ queryKey: keys.private.forUser(session.user.id) });
       if (mounted.current) navigate(`/editor?space=&file=${encodeURIComponent(name)}`);
     },
@@ -118,7 +123,7 @@ function SharedView() {
     const next = new URLSearchParams(params);
     next.delete("copy");
     setParams(next, { replace: true });
-    copy.mutate();
+    copy.mutate(shared.data!.kind);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shared.status, session.status, params, setParams, token]);
 
@@ -181,7 +186,7 @@ function SharedView() {
               {snapshot ? "Open latest in editor" : "Open in editor"}
             </AppLink>
           ) : (
-            <button className="btn btn-primary share-copy" type="button" disabled={copy.isPending || copy.isSuccess || session.status === "pending" || session.status === "error"} onClick={() => copy.mutate()}>
+            <button className="btn btn-primary share-copy" type="button" disabled={copy.isPending || copy.isSuccess || session.status === "pending" || session.status === "error"} onClick={() => copy.mutate(info.kind)}>
               <span className="share-copy-label">{copy.isPending ? "Copying…" : copy.isSuccess ? "Copied" : "Make a copy"}</span>
             </button>
           )}

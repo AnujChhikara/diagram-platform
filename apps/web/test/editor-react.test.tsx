@@ -10,8 +10,9 @@ import { findPreset, resolvePreset } from "@dg/core/presets";
 import { EditorPage } from "../src/features/editor/EditorPage.tsx";
 import * as api from "../src/shared/api.ts";
 import * as cloud from "../src/shared/cloud.ts";
+import * as ui from "../src/shared/ui.ts";
 
-const auth = vi.hoisted(() => ({ id: "", session: { status: "local" as string, user: undefined as { id: string } | undefined, v1: undefined as boolean | undefined }, disposals: vi.fn(), schedule: vi.fn(), disconnect: vi.fn() }));
+const auth = vi.hoisted(() => ({ id: "", session: { status: "local" as string, user: undefined as { id: string } | undefined, v1: undefined as boolean | undefined }, disposals: vi.fn(), schedule: vi.fn(), flush: vi.fn(async () => {}), disconnect: vi.fn() }));
 vi.mock("../src/components/AuthGate.tsx", () => ({ AuthGate: ({ children }: { children: (user: { id: string }) => React.ReactNode }) => children({ id: auth.id }) }));
 vi.mock("../src/app/session.ts", () => ({ useSessionState: () => auth.session }));
 vi.mock("../src/shared/api.ts", async (original) => ({ ...await original<typeof api>(), loadExamples: vi.fn(), renderDiagram: vi.fn() }));
@@ -19,9 +20,9 @@ vi.mock("../src/shared/cloud.ts", async (original) => ({
   ...await original<typeof cloud>(), listTeams: vi.fn(), listRemote: vi.fn(),
   CloudSync: class {
     schedule = auth.schedule;
+    flush = auth.flush;
     dispose = auth.disposals;
     isSaved = () => false;
-    flush = async () => {};
     idOf = () => undefined;
     isShared = () => false;
   },
@@ -301,6 +302,23 @@ describe("React workbench lifecycle", () => {
     expect(screen.queryByRole("button", { name: "Retry loading workspace" })).toBeNull();
   });
 
+  it("notifies when sharing the active diagram fails", async () => {
+    auth.id = "alice";
+    mount();
+    await screen.findByRole("button", { name: "one.dg" });
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-export="share"]')!);
+    expect(auth.flush).toHaveBeenCalled();
+    await waitFor(() => expect(ui.toast).toHaveBeenCalledWith("Save your latest changes before sharing. Your unsaved text is kept on this device.", "error"));
+  });
+
+  it("lets a rejected save flush escape sharing to the export error handler", async () => {
+    auth.id = "alice";
+    auth.flush.mockRejectedValueOnce(new api.ApiError("Sharing refused", 503));
+    mount();
+    await screen.findByRole("button", { name: "one.dg" });
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-export="share"]')!);
+    await waitFor(() => expect(ui.toast).toHaveBeenCalledWith("Sharing refused", "error"));
+  });
 });
 it('keeps a shaped workspace placeholder until cloud files arrive',async()=>{
  auth.id='loading-user';

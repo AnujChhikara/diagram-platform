@@ -7,6 +7,8 @@ import { Footer } from "../components/Footer.tsx";
 import { Notifications } from "../components/Notifications.tsx";
 import { paths } from "./paths.ts";
 import { useSessionReconciler } from "./session.ts";
+import { useJourney } from "./journey.ts";
+import { ConsentBanner } from "../components/ConsentBanner.tsx";
 
 const HomePage = lazy(() => import("../features/home/HomePage.tsx").then((m) => ({ default: m.HomePage })));
 const DocsPage = lazy(() => import("../features/docs/DocsPage.tsx").then((m) => ({ default: m.DocsPage })));
@@ -57,6 +59,7 @@ function ScrollToHash() {
 
 export function App() {
   useSessionReconciler();
+  useJourney();
   const location = useLocation();
   const embedded = /^\/embed\/[\w-]+$/.test(location.pathname) || /^\/p\/[\w-]{43}$/.test(location.pathname) || /^\/deliveries\/[0-9a-f-]{36}\/view$/.test(location.pathname);
   const showHeader = !embedded;
@@ -67,6 +70,7 @@ export function App() {
         Skip to content
       </a>
       {showHeader ? <Header /> : null}
+      {!embedded ? <ConsentBanner /> : null}
       <ScrollToHash />
       <PageBoundary key={location.pathname}>
       <Suspense fallback={<RouteSkeleton />}>

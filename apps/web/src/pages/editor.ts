@@ -41,6 +41,7 @@ import { exactTime, sizeLabel, timeAgo } from "../shared/time.ts";
 import { OPEN_IN_EDITOR_KEY, download, loadPolyfills, readStorage, toast, writeStorage } from "../shared/ui.ts";
 import type { ExportSnapshot } from "../features/editor/ExportDialog.tsx";
 import type { ExportApplyHandler, ExportApplyRequest, ExportApplyResult } from "../features/editor/ExportDialog.tsx";
+import { exportFormat, trackEditorOpened, trackExportFailed, trackExportStarted, trackExportSucceeded } from "../shared/journey.ts";
 
 const WORKSPACE_KEY = "dg:workspace";
 const CLOUD_ACTIVE_KEY = "dg:cloud-active";
@@ -977,14 +978,16 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     return workspace.active.replace(/\.dg$/, "").split("/").pop() || "diagram";
   }
 
-  async function copyForDocs(): Promise<void> {
-    const blob = pngDiagram(workspace.files, workspace.active, { theme: "light", docs: true });
+  async function copyForDocs(): Promise<boolean> {
     try {
+      const blob = pngDiagram(workspace.files, workspace.active, { theme: "light", docs: true });
       await lifetime.wait(navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]));
-      notify("Copied. Paste it into Google Docs.");
+      if (lifetime.active) notify("Copied. Paste it into Google Docs.");
+      return true;
     } catch (error) {
-      if (!lifetime.active) return;
+      if (!lifetime.active) return false;
       notify(error instanceof ApiError ? error.message : "Couldn't copy. Try Download PNG instead.", "error");
+      return false;
     }
   }
 
@@ -1019,53 +1022,85 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     return { ok: true };
   }
 
+  /**
+   * One quick export action, resolving to `true` only when a file or clipboard
+   * artifact was actually produced. Unsuccessful branches notify in the same
+   * words they always did and answer `false`, so the wrapper can tell a real
+   * outcome from an initiation without changing any message.
+   */
+  async function runQuickExport(kind: string): Promise<boolean> {
+    const name = stem();
+    if (kind === "docs") return await lifetime.wait(copyForDocs());
+    if (kind === "png" || kind === "png-dark") {
+      const theme = kind === "png" ? "light" : "dark";
+      download(await lifetime.wait(pngDiagram(workspace.files, workspace.active, { theme, scale: 2 })), `${name}${theme === "dark" ? ".dark" : ""}.png`);
+      return true;
+    }
+    if (kind === "jpeg" || kind === "pdf") {
+      download(await lifetime.wait(pngDiagram(workspace.files, workspace.active, { theme: "light", scale: 2, format: kind })), `${name}.${kind === "jpeg" ? "jpg" : "pdf"}`);
+      return true;
+    }
+    if (kind === "mermaid" || kind === "mermaid-file") {
+      const result = await lifetime.wait(mermaidExport(workspace.files, workspace.active));
+      if (!result.mermaid) {
+        notify("Fix the errors in the diagram first", "error");
+        return false;
+      }
+      if (kind === "mermaid") await lifetime.wait(navigator.clipboard.writeText(`\`\`\`mermaid\n${result.mermaid}\`\`\`\n`));
+      else download(new Blob([result.mermaid], { type: "text/plain" }), `${name}.mmd`);
+      const notes = result.warnings.length;
+      notify(`${kind === "mermaid" ? "Mermaid copied" : "Mermaid downloaded"}${notes ? ` (${notes} note${notes === 1 ? "" : "s"}: ${result.warnings[0]})` : ""}`);
+      return true;
+    }
+    if (kind === "source") {
+      download(new Blob([workspace.files[workspace.active] ?? ""], { type: "text/plain" }), `${name}.dg`);
+      return true;
+    }
+    const result = await lifetime.wait(renderDiagram(workspace.files, workspace.active, "auto", undefined, true, kind !== "copy-svg", true));
+    if (!result.svg) {
+      notify("Fix the errors in the diagram first", "error");
+      return false;
+    }
+    if (kind === "svg") {
+      download(new Blob([result.svg], { type: "image/svg+xml" }), `${name}.svg`);
+      return true;
+    }
+    if (kind === "copy-svg") {
+      await lifetime.wait(navigator.clipboard.writeText(result.svg));
+      notify("SVG markup copied");
+      return true;
+    }
+    if (kind === "markdown") {
+      await lifetime.wait(navigator.clipboard.writeText(`![${result.title ?? name}](diagrams/${name}.svg)\n`));
+      notify("Markdown copied. Commit the SVG to diagrams/.");
+      return true;
+    }
+    return false;
+  }
+
   async function exportAs(kind: string): Promise<void> {
     exportMenu.hidePopover();
-    const name = stem();
+    if (kind === "share" || kind === "unshare") {
+      try {
+        await lifetime.wait(shareActive(kind === "share"));
+      } catch (error) {
+        if (!lifetime.active) return;
+        notify(error instanceof ApiError ? error.message : "Export failed", "error");
+      }
+      return;
+    }
+    const format = exportFormat(kind);
+    if (format !== null) trackExportStarted(format);
     try {
-      if (kind === "docs") return await lifetime.wait(copyForDocs());
-      if (kind === "share" || kind === "unshare") return await lifetime.wait(shareActive(kind === "share"));
-      if (kind === "png" || kind === "png-dark") {
-        const theme = kind === "png" ? "light" : "dark";
-        download(await lifetime.wait(pngDiagram(workspace.files, workspace.active, { theme, scale: 2 })), `${name}${theme === "dark" ? ".dark" : ""}.png`);
-        return;
-      }
-      if (kind === "jpeg" || kind === "pdf") {
-        download(await lifetime.wait(pngDiagram(workspace.files, workspace.active, { theme: "light", scale: 2, format: kind })), `${name}.${kind === "jpeg" ? "jpg" : "pdf"}`);
-        return;
-      }
-      if (kind === "mermaid" || kind === "mermaid-file") {
-        const result = await lifetime.wait(mermaidExport(workspace.files, workspace.active));
-        if (!result.mermaid) {
-          notify("Fix the errors in the diagram first", "error");
-          return;
-        }
-        if (kind === "mermaid") await lifetime.wait(navigator.clipboard.writeText(`\`\`\`mermaid\n${result.mermaid}\`\`\`\n`));
-        else download(new Blob([result.mermaid], { type: "text/plain" }), `${name}.mmd`);
-        const notes = result.warnings.length;
-        notify(`${kind === "mermaid" ? "Mermaid copied" : "Mermaid downloaded"}${notes ? ` (${notes} note${notes === 1 ? "" : "s"}: ${result.warnings[0]})` : ""}`);
-        return;
-      }
-      if (kind === "source") {
-        download(new Blob([workspace.files[workspace.active] ?? ""], { type: "text/plain" }), `${name}.dg`);
-        return;
-      }
-      const result = await lifetime.wait(renderDiagram(workspace.files, workspace.active, "auto", undefined, true, kind !== "copy-svg", true));
-      if (!result.svg) {
-        notify("Fix the errors in the diagram first", "error");
-        return;
-      }
-      if (kind === "svg") download(new Blob([result.svg], { type: "image/svg+xml" }), `${name}.svg`);
-      if (kind === "copy-svg") {
-        await lifetime.wait(navigator.clipboard.writeText(result.svg));
-        notify("SVG markup copied");
-      }
-      if (kind === "markdown") {
-        await lifetime.wait(navigator.clipboard.writeText(`![${result.title ?? name}](diagrams/${name}.svg)\n`));
-        notify("Markdown copied. Commit the SVG to diagrams/.");
+      const produced = await lifetime.wait(runQuickExport(kind));
+      if (!lifetime.active) return;
+      if (format !== null) {
+        if (produced) trackExportSucceeded(format);
+        else trackExportFailed(format);
       }
     } catch (error) {
       if (!lifetime.active) return;
+      if (format !== null) trackExportFailed(format);
       notify(error instanceof ApiError ? error.message : "Export failed", "error");
     }
   }
@@ -1352,7 +1387,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     });
     listen($(".version-restore"), "click", () => restoreVersion());
     listen($(".reset-examples"), "click", () => ignore(resetExamples()));
-    listen($(".copy-docs"), "click", () => ignore(copyForDocs()));
+    listen($(".copy-docs"), "click", () => ignore(exportAs("docs")));
     listen($(".zoom-in"), "click", () => stepZoom(1));
     listen($(".zoom-out"), "click", () => stepZoom(-1));
     listen(zoomLabel, "click", () => {
@@ -1398,6 +1433,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     takeUrlRequest();
     saveWorkspace();
     openFile(workspace.active);
+    trackEditorOpened();
   }
 
   const ready = start().catch((error: unknown) => {
