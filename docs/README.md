@@ -21,6 +21,7 @@ dg turns a few lines of text into a clean diagram, and puts it wherever your doc
 
 - [How dg works](architecture.md): the pipeline, the packages, adding a kind.
 - [Contributing](contributing.md): setup, checks, style.
+- [CI/CD](ci-cd.md): checks on pull requests, production deploy pipeline and safeguards.
 - [Product analytics](product/analytics-events.md): the opt-in events, their bounded props and the consent gate.
 - [TODO](TODO.md): what is planned, shelved or known to be missing.
 - [Specs](specs/2026-10-22-diagram-platform/): the original spec, plan and tasks.
