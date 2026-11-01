@@ -26,30 +26,29 @@ export function ConsentBanner() {
   };
 
   return (
-    <div className="consent-banner fixed inset-x-0 bottom-4 z-40 flex justify-center px-4 pointer-events-none motion-safe:animate-none">
+    <div className="consent-banner fixed bottom-0 right-0 z-40 w-full p-4 pb-[calc(16px+env(safe-area-inset-bottom))] pointer-events-none flex justify-end motion-safe:animate-none">
       <aside
-        className="consent-panel pointer-events-auto grid gap-3 justify-items-start w-[min(560px,calc(100%-32px))] p-6 border border-[var(--border)] rounded-[var(--radius-lg)] bg-[var(--surface)] shadow-[var(--shadow)]"
+        className="consent-panel pointer-events-auto flex flex-col gap-4 w-full max-w-[640px] p-6 border border-[var(--border)] rounded-[var(--radius-lg)] bg-[var(--surface)] shadow-[var(--shadow)] md:flex-row md:items-end md:justify-between"
         role="region"
         aria-label="Product analytics consent"
       >
-        <h2 className="m-0 text-[17px] font-semibold tracking-[-0.01em]">Help improve dg with small product analytics?</h2>
-        <p className="m-0 text-[color:var(--text-muted)] text-[13.5px] leading-[1.55]">
-          If you allow, dg sends PostHog page views (plain page names, never addresses, queries or file names) and milestone
-          events such as opened the editor, created, saved or exported a diagram, tagged with a generic kind, format or failure
-          reason. Every event is tagged only with pseudonymous identifiers: a random browser id PostHog generates for this
-          browser, and, once you sign in, your opaque dg account id — never your name, email or a real identity. No diagram
-          content, no personal details. Declining keeps today's behaviour: nothing is tracked.
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
-          <button className="btn btn-primary min-h-[44px] px-4" type="button" onClick={() => choose(true)}>
-            Allow analytics
-          </button>
-          <button className="btn min-h-[44px] px-4" type="button" onClick={() => choose(false)}>
-            Decline
-          </button>
+        <div className="grid gap-3 min-w-0">
+          <h2 className="m-0 text-[17px] font-semibold tracking-[-0.01em]">Help improve dg with optional product analytics?</h2>
+          <p className="m-0 text-[color:var(--text-muted)] text-[13.5px] leading-[1.55]">
+            Optional product analytics only: page views and diagram milestones, tagged with generic kinds. No diagram
+            content or personal details. Declining keeps everything untracked.
+          </p>
           <AppLink className="text-[var(--text-muted)] underline hover:text-[var(--text)]" href={paths.privacy}>
             Privacy notice
           </AppLink>
+        </div>
+        <div className="flex items-center justify-end gap-3 shrink-0">
+          <button className="btn min-h-[44px] px-4" type="button" onClick={() => choose(false)}>
+            Decline
+          </button>
+          <button className="btn btn-primary min-h-[44px] px-4" type="button" onClick={() => choose(true)}>
+            Allow analytics
+          </button>
         </div>
       </aside>
     </div>
