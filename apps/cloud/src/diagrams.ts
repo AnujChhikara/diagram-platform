@@ -7,6 +7,7 @@ import { randomToken } from "./crypto.ts";
 import type { Env, User } from "./env.ts";
 import { HttpError } from "./http.ts";
 import { workspaceStamp } from "./render-cache.ts";
+import { isAdmin } from "./auth.ts";
 import { requireRole, roleIn, type Need, type Role } from "./spaces.ts";
 
 export const MAX_SOURCE_BYTES = 256 * 1024;
@@ -243,9 +244,10 @@ export async function createDiagrams(env: Env, user: User, space: string, files:
     // Write immutable candidates first: storage failures never reach accounting.
     for (const row of rows) await env.BUCKET.put(row.key, row.source, { httpMetadata: { contentType: "text/plain; charset=utf-8" } });
     const { day } = usageDay();
+    const writeActor = await isAdmin(env, user) ? null : user.id;
     await env.DB.batch([...rows.flatMap(row => [
       env.DB.prepare("INSERT INTO diagrams (id,user_id,space,name,kind,title,version,size,created_at,updated_at,source_key,write_actor,write_day) VALUES (?,?,?,?,?,?,1,?,?,?,?,?,?)")
-        .bind(row.id,user.id,space,row.name,row.kind,row.title,row.size,now,now,row.key,user.id,day),
+        .bind(row.id,user.id,space,row.name,row.kind,row.title,row.size,now,now,row.key,writeActor,day),
       env.DB.prepare("INSERT INTO diagram_versions (diagram_id,version,size,created_at,source_key) VALUES (?,1,?,?,?)").bind(row.id,row.size,now,row.key),
     ]), ...idempotencyStatements(env,user.id,idempotencyKey,"create",summaries.map((item) => item.id).join(","),summaries,requestHash)]);
   } catch (error) {
@@ -297,7 +299,7 @@ export async function saveDiagram(env: Env, user: User, id: string, source: stri
     await env.BUCKET.put(key, source, { httpMetadata: { contentType: "text/plain; charset=utf-8" } });
     const [update] = await env.DB.batch([
       env.DB.prepare("UPDATE diagrams SET kind=?,title=?,version=?,size=?,updated_at=?,source_key=?,write_actor=?,write_day=? WHERE id=? AND version=? AND source_key IS ?")
-        .bind(kind,title,version,size,now,key,user.id,usageDay().day,id,row.version,row.source_key ?? null),
+        .bind(kind,title,version,size,now,key,await isAdmin(env, user) ? null : user.id,usageDay().day,id,row.version,row.source_key ?? null),
       // A losing CAS never changes history, including coalesced history.
       env.DB.prepare(`INSERT INTO diagram_versions (diagram_id,version,size,created_at,source_key)
         SELECT id,version,size,updated_at,source_key FROM diagrams WHERE id=? AND source_key=?
@@ -342,6 +344,7 @@ export async function renameDiagram(env: Env, user: User, id: string, name: stri
   });
   const guard = crypto.randomUUID();
   const snapshot = JSON.stringify(rows.map(candidate => ({ id: candidate.id, name: candidate.name, version: candidate.version, key: candidate.source_key })));
+  const writeActor = await isAdmin(env, user) ? null : user.id;
   try {
     for (const edit of edits) await env.BUCKET.put(edit.key, edit.source, { httpMetadata: { contentType: "text/plain; charset=utf-8" } });
     const { day } = usageDay();
@@ -357,7 +360,7 @@ export async function renameDiagram(env: Env, user: User, id: string, name: stri
       env.DB.prepare("UPDATE diagrams SET name=?,updated_at=? WHERE id=?").bind(name,now,id),
       ...edits.flatMap(edit => [
         env.DB.prepare("UPDATE diagrams SET kind=?,title=?,version=?,size=?,updated_at=?,source_key=?,write_actor=?,write_day=? WHERE id=?")
-          .bind(edit.kind,edit.title,edit.row.version+1,edit.size,now,edit.key,user.id,day,edit.row.id),
+          .bind(edit.kind,edit.title,edit.row.version+1,edit.size,now,edit.key,writeActor,day,edit.row.id),
         env.DB.prepare("INSERT INTO diagram_versions(diagram_id,version,size,created_at,source_key) VALUES (?,?,?,?,?)")
           .bind(edit.row.id,edit.row.version+1,edit.size,now,edit.key),
       ]),

@@ -1,6 +1,7 @@
 import type { Env, User } from './env.ts';
 import { HttpError } from './http.ts';
 import { MAX_DIAGRAMS_PER_SPACE, MAX_SOURCE_BYTES, MAX_WORKSPACE_SOURCE_BYTES } from './diagrams.ts';
+import { isAdmin } from './auth.ts';
 
 export function usageDay(now = Date.now()): { day: string; resetAt: number } {
   const day = new Date(now).toISOString().slice(0, 10);
@@ -45,6 +46,7 @@ export async function requireTeamAccess(env: Env, user: User): Promise<void> {
 
 export async function accountSummary(env: Env, user: User) {
   const { day, resetAt } = usageDay();
+  const unlimited = await isAdmin(env, user);
   // One statement gives a consistent snapshot of plan, usage and storage.
   const row = await env.DB.prepare(`SELECT p.id, p.name, p.team_workspaces, p.daily_new_diagrams, p.daily_saved_edits,
     COALESCE(u.new_diagrams, 0) AS new_diagrams, COALESCE(u.saved_edits, 0) AS saved_edits,
@@ -59,7 +61,7 @@ export async function accountSummary(env: Env, user: User) {
   return {
     user,
     plan: { id: row.id, name: row.name, teamWorkspaces: Boolean(row.team_workspaces) },
-    usage: { day, resetAt, newDiagrams: allowance(row.new_diagrams, row.daily_new_diagrams), savedEdits: allowance(row.saved_edits, row.daily_saved_edits) },
+    usage: { day, resetAt, ...(unlimited ? { unlimited: true as const } : {}), newDiagrams: allowance(row.new_diagrams, row.daily_new_diagrams), savedEdits: allowance(row.saved_edits, row.daily_saved_edits) },
     storage: { diagrams: row.diagrams, sourceBytes: row.source_bytes, sourceBytesLimit: MAX_WORKSPACE_SOURCE_BYTES, diagramLimit: MAX_DIAGRAMS_PER_SPACE, sourceBytesPerDiagramLimit: MAX_SOURCE_BYTES },
   };
 }

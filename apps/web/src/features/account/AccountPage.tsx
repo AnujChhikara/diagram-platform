@@ -18,7 +18,7 @@ function bytes(value: number): string {
   return `${(value / scale).toLocaleString(undefined, { maximumFractionDigits: 1 })} ${unit}`;
 }
 
-function Allowance({ title, value, label }: { title: string; value: DailyAllowance; label: string }) {
+function Allowance({ title, value, label, unlimited = false }: { title: string; value: DailyAllowance; label: string; unlimited?: boolean }) {
   const percent = value.limit > 0 ? Math.min(100, Math.round((value.used / value.limit) * 100)) : 0;
   return (
     <section
@@ -28,26 +28,26 @@ function Allowance({ title, value, label }: { title: string; value: DailyAllowan
       <div>
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold tracking-tight text-[color:var(--text)]">{title}</h3>
-          <span className="text-xs font-medium text-[color:var(--text-muted)] tabular-nums">{percent}% used</span>
+          <span className="text-xs font-medium text-[color:var(--text-muted)] tabular-nums">{unlimited ? "No daily cap" : `${percent}% used`}</span>
         </div>
         <p className="account-available mt-3 mb-4 text-3xl font-semibold tracking-tight text-[color:var(--text)] tabular-nums">
-          {value.remaining.toLocaleString()} available
+          {unlimited ? "Unlimited" : `${value.remaining.toLocaleString()} available`}
         </p>
       </div>
 
       <div>
-        <progress
+        {!unlimited ? <progress
           className="block w-full h-2 rounded-full overflow-hidden appearance-none bg-[var(--surface-3)] [accent-color:var(--text)] [&::-webkit-progress-bar]:bg-[var(--surface-3)] [&::-webkit-progress-value]:bg-[var(--text)] [&::-moz-progress-bar]:bg-[var(--text)] transition-all"
           aria-label={label}
           value={Math.min(value.used, value.limit)}
           max={Math.max(1, value.limit)}
-        />
-        <div className="mt-2.5 flex items-center justify-between text-xs text-[color:var(--text-muted)]">
+        /> : null}
+        {!unlimited ? <div className="mt-2.5 flex items-center justify-between text-xs text-[color:var(--text-muted)]">
           <p className="account-muted">
             {value.used.toLocaleString()} of {value.limit.toLocaleString()} used today
           </p>
-        </div>
-        {value.remaining === 0 ? (
+        </div> : null}
+        {!unlimited && value.remaining === 0 ? (
           <p className="account-limit mt-3 text-xs font-medium text-[color:var(--danger)]" role="status">
             {title === "New diagrams" ? "New diagram allowance reached." : "Saved edit allowance reached."} Available again at the reset below.
           </p>
@@ -195,7 +195,7 @@ function Account({ userId }: { userId: string }) {
               <p className="account-email text-sm text-[color:var(--text-muted)] break-all">{user.email}</p>
               <div className="mt-1 flex items-center gap-1.5">
                 <span className="inline-block w-2 h-2 rounded-full bg-emerald-500/80"></span>
-                <p className="account-muted text-xs text-[color:var(--text-muted)]">Signed in with Google</p>
+                <p className="account-muted text-xs text-[color:var(--text-muted)]">Signed in to dg</p>
               </div>
             </div>
           </div>
@@ -219,7 +219,7 @@ function Account({ userId }: { userId: string }) {
                 Daily allowance
               </h2>
               <p className="account-muted mt-0.5 text-sm text-[color:var(--text-muted)]">
-                Separate allowances for newly saved diagrams and changed saved edits.
+                {usage.unlimited ? "No daily save allowance applies to this administrator account." : "Separate allowances for newly saved diagrams and changed saved edits."}
               </p>
             </div>
             <button
@@ -241,18 +241,18 @@ function Account({ userId }: { userId: string }) {
             </p>
           ) : (
             <div className="account-allowances grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Allowance title="New diagrams" label="New diagrams used today" value={usage.newDiagrams} />
-              <Allowance title="Saved edits" label="Saved edits used today" value={usage.savedEdits} />
+              <Allowance title="New diagrams" label="New diagrams used today" value={usage.newDiagrams} unlimited={usage.unlimited} />
+              <Allowance title="Saved edits" label="Saved edits used today" value={usage.savedEdits} unlimited={usage.unlimited} />
             </div>
           )}
 
-          <div className="account-reset mt-6 pt-5 border-t border-[var(--border)] text-xs text-[color:var(--text-muted)] leading-relaxed">
+          {!usage.unlimited ? <div className="account-reset mt-6 pt-5 border-t border-[var(--border)] text-xs text-[color:var(--text-muted)] leading-relaxed">
             Resets daily at midnight UTC. Next reset in your time zone:{" "}
             <time className="font-medium text-[color:var(--text)]" dateTime={new Date(usage.resetAt).toISOString()}>
               {new Date(usage.resetAt).toLocaleString(undefined, { dateStyle: "full", timeStyle: "long" })}
             </time>
             .
-          </div>
+          </div> : <p className="mt-6 pt-5 border-t border-[var(--border)] text-xs text-[color:var(--text-muted)]">Unlimited daily save allowance; workspace, file-size, and infrastructure safety limits still apply.</p>}
 
           <details className="account-counting mt-4 rounded-xl bg-[var(--surface-2)]/60 border border-[var(--border)] p-4 text-xs text-[color:var(--text-muted)] leading-relaxed group">
             <summary className="text-[color:var(--text)] font-medium cursor-pointer list-none flex items-center justify-between select-none">

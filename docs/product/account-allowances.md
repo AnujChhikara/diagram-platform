@@ -4,6 +4,8 @@ Free accounts receive 20 newly saved diagram/model files and 1,000 changed saved
 
 Counts follow the authenticated actor across personal/team, browser, API and MCP writes. Copies/imports count each newly saved file. Unchanged saves, preview/render requests and reads do not spend allowance. Deletion does not refund it. Autosaved changed text consumes an edit even when history coalesces it. Renames that rewrite dependencies consume edits for each changed source. Multi-file copies and renames either commit fully or roll back their accounting. Existing files remain readable at exhaustion; browser drafts remain local and errors display the next reset. Sharing/renaming requires pending changes to save successfully.
 
+The single configured personal admin (ADMIN_EMAIL + ADMIN_PASSWORD) is exempt from these daily allowances and product API/export frequency counters; `/account` reports the save allowance as unlimited. All other accounts, including a Google account whose email matches the admin email, remain subject to them. Login brute-force protection, validation, file/workspace/raster bounds, and provider/infrastructure safety caps still apply to the admin.
+
 D1 triggers enforce quotas atomically with writes, including concurrent requests. R2 sources use immutable candidates with database version/revision compare-and-swap; API saves must pass the opaque `revision` returned by the read/list/create/save response. Legacy rows allow their first revisionless write; subsequent revisionless writes fail 409. The client must reload rather than overwrite a newer revision. Daily exhaustion returns 429 and Retry-After. Render caches carry the full workspace fingerprint, including dependency revisions.
 
 ## Resource controls

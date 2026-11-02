@@ -474,7 +474,7 @@ function Diagrams({ userId }: { userId: string }) {
             </div>
           </dl>
           {hasAllowance ? (
-            <p className="workspace-credits text-[12.5px] text-[color:var(--text-muted)]">Credits: {account.data!.usage.newDiagrams.remaining} new diagrams and {account.data!.usage.savedEdits.remaining} saved edits available today.</p>
+            <p className="workspace-credits text-[12.5px] text-[color:var(--text-muted)]">{account.data!.usage.unlimited ? "Unlimited daily saves; workspace and file-size limits still apply." : `Credits: ${account.data!.usage.newDiagrams.remaining} new diagrams and ${account.data!.usage.savedEdits.remaining} saved edits available today.`}</p>
           ) : account.data ? (
             <p className="workspace-credits text-[12.5px] text-[color:var(--text-muted)]">
               {account.isPending ? "Loading credits…" : <>Credits unavailable. <AppLink href="/account">Account & allowance</AppLink></>}

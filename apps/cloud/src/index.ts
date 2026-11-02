@@ -7,7 +7,7 @@ import { createPublicationDraft, deletePublicationDraft, listPublicationDrafts, 
 import { createManagedDelivery, getManagedDelivery, getManagedDeliveryUrls, listManagedDeliveries, readManagedDeliveryArtifact, readPublicManagedDeliveryArtifact, refreshManagedDelivery, reissueManagedDelivery, revokeManagedDelivery } from "./managed-deliveries.ts";
 import { sha256 } from "./crypto.ts";
 import { BadRequest, ExportPreviewLimitError, MAX_OPTIMIZE_BODY_BYTES, OptimizeLimitError, formatSource, importAny, importFromMermaid, mermaidFor, optimizeRequest, type OptimizeOutcome, prepareExport, presetExportAvailable, previewExport, readExportPreviewRequest, readPngRequest, readRenderRequest, render } from "@dg/api";
-import { beginGoogle, currentUser, devLogin, finishGoogle, googleConfigured, logout, requireUser } from "./auth.ts";
+import { beginGoogle, currentUser, devLogin, finishGoogle, googleConfigured, logout, requireUser, adminLogin, adminConfigured, adminLoginPage } from "./auth.ts";
 import {
   access,
   createDiagram,
@@ -59,7 +59,7 @@ import { handleMcp } from "./mcp.ts";
 import { bearerUser, createToken, listTokens, readTokenName, revokeToken } from "./tokens.ts";
 import { workspaceStamp } from "./render-cache.ts";
 import { accountSummary } from "./accounts.ts";
-import { enforceAccountRate, limitIncomingRequest, limitPublicRequest } from "./rate-limit.ts";
+import { enforceAccountRate, isVerifiedAdminRequest, limitIncomingRequest, limitPublicRequest } from "./rate-limit.ts";
 
 type Route = (request: Request, env: Env, params: string[]) => Promise<Response>;
 
@@ -77,11 +77,12 @@ function record(body: unknown): Record<string, unknown> {
 
 async function accountUser(request: Request, env: Env) {
   const user = await requireUser(request,env);
-  await enforceAccountRate(request,env,user.id);
+  if (!user.isAdmin) await enforceAccountRate(request,env,user.id);
   return user;
 }
 
 async function enforceExportRate(request: Request, env: Env): Promise<void> {
+  if (await isVerifiedAdminRequest(request, env)) return;
   const result = await env.EXPORT_RATE_LIMITER.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
   if (!result.success) throw new HttpError(429, "too many requests; try again in a minute", 60);
 }
@@ -253,6 +254,8 @@ const routes: [string, RegExp, Route][] = [
   ["GET", /^\/auth\/google$/, async (request, env) => beginGoogle(request, env)],
   ["GET", /^\/auth\/google\/callback$/, async (request, env) => finishGoogle(request, env)],
   ["POST", /^\/auth\/dev$/, async (request, env) => devLogin(request, env)],
+  ["GET", /^\/auth\/login$/, async (_request, env) => adminLoginPage(env)],
+  ["POST", /^\/auth\/login$/, async (request, env) => adminLogin(request, env)],
   [
     "POST",
     /^\/auth\/logout$/,
@@ -634,7 +637,7 @@ async function mcp(request: Request, env: Env): Promise<Response> {
   if (!user) {
     return json({ error: "send an access token: Authorization: Bearer dg_… (create one on the Agents page)" }, 401, { "www-authenticate": 'Bearer realm="dg"' });
   }
-  await enforceAccountRate(request,env,user.id);
+  if (!user.isAdmin) await enforceAccountRate(request,env,user.id);
   const bounded = request.method === "POST" ? new Request(request, {body: await readBody(request)}) : request;
   return handleMcp(bounded, env, user);
 }
@@ -675,7 +678,10 @@ function secured(response: Response, request: Request, env: Env): Response {
   const publicEmbed = response.status === 200 && (/^\/embed\/[\w-]{16,40}$/.test(new URL(request.url).pathname) || /^\/p\/[\w-]{43}$/.test(new URL(request.url).pathname));
   if (publicEmbed) headers.delete("x-frame-options");
   else headers.set("x-frame-options", "DENY");
-  headers.set("referrer-policy", "no-referrer");
+  // Native form POSTs from a no-referrer document carry an opaque Origin.
+  // Keep the login document same-origin so the existing CSRF check can verify it.
+  const loginDocument = request.method === "GET" && new URL(request.url).pathname === "/auth/login" && response.status === 200;
+  headers.set("referrer-policy", loginDocument ? "same-origin" : "no-referrer");
   headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
   const policy = headers.get("content-security-policy");
   headers.set("content-security-policy", `${policy ? `${policy}; ` : ""}frame-ancestors ${publicEmbed ? (isLocal(new URL(env.APP_URL)) ? "https: http://localhost:* http://127.0.0.1:*" : "https:") : "'none'"}; object-src 'none'; base-uri 'self'`);

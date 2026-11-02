@@ -22,6 +22,10 @@ describe("account transport", () => {
     vi.stubGlobal("fetch", async () => Response.json({ ...snapshot, storage: { ...snapshot.storage, sourceBytesLimit: limit } }));
     await expect(fetchAccount()).rejects.toThrow(/unreadable account/i);
   });
+  it("accepts the server's unlimited admin allowance", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({ ...snapshot, usage: { ...snapshot.usage, unlimited: true } }));
+    expect((await fetchAccount()).usage.unlimited).toBe(true);
+  });
   it("keeps status information on API errors", async () => {
     vi.stubGlobal("fetch", async () => Response.json({ error: "Sign in again" }, { status: 401 }));
     await expect(fetchAccount()).rejects.toMatchObject({ message: "Sign in again", status: 401 });

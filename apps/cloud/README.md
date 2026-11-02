@@ -87,6 +87,19 @@ Then open http://localhost:5173. With no Google client configured, *Sign in* off
 
 `apps/cloud/.dev.vars` holds the local secrets; copy `.dev.vars.example` and set `SESSION_SECRET` to a long random string (`openssl rand -hex 32`).
 
+### Personal admin login
+
+Set both `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the Worker environment to enable exactly one admin account. If either is absent (or the email is blank), admin login is disabled; there are no default credentials. Admin login locks an IP for seven days after three incorrect email/password attempts within seven days; a successful login before lockout resets that IP’s failure count. The third failure and all attempts during lockout return 429 with Retry-After, even with correct credentials. Other IPs remain independent. Cloudflare’s trusted client IP is used; direct local requests without it share one local bucket. This applies only to admin login; normal Google OAuth is unchanged. The admin signs in with email/password at `/auth/login`; this is independent of Google OAuth and the local developer login. Authority is stored server-side against the configured admin identity and the session/token credential fingerprint, so a Google account with the same email is never promoted. Rotating the password revokes existing admin sessions and tokens without changing the stable user identity or losing its diagrams. Changing the configured email changes that identity. The admin is exempt from ordinary product diagram creation/MCP/billing usage quotas and product API/export frequency counters, but still follows login brute-force limits, request validation/security caps, and infrastructure/provider/resource limits such as workspace size, file count, body size, raster limits, token caps, and session caps.
+
+Set production secrets interactively (never commit values or paste them into chat):
+
+```bash
+pnpm --filter @dg/cloud exec wrangler secret put ADMIN_EMAIL --env production
+pnpm --filter @dg/cloud exec wrangler secret put ADMIN_PASSWORD --env production
+```
+
+Apply migrations through `0017_admin_login_lockout.sql` before releasing this version (the new authentication queries require its credential tables): `pnpm --filter @dg/cloud exec wrangler d1 migrations apply diagrams --remote --env production`. This includes `0015_admin_quota_exemption.sql` and earlier account allowance migrations. For local development run `pnpm --filter @dg/cloud exec wrangler d1 migrations apply dg --local`, then set your own `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.dev.vars`. Rotating `ADMIN_PASSWORD` invalidates fingerprints on existing sessions and bearer tokens; sign in again to retain the same administrator account and its saved diagrams.
+
 ## Production: diagrams.madebetter.dev
 
 Deployed on 2026-10-22 at [diagrams.madebetter.dev](https://diagrams.madebetter.dev), Worker version `32c472ce-f9ae-4b13-8036-1942cad7c694`. Production uses the `production` Wrangler environment. The default environment stays local, with a localhost origin and simulated storage.

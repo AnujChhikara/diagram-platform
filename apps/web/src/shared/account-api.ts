@@ -4,7 +4,7 @@ export type DailyAllowance = { used: number; limit: number; remaining: number };
 export type AccountSummary = {
   user: Account;
   plan: { id: string; name: string; teamWorkspaces?: boolean };
-  usage: { day: string; resetAt: number; newDiagrams: DailyAllowance; savedEdits: DailyAllowance };
+  usage: { day: string; resetAt: number; unlimited?: true; newDiagrams: DailyAllowance; savedEdits: DailyAllowance };
   storage: { diagrams: number; sourceBytes: number; sourceBytesLimit?: number; diagramLimit: number; sourceBytesPerDiagramLimit: number };
 };
 
@@ -26,7 +26,7 @@ function summary(value: unknown): value is AccountSummary {
   const { user, plan, usage, storage } = value;
   return object(user) && text(user.id) && text(user.email) && nullableText(user.name) && nullableText(user.avatarUrl) &&
     object(plan) && text(plan.id) && text(plan.name) && (plan.teamWorkspaces === undefined || typeof plan.teamWorkspaces === "boolean") &&
-    object(usage) && typeof usage.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(usage.day) &&
+    object(usage) && (usage.unlimited === undefined || usage.unlimited === true) && typeof usage.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(usage.day) &&
     Number.isFinite(Date.parse(`${usage.day}T00:00:00Z`)) && new Date(`${usage.day}T00:00:00Z`).toISOString().slice(0, 10) === usage.day && count(usage.resetAt) && usage.resetAt > 0 && usage.resetAt === Date.parse(`${usage.day}T00:00:00Z`) + 86_400_000 &&
     allowance(usage.newDiagrams) && allowance(usage.savedEdits) &&
     object(storage) && count(storage.diagrams) && count(storage.sourceBytes) && (storage.sourceBytesLimit === undefined || count(storage.sourceBytesLimit)) && count(storage.diagramLimit) && count(storage.sourceBytesPerDiagramLimit);
