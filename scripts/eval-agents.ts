@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { READABILITY_POINTS, canTurn, compile, layout, layoutNotes, readWorkspace, readability, toSvg, type Compiled, type Readability } from "@dg/core";
+import { READABILITY_POINTS, canTurn, layoutDirection, compile, layout, layoutNotes, readWorkspace, readability, toSvg, type Compiled, type Readability } from "@dg/core";
 import { parse } from "@dg/dsl";
 import type { Scene } from "@dg/layout";
 import { ICONS, KINDS, type Document, type Edge, type Node, type Step } from "@dg/model";
@@ -288,7 +288,7 @@ export async function gradeAnswer(prompt: EvalPrompt, folder: string): Promise<P
     features: { found: featuresFound, missing: prompt.checks.mustUse.filter((feature) => !featuresFound.includes(feature)) },
     relations: { held: relations.length - failed.length, total: relations.length, missing: [...failed.map(describe), ...forbidden.map((text) => `should not show ${text}`)] },
     fidelity: kept,
-    layoutNotes: scene && quality ? layoutNotes(scene, canTurn(compiled), quality) : [],
+    layoutNotes: scene && quality ? layoutNotes(scene, canTurn(compiled), quality, layoutDirection(compiled)) : [],
     craft: crafted,
     parts,
     renders,

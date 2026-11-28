@@ -61,7 +61,7 @@ import { workspaceStamp } from "./render-cache.ts";
 import { accountSummary } from "./accounts.ts";
 import { enforceAccountRate, isVerifiedAdminRequest, limitIncomingRequest, limitPublicRequest } from "./rate-limit.ts";
 
-type Route = (request: Request, env: Env, params: string[]) => Promise<Response>;
+type Route = (request: Request, env: Env, params: string[], ctx?: ExecutionContext) => Promise<Response>;
 
 const DIAGRAM = "([0-9a-f-]{36})";
 const SHARE_CACHE = "public, max-age=60";
@@ -105,7 +105,13 @@ async function rasterResponse(request: Request): Promise<Response> {
     throw error;
   }
   const result = await renderRaster(fileRequest);
-  if ("bytes" in result) return new Response(result.bytes, { headers: { "content-type": result.contentType, "cache-control": "no-store" } });
+  if ("bytes" in result) {
+    const headers: Record<string, string> = { "content-type": result.contentType, "cache-control": "no-store" };
+    if (result.warnings && result.warnings.length > 0) {
+      headers["x-dg-export-warnings"] = encodeURIComponent(result.warnings.join("; "));
+    }
+    return new Response(result.bytes, { headers });
+  }
   return json(result, 422);
 }
 
@@ -168,35 +174,100 @@ async function examples(request: Request, env: Env): Promise<Response> {
   return json({ files: await response.json() });
 }
 
-function imageResponse(request: Request, body: BodyInit, type: string, etag: string, publicImage: boolean): Response {
+function imageResponse(request: Request, body: BodyInit, type: string, etag: string, publicImage: boolean, warnings?: string[]): Response {
   const tag = `"${etag}"`;
-  const headers = { "content-type": type, etag: tag, "cache-control": publicImage ? SHARE_CACHE : "private, no-store", "x-content-type-options": "nosniff", ...(type.startsWith("image/svg") ? { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; font-src data:" } : {}) };
+  const headers: Record<string, string> = { "content-type": type, etag: tag, "cache-control": publicImage ? SHARE_CACHE : "private, no-store", "x-content-type-options": "nosniff", ...(type.startsWith("image/svg") ? { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; font-src data:" } : {}) };
+  if (warnings && warnings.length > 0) {
+    headers["x-dg-export-warnings"] = encodeURIComponent(warnings.join("; "));
+  }
   const matches = request.headers.get("if-none-match")?.split(",").map((item) => item.trim().replace(/^W\//, "")).includes(tag);
   return new Response(matches ? null : body, { status: matches ? 304 : 200, headers });
 }
 
-async function sharedSvg(env: Env, token: string, request: Request): Promise<Response> {
-  const row = await sharedDiagram(env, token); // authorization precedes conditional responses
+function matchesIfNoneMatch(request: Request, etag: string): boolean {
+  const tag = `"${etag}"`;
+  return request.headers.get("if-none-match")?.split(",").map((item) => item.trim().replace(/^W\//, "")).includes(tag) ?? false;
+}
+
+async function matchEdgeCache(request: Request): Promise<Response | null> {
+  // Serve from cache first without calling sharedDiagram(env, token): a revoked share may stay visible at most 60 s, which the existing max-age already allows.
+  if (typeof caches === "undefined" || !caches.default) return null;
+  const cacheKey = new Request(request.url, { method: "GET" });
+  const cached = await caches.default.match(cacheKey);
+  if (!cached) return null;
+  const tag = cached.headers.get("etag");
+  if (tag) {
+    const normalizedTag = tag.replace(/^W\//, "");
+    const ifNoneMatch = request.headers.get("if-none-match");
+    if (ifNoneMatch) {
+      const tokens = ifNoneMatch.split(",").map((item) => item.trim().replace(/^W\//, ""));
+      if (tokens.includes(normalizedTag) || tokens.includes("*")) {
+        return new Response(null, { status: 304, headers: cached.headers });
+      }
+    }
+  }
+  return cached;
+}
+
+async function storeEdgeCache(request: Request, response: Response, ctx?: ExecutionContext): Promise<void> {
+  if (typeof caches === "undefined" || !caches.default || response.status !== 200) return;
+  const cacheKey = new Request(request.url, { method: "GET" });
+  const put = caches.default.put(cacheKey, response.clone());
+  if (ctx?.waitUntil) ctx.waitUntil(put);
+  else await put;
+}
+
+async function sharedSvg(env: Env, token: string, request: Request, ctx?: ExecutionContext): Promise<Response> {
+  // Serve from cache first without calling sharedDiagram(env, token): a revoked share may stay visible at most 60 s, which the existing max-age already allows.
+  const cached = await matchEdgeCache(request);
+  if (cached) return cached;
+  const row = await sharedDiagram(env, token);
   const params = new URL(request.url).searchParams;
   const pinned = params.get("snapshot");
   const result = pinned ? await publicSnapshot(env, token, pinned) : await latestRender(env, row, renderTheme(params.get("theme")), true);
-  return imageResponse(request, result.svg, "image/svg+xml; charset=utf-8", result.id, true);
+  const response = imageResponse(request, result.svg, "image/svg+xml; charset=utf-8", result.id, true);
+  await storeEdgeCache(request, response, ctx);
+  return response;
 }
 
-async function sharedPng(env: Env, token: string, request: Request): Promise<Response> {
+async function sharedPng(env: Env, token: string, request: Request, ctx?: ExecutionContext): Promise<Response> {
+  // Serve from cache first without calling sharedDiagram(env, token): a revoked share may stay visible at most 60 s, which the existing max-age already allows.
+  const cached = await matchEdgeCache(request);
+  if (cached) return cached;
   const row = await sharedDiagram(env, token);
   const params = new URL(request.url).searchParams;
   const pinned = params.get("snapshot");
   if (pinned) {
     const snapshot = await publicSnapshot(env, token, pinned);
-    return imageResponse(request, await viewerPng(snapshot.svg) as BodyInit, "image/png", await sha256(`${snapshot.id}:png`), true);
+    const etag = await sha256(`${snapshot.id}:png`);
+    if (matchesIfNoneMatch(request, etag)) {
+      return imageResponse(request, "", "image/png", etag, true);
+    }
+    const response = imageResponse(request, (await viewerPng(snapshot.svg)) as BodyInit, "image/png", etag, true);
+    await storeEdgeCache(request, response, ctx);
+    return response;
   }
   const theme = renderTheme(params.get("theme"));
   const source = params.get("source") !== "0";
   const rendered = await latestRender(env, row, theme, source);
+  const etag = await sha256(`${rendered.id}:png:${source}`);
+  if (matchesIfNoneMatch(request, etag)) {
+    return imageResponse(request, "", "image/png", etag, true);
+  }
+  const key = `renders/${row.id}/latest-${theme}-${source ? "source" : "image"}.png`;
+  const cachedPng = await env.BUCKET.get(key);
+  if (cachedPng?.customMetadata?.identity === etag) {
+    const bytes = await cachedPng.arrayBuffer();
+    const response = imageResponse(request, bytes, "image/png", etag, true);
+    await storeEdgeCache(request, response, ctx);
+    return response;
+  }
   const image = await renderRaster({ files: rendered.files, entry: row.name, theme, source, scale: 2 });
   if (!("bytes" in image)) throw new HttpError(422, "This diagram has errors, so there is nothing to show.");
-  return imageResponse(request, image.bytes as BodyInit, image.contentType, await sha256(`${rendered.id}:png:${source}`), true);
+  await env.BUCKET.put(key, image.bytes, { httpMetadata: { contentType: "image/png" }, customMetadata: { identity: etag } });
+  const response = imageResponse(request, image.bytes as BodyInit, image.contentType, etag, true, image.warnings);
+  await storeEdgeCache(request, response, ctx);
+  return response;
 }
 
 const routes: [string, RegExp, Route][] = [
@@ -576,8 +647,8 @@ const routes: [string, RegExp, Route][] = [
       return new Response(null, { status: 204 });
     },
   ],
-  ["GET", /^\/s\/([\w-]{16,40})\.png$/, async (request, env, [token]) => sharedPng(env, token!, request)],
-  ["GET", /^\/s\/([\w-]{16,40})\.svg$/, async (request, env, [token]) => sharedSvg(env, token!, request)],
+  ["GET", /^\/s\/([\w-]{16,40})\.png$/, async (request, env, [token], ctx) => sharedPng(env, token!, request, ctx)],
+  ["GET", /^\/s\/([\w-]{16,40})\.svg$/, async (request, env, [token], ctx) => sharedSvg(env, token!, request, ctx)],
   ["GET", /^\/embed\/([\w-]{16,40})$/, async (request, env, [token]) => { requireV1Publishing(env); return sharePage(request, env, token!); }],
   ["GET", /^\/p\/([A-Za-z0-9_-]{43})\.svg$/, async (request, env, [token]) => {
     requireV1Publishing(env);
@@ -642,13 +713,13 @@ async function mcp(request: Request, env: Env): Promise<Response> {
   return handleMcp(bounded, env, user);
 }
 
-async function route(request: Request, env: Env): Promise<Response> {
+async function route(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
   if (path === "/mcp") return mcp(request, env);
   for (const [method, pattern, handler] of routes) {
     const match = pattern.exec(path);
-    if (match && (method === request.method || (request.method === "HEAD" && method === "GET" && (path.startsWith("/s/") || path.startsWith("/p/") || path.startsWith("/deliveries/"))))) return handler(request, env, match.slice(1));
+    if (match && (method === request.method || (request.method === "HEAD" && method === "GET" && (path.startsWith("/s/") || path.startsWith("/p/") || path.startsWith("/deliveries/"))))) return handler(request, env, match.slice(1), ctx);
   }
   if (/^\/(?:api|auth|s|mcp|p)(?:\/|$)/.test(path)) throw new HttpError(404, "not found");
   const page = pageRoute(path);
@@ -690,11 +761,11 @@ function secured(response: Response, request: Request, env: Env): Response {
 }
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     try {
       const limited = (await limitIncomingRequest(request, env)) ?? (await limitPublicRequest(request, env));
       if (limited) return secured(limited,request,env);
-      const response = await route(request, env);
+      const response = await route(request, env, ctx);
       return secured(response,request,env);
     } catch (error) {
       if (error instanceof HttpError) {

@@ -21,6 +21,7 @@ import {
   paletteOf,
   canTurn,
   layoutNotes,
+  layoutDirection,
   qualityPreview,
   qualityReport,
   readEmbeddedSource,
@@ -166,7 +167,7 @@ async function produce(compiled: Compiled, format: (typeof FORMATS)[number], opt
   }
   if (format === "json") return { data: `${JSON.stringify(compiled.doc, null, 2)}\n`, notes: [], warnings: [] };
   const scene = await layout(compiled);
-  const notes = layoutNotes(scene, canTurn(compiled)).map((note) => `layout: ${note}`);
+  const notes = layoutNotes(scene, canTurn(compiled), undefined, layoutDirection(compiled)).map((note) => `layout: ${note}`);
   const payload = options.source ? sourcePayload(compiled) : undefined;
   const colours = paletteOf(compiled.doc.colors);
 

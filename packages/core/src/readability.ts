@@ -200,8 +200,24 @@ export function readability(scene: Scene): Readability {
   return { overlappingNodes, strangersInGroups, edgesThroughLabels, bandsThroughBars, edgesThroughNodes, crossings, overlappingText, smallestTextAtPageWidth, aspect, penalty: Math.min(READABILITY_POINTS, penalty) };
 }
 
-export function layoutNotes(scene: Scene, turnable = true, quality: Readability = readability(scene)): string[] {
-  const remedy = turnable ? "use direction down, or split it into views" : "shorten labels, or split it into smaller diagrams";
+export function layoutNotes(scene: Scene, turnable = true, quality: Readability = readability(scene), direction?: "down" | "up" | "right" | "left"): string[] {
+  function remedy(): string {
+    if (!turnable) return "shorten labels, or split it into smaller diagrams";
+    const wider = scene.width >= scene.height;
+    if (wider) {
+      // diagram is wider than tall
+      if (direction === "down" || direction === "up") {
+        return "it is too wide even top to bottom: split it into views, put nodes in groups, or shorten labels";
+      }
+      return "use direction down, or split it into views";
+    } else {
+      // diagram is taller than wide
+      if (direction === "right" || direction === "left") {
+        return "it is too tall even left to right: split it into views, put nodes in groups, or shorten labels";
+      }
+      return "use direction right, or split it into views";
+    }
+  }
   const notes: string[] = [];
   if (quality.overlappingNodes > 0) notes.push(`${quality.overlappingNodes} pair${quality.overlappingNodes === 1 ? " of nodes overlaps" : "s of nodes overlap"}; move or remove a pin`);
   if (quality.strangersInGroups > 0) notes.push(`${quality.strangersInGroups} node${quality.strangersInGroups === 1 ? " sits" : "s sit"} inside a group frame without belonging to it; move the pin that stretched the group, or put the node in the group`);
@@ -211,9 +227,9 @@ export function layoutNotes(scene: Scene, turnable = true, quality: Readability 
   if (quality.crossings > 1) notes.push(`${quality.crossings} edge crossings; reordering declarations or switching direction may untangle them`);
   if (quality.overlappingText > 0) notes.push(`${quality.overlappingText} pair${quality.overlappingText === 1 ? " of labels overlaps" : "s of labels overlap"}; shorten labels or move a node`);
   if (quality.smallestTextAtPageWidth < READABLE_POINTS) {
-    notes.push(`at Google Docs page width the smallest text is ${quality.smallestTextAtPageWidth} pt (aim for ${READABLE_POINTS} or more): the diagram is ${scene.width}×${scene.height}; ${remedy}`);
+    notes.push(`at Google Docs page width the smallest text is ${quality.smallestTextAtPageWidth} pt (aim for ${READABLE_POINTS} or more): the diagram is ${scene.width}×${scene.height}; ${remedy()}`);
   } else if (quality.aspect > MAX_ASPECT) {
-    notes.push(`the diagram is ${quality.aspect}:1, a thin strip on a page; ${remedy}`);
+    notes.push(`the diagram is ${quality.aspect}:1, a thin strip on a page; ${remedy()}`);
   }
   return notes;
 }

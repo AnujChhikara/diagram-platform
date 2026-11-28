@@ -1,4 +1,4 @@
-import { canTurn, compile, layout, layoutNotes, paletteOf, sourcePayload, toMermaid, toSvg, type Files } from "@dg/core/portable";
+import { canTurn, layoutDirection, compile, layout, layoutNotes, paletteOf, sourcePayload, toMermaid, toSvg, type Files } from "@dg/core/portable";
 import { print, type Diagnostic } from "@dg/dsl";
 import { MermaidError, importMermaid, type MermaidImport } from "@dg/mermaid";
 import { IMPORT_FORMATS, ImportError, importDiagram, type ImportFormat, type ImportResult } from "@dg/importers";
@@ -86,7 +86,7 @@ export async function render(request: RenderRequest): Promise<RenderResponse> {
   if (!compiled.ok) return response;
   const scene = await layout(compiled);
   const svg = toSvg(scene, request.theme ?? "auto", { background: request.background ?? true, embedFonts: request.fonts ?? false, palette: paletteOf(compiled.doc.colors), ...(request.source ? { metadata: sourcePayload(compiled) } : {}) });
-  const result: RenderResponse = { ...response, svg, width: scene.width, height: scene.height, notes: layoutNotes(scene, canTurn(compiled)) };
+  const result: RenderResponse = { ...response, svg, width: scene.width, height: scene.height, notes: layoutNotes(scene, canTurn(compiled), undefined, layoutDirection(compiled)) };
   if (scene.handles && scene.offset) {
     const offset = scene.offset;
     result.offset = offset;

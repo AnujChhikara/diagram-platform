@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { EditError, InputError, LayoutOptimizationLimitError, ModelError, buildReference, readWorkspace, type DiagramInput, compile, docsScale, editSource, canTurn, findPreset, kindReference, layout, layoutNotes, listIcons, listKinds, listPresets, optimizeLayout, paletteOf, qualityReport, resolvePreset, sourcePayload, toJpeg, toMermaid, toPdf, toPng, toSvg, type Compiled } from "@dg/core";
+import { EditError, InputError, LayoutOptimizationLimitError, ModelError, buildReference, readWorkspace, type DiagramInput, compile, docsScale, editSource, canTurn, layoutDirection, findPreset, kindReference, layout, layoutNotes, listIcons, listKinds, listPresets, optimizeLayout, paletteOf, qualityReport, resolvePreset, sourcePayload, toJpeg, toMermaid, toPdf, toPng, toSvg, type Compiled } from "@dg/core";
 import { ChartSeries, DIAGRAM_KINDS, KINDS } from "@dg/model";
 import type { Scene } from "@dg/layout";
 import { MermaidError, SUPPORTED_MERMAID, importMermaid } from "@dg/mermaid";
@@ -27,8 +27,8 @@ const INSTRUCTIONS = [
   "Render as png to look at the result. Use edit for small changes instead of rewriting the whole text.",
 ].join(" ");
 
-function notesText(scene: Scene, turnable: boolean): string {
-  const notes = layoutNotes(scene, turnable);
+function notesText(scene: Scene, turnable: boolean, direction?: "down" | "up" | "right" | "left"): string {
+  const notes = layoutNotes(scene, turnable, undefined, direction);
   return notes.length === 0 ? "\nLayout: no problems found." : `\nLayout notes:\n${notes.map((note) => `- ${note}`).join("\n")}`;
 }
 
@@ -243,7 +243,7 @@ export function createServer(): McpServer {
         return {
           content: [
             { type: "image", data: png.toString("base64"), mimeType: "image/png" },
-            { type: "text", text: `${compiled.doc.kind} diagram, ${scene.width} × ${scene.height} at ${scale}×${notesText(scene, canTurn(compiled))}${positions(scene)}` },
+            { type: "text", text: `${compiled.doc.kind} diagram, ${scene.width} × ${scene.height} at ${scale}×${notesText(scene, canTurn(compiled), layoutDirection(compiled))}${positions(scene)}` },
           ],
         };
       }),

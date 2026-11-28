@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compile, docsScale, layout, layoutNotes, listIcons, normalisePath, readability, toSvg } from "../src/index.ts";
+import { compile, docsScale, layout, layoutNotes, listIcons, normalisePath, qualityReport, readability, toSvg } from "../src/index.ts";
 
 const MODEL = "model m\nservice api \"API\"\nstore db \"DB\"\napi -> db \"SQL\"\n";
 
@@ -73,6 +73,37 @@ describe("layout notes", () => {
     const small = await layout(compile({ "s.dg": "flow\na -> b\n" }, "s.dg"));
     expect(layoutNotes(small)).toEqual([]);
   });
+
+  it("wide scene with direction right suggests 'use direction down'", async () => {
+    const chain = Array.from({ length: 12 }, (_, index) => `step s${index} "Step number ${index}"`).join("\n");
+    const links = Array.from({ length: 11 }, (_, index) => `s${index} -> s${index + 1}`).join("\n");
+    const wide = await layout(compile({ "w.dg": `flow\ndirection right\n${chain}\n${links}\n` }, "w.dg"));
+    const note = layoutNotes(wide, true, undefined, "right").join(" ");
+    expect(note).toMatch(/use direction down/);
+    expect(note).not.toMatch(/use direction right/);
+  });
+
+  it("wide scene with direction down does NOT suggest 'use direction down'", async () => {
+    const chain = Array.from({ length: 12 }, (_, index) => `step s${index} "Step number ${index}"`).join("\n");
+    const links = Array.from({ length: 11 }, (_, index) => `s${index} -> s${index + 1}`).join("\n");
+    const wide = await layout(compile({ "w.dg": `flow\ndirection right\n${chain}\n${links}\n` }, "w.dg"));
+    // even though the scene is wide, if direction is already "down" we should not say "use direction down"
+    const note = layoutNotes(wide, true, undefined, "down").join(" ");
+    expect(note).not.toMatch(/use direction down/);
+    expect(note).toMatch(/too wide even top to bottom/);
+  });
+
+  it("tall scene with direction down suggests 'use direction right'", async () => {
+    // A long chain laid out direction down produces a tall scene
+    const chain = Array.from({ length: 12 }, (_, index) => `step s${index} "Step number ${index}"`).join("\n");
+    const links = Array.from({ length: 11 }, (_, index) => `s${index} -> s${index + 1}`).join("\n");
+    const tallScene = await layout(compile({ "t.dg": `flow\ndirection down\n${chain}\n${links}\n` }, "t.dg"));
+    // Verify the scene is actually taller than wide; if not, the test is a no-op
+    expect(tallScene.height).toBeGreaterThan(tallScene.width);
+    const note = layoutNotes(tallScene, true, undefined, "down").join(" ");
+    expect(note).toMatch(/use direction right/);
+    expect(note).not.toMatch(/use direction down/);
+  });
 });
 
 describe("readability checks", () => {
@@ -86,3 +117,35 @@ describe("readability checks", () => {
     expect(listIcons("cloudfront sqs").map((icon) => icon.name).sort()).toEqual(["aws-cloudfront", "aws-sqs"]);
   });
 });
+
+describe("wide layered diagram aspect ratio bounds", () => {
+  it("bounds wide rank layout (Case A) aspect ratio to <= 4:1 and width to <= 8192 px", async () => {
+    let srcA = `architecture "Tree"\ndirection down\n`;
+    for (let i = 1; i <= 99; i++) {
+      srcA += `s${Math.floor((i - 1) / 3)} -> s${i}\n`;
+    }
+    const compiled = compile({ "a.dg": srcA }, "a.dg");
+    expect(compiled.ok).toBe(true);
+    const scene = await layout(compiled);
+    expect(scene.width).toBeLessThanOrEqual(8192);
+    expect(scene.width / scene.height).toBeLessThanOrEqual(4);
+  }, 30_000);
+
+  it("bounds long chains layout (Case B) aspect ratio to <= 2.5:1 with crossings <= 15", async () => {
+    let srcB = `architecture "Chains"\n`;
+    for (let i = 1; i <= 39; i++) {
+      srcB += `s${Math.floor((i - 1) / 2)} -> s${i}\n`;
+      if (i % 3 === 0) {
+        srcB += `s${i} -> s${(i * 7) % 40}\n`;
+      }
+    }
+    const compiled = compile({ "b.dg": srcB }, "b.dg");
+    expect(compiled.ok).toBe(true);
+    const scene = await layout(compiled);
+    expect(scene.width / scene.height).toBeLessThanOrEqual(2.5);
+    const report = qualityReport(scene);
+    const crossings = report.findings.filter((f) => f.category === "crossing").length;
+    expect(crossings).toBeLessThanOrEqual(15);
+  }, 30_000);
+});
+

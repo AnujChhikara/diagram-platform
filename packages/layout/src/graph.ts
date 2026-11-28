@@ -49,18 +49,45 @@ const CHOICE_SIZE = 36;
 type Box = { x: number; y: number; width: number; height: number };
 
 
+export const WIDE_RATIO_THRESHOLD = 3;
+export const TARGET_ASPECT_RATIO = 1.6;
+export const WIDE_LAYER_BOUND = 4;
+export const SMALL_DIAGRAM_NODE_COUNT = 20;
+
 export async function layoutGraph(doc: Document, context: GraphContext = {}): Promise<Scene> {
   const { nodes, edges } = visibleGraph(doc, context);
   const placed = new Map(nodes.map((node) => [node.id, { node, lines: nodeLines(node) }]));
+  const direction = doc.view?.direction ?? KINDS[doc.kind].direction ?? "right";
   const graph: ElkNode = {
     id: "root",
-    layoutOptions: rootOptions(doc.view?.direction ?? KINDS[doc.kind].direction ?? "right"),
+    layoutOptions: rootOptions(direction),
     children: elkChildren(undefined, nodes, placed, KINDS[doc.kind]),
     edges: edges.map((edge, index) => elkEdge(edge, index, flipsForLayout(doc, edge))),
   };
-  const result = await elk().layout(graph);
+  let result = await elk().layout(graph);
+  const isChart = doc.kind === "flow";
+  const isSmall = nodes.length < SMALL_DIAGRAM_NODE_COUNT;
+  if (!isChart && !isSmall && (result.height ?? 0) > 0 && (result.width ?? 0) / (result.height ?? 1) > WIDE_RATIO_THRESHOLD) {
+    const secondOptions: Record<string, string> = {
+      ...rootOptions(direction),
+      "elk.aspectRatio": String(TARGET_ASPECT_RATIO),
+    };
+    if (direction === "down") {
+      secondOptions["elk.layered.layering.strategy"] = "COFFMAN_GRAHAM";
+      secondOptions["elk.layered.layering.coffmanGraham.layerBound"] = String(WIDE_LAYER_BOUND);
+    } else {
+      secondOptions["elk.layered.wrapping.strategy"] = "MULTI_EDGE";
+      secondOptions["elk.layered.thoroughness"] = "20";
+    }
+    const secondGraph: ElkNode = {
+      id: "root",
+      layoutOptions: secondOptions,
+      children: elkChildren(undefined, nodes, placed, KINDS[doc.kind]),
+      edges: edges.map((edge, index) => elkEdge(edge, index, flipsForLayout(doc, edge))),
+    };
+    result = await elk().layout(secondGraph);
+  }
   const pins = doc.layout?.pins ?? {};
-  const direction = doc.view?.direction ?? KINDS[doc.kind].direction ?? "right";
   const ranked = rankPins(result, doc.layout?.ranks ?? [], direction === "right" ? "x" : "y", pins);
   const applied = { ...ranked, ...pins };
   if (Object.keys(applied).length > 0) applyPins(result, applied, { top: GROUP_LABEL_HEIGHT + 6, side: GROUP_PAD });

@@ -2,12 +2,14 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 vi.mock('../src/engine.ts', () => ({
  themeSvgFor: vi.fn(async (_files: unknown, _entry: string, theme: string, source = false) => `<svg width="100" height="80"><text>${theme}</text>${source ? '<metadata id="dg-source"/>' : ''}</svg>`),
  viewerPng: vi.fn(async () => new Uint8Array([137,80,78,71])),
+ renderRaster: vi.fn(async () => ({ bytes: new Uint8Array([137,80,78,71]), contentType: 'image/png' })),
 }));
 import worker from '../src/index.ts';
 import { database, alice } from './helpers/database.ts';
 import { createDiagram, setShare } from '../src/diagrams.ts';
 import { sha256 } from '../src/crypto.ts';
 import { captureSnapshot } from '../src/render-snapshots.ts';
+import { renderRaster, viewerPng } from '../src/engine.ts';
 let harness: Awaited<ReturnType<typeof database>>;
 const cookie = 'dg_session=viewer-test-session';
 beforeAll(async () => {
@@ -60,4 +62,99 @@ it('keeps new publishing surfaces production-off unless explicitly enabled', asy
  }
  const response = await worker.fetch(new Request('https://diagrams.test/api/me', { headers: { cookie } }), env);
  expect(await response.json()).toMatchObject({ v1: false });
+});
+
+it('caches shared PNG in R2 and returns 304 without rasterising on If-None-Match', async () => {
+  const row = await createDiagram(harness.env, alice, 'u:alice', 'share-png.dg', 'flow\nstep a "A"');
+  const token = (await setShare(harness.env, alice, row.id, true))!;
+  vi.mocked(renderRaster).mockClear();
+
+  // (a) First PNG request: renders and caches to R2
+  const first = await request(`/s/${token}.png`);
+  expect(first.status).toBe(200);
+  expect(first.headers.get('content-type')).toBe('image/png');
+  expect(first.headers.get('cache-control')).toContain('public');
+  const etag = first.headers.get('etag')!;
+  expect(etag).toMatch(/^"[\w-]{43}"$/);
+  expect(renderRaster).toHaveBeenCalledTimes(1);
+
+  // Check R2 object was stored
+  const r2Png = await harness.env.BUCKET.get(`renders/${row.id}/latest-auto-source.png`);
+  expect(r2Png).not.toBeNull();
+
+  // Second PNG request for the same revision: served from R2, rasteriser NOT called again
+  const second = await request(`/s/${token}.png`);
+  expect(second.status).toBe(200);
+  expect(second.headers.get('etag')).toBe(etag);
+  expect(renderRaster).toHaveBeenCalledTimes(1);
+
+  // (b) If-None-Match with current ETag returns 304 without rasterising
+  const conditional = await request(`/s/${token}.png`, { 'if-none-match': etag });
+  expect(conditional.status).toBe(304);
+  expect(conditional.headers.get('etag')).toBe(etag);
+  expect(await conditional.text()).toBe('');
+  expect(renderRaster).toHaveBeenCalledTimes(1);
+
+  // Deleting diagram cleans up the .png R2 object
+  await (await import('../src/jobs.ts')).runJob(harness.env, { type: 'purge', prefix: `renders/${row.id}/` });
+  expect((await harness.env.BUCKET.list({ prefix: `renders/${row.id}/` })).objects).toHaveLength(0);
+});
+
+it('honours If-None-Match with 304 without rasterising for snapshot PNG captures', async () => {
+  const row = await createDiagram(harness.env, alice, 'u:alice', 'snapshot-png.dg', 'flow\nstep a "Snapshot"');
+  const token = (await setShare(harness.env, alice, row.id, true))!;
+  const pin = await captureSnapshot(harness.env, alice, row.id, 'light', true);
+  vi.mocked(viewerPng).mockClear();
+
+  const path = `/s/${token}.png?snapshot=${pin.id}`;
+  const first = await request(path);
+  expect(first.status).toBe(200);
+  const etag = first.headers.get('etag')!;
+  expect(etag).toMatch(/^"[\w-]{43}"$/);
+  expect(viewerPng).toHaveBeenCalledTimes(1);
+
+  // If-None-Match with current ETag returns 304 without rasterising
+  const conditional = await request(path, { 'if-none-match': etag });
+  expect(conditional.status).toBe(304);
+  expect(conditional.headers.get('etag')).toBe(etag);
+  expect(await conditional.text()).toBe('');
+  expect(viewerPng).toHaveBeenCalledTimes(1);
+});
+
+it('serves shared SVG and PNG from edge cache first and supports 304 on cache hits', async () => {
+  const row = await createDiagram(harness.env, alice, 'u:alice', 'edge-share.dg', 'flow');
+  const token = (await setShare(harness.env, alice, row.id, true))!;
+
+  const cacheStore = new Map<string, Response>();
+  const mockCache = {
+    match: vi.fn(async (req: Request) => {
+      const res = cacheStore.get(req.url);
+      return res ? res.clone() : undefined;
+    }),
+    put: vi.fn(async (req: Request, res: Response) => {
+      cacheStore.set(req.url, res.clone());
+    }),
+  };
+  (globalThis as any).caches = { default: mockCache };
+
+  try {
+    // 1. Prime edge cache
+    const first = await request(`/s/${token}.svg`);
+    expect(first.status).toBe(200);
+    expect(mockCache.put).toHaveBeenCalled();
+    const etag = first.headers.get('etag')!;
+
+    // 2. Revoke share in DB
+    await setShare(harness.env, alice, row.id, false);
+
+    // 3. Cache hit returns 200 without calling sharedDiagram
+    const cached = await request(`/s/${token}.svg`);
+    expect(cached.status).toBe(200);
+
+    // 4. Cache hit with If-None-Match returns 304
+    const cached304 = await request(`/s/${token}.svg`, { 'if-none-match': etag });
+    expect(cached304.status).toBe(304);
+  } finally {
+    delete (globalThis as any).caches;
+  }
 });

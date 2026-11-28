@@ -1,5 +1,5 @@
 export { compile, normalisePath, type Compiled, type Files } from "./workspace.ts";
-export { DOCS_MAX_PIXELS, DOCS_PAGE_WIDTH_PX, DOCS_PIXEL_RATIO, canTurn, docsScale, layout, paletteOf, sourcePayload, toSvg, type SvgOutput } from "./draw.ts";
+export { DOCS_MAX_PIXELS, DOCS_PAGE_WIDTH_PX, DOCS_PIXEL_RATIO, canTurn, layoutDirection, docsScale, layout, paletteOf, sourcePayload, toSvg, type SvgOutput } from "./draw.ts";
 export { renderPresetFile, toPng, toJpeg, toPdf, type PresetFile } from "./render.ts";
 export { SourceError, readEmbeddedSource, type EmbeddedSource } from "@dg/export";
 export { EditError, applyEdits, editSource, type EditOperation } from "./edit.ts";

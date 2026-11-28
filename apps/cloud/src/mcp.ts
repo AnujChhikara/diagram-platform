@@ -7,7 +7,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { DIAGRAM_KINDS, KINDS, RECORD_NODE_TYPES } from "@dg/model";
-import { EditError, buildReference, canTurn, compile, editSource, kindReference, layout, layoutNotes, listIcons, listKinds, type Compiled, type EditOperation } from "@dg/core/portable";
+import { EditError, buildReference, canTurn, layoutDirection, compile, editSource, kindReference, layout, layoutNotes, listIcons, listKinds, type Compiled, type EditOperation } from "@dg/core/portable";
 import {
   MAX_SOURCE_BYTES,
   RevisionConflictError,
@@ -98,7 +98,7 @@ async function check(env: Env, space: string, name: string, source: string): Pro
   const files = { ...(await spaceFiles(env, space)), [name]: source };
   const compiled = compile(files, name);
   if (!compiled.ok) return { compiled, notes: [] };
-  return { compiled, notes: layoutNotes(await layout(compiled), canTurn(compiled)) };
+  return { compiled, notes: layoutNotes(await layout(compiled), canTurn(compiled), undefined, layoutDirection(compiled)) };
 }
 
 function diagnosticsOf(compiled: Compiled) {
@@ -253,10 +253,11 @@ export function createCloudServer(env: Env, user: User): McpServer {
         if (!compiled.ok) return failure("the diagram has errors; fix them first", diagnosticsOf(compiled));
         const raster = await renderRaster({ files, entry, theme, scale: PREVIEW_SCALE, source: false });
         if (!("bytes" in raster)) return failure("the diagram has errors; fix them first");
+        const allNotes = [...notes, ...(raster.warnings ?? [])];
         return {
           content: [
             { type: "image", data: Buffer.from(raster.bytes).toString("base64"), mimeType: "image/png" },
-            { type: "text", text: notes.length === 0 ? `${compiled.doc.kind} diagram, no layout problems` : `Layout notes:\n- ${notes.join("\n- ")}` },
+            { type: "text", text: allNotes.length === 0 ? `${compiled.doc.kind} diagram, no layout problems` : `Layout notes:\n- ${allNotes.join("\n- ")}` },
           ],
         };
       }),

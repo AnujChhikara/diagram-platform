@@ -7,7 +7,7 @@ import { embedInPng, SourceError } from "@dg/export/source";
 import { EMBEDDED_FILE_MAX_BYTES } from "@dg/export/source-limits";
 import interRegular from "../../../packages/fonts/files/Inter-Regular.ttf";
 import interSemibold from "../../../packages/fonts/files/Inter-SemiBold.ttf";
-import { assertRasterBudget, docsBudgetScale, svgDimensions } from "./raster-budget.ts";
+import { assertRasterBudget, docsBudgetScale, svgDimensions, viewBudgetScale } from "./raster-budget.ts";
 import { HttpError } from "./http.ts";
 
 const JPEG_QUALITY = 90;
@@ -23,7 +23,7 @@ function ready(): Promise<void> {
 
 export type RasterRequest = { files: Files; entry: string; theme?: "auto" | "light" | "dark"; scale?: number; docs?: boolean; format?: "png" | "jpeg" | "pdf"; source?: boolean };
 
-export type Raster = { bytes: Uint8Array; contentType: string };
+export type Raster = { bytes: Uint8Array; contentType: string; warnings?: string[] };
 export type CloudPresetFile = Raster & { extension: "svg" | "png" | "jpg"; warnings: string[] };
 
 async function rasterise(svg: string, scale: number) {
@@ -73,17 +73,19 @@ export async function renderRaster(request: RasterRequest): Promise<Raster | { o
   const compiled = compile(request.files, request.entry);
   if (!compiled.ok) return { ok: false, kind: compiled.doc.kind, diagnostics: compiled.diagnostics };
   const scene = await layout(compiled);
-  const scale = request.docs ? docsBudgetScale(scene.width, scene.height, docsScale(scene.width, scene.height)) : (request.scale ?? 2);
+  const requestedScale = request.docs ? docsBudgetScale(scene.width, scene.height, docsScale(scene.width, scene.height)) : (request.scale ?? 2);
+  const { scale, warning } = viewBudgetScale(scene.width, scene.height, requestedScale);
   const theme = request.theme === "dark" ? "dark" : "light";
   assertRasterBudget(scene.width, scene.height, scale);
   const image = await rasterise(toSvg(scene, theme, { palette: paletteOf(compiled.doc.colors) }), scale);
+  const warnings = warning ? [warning] : [];
   if (request.format === "jpeg") {
     const encoded = jpeg.encode({ data: image.pixels, width: image.width, height: image.height }, JPEG_QUALITY);
-    return { bytes: encoded.data, contentType: "image/jpeg" };
+    return { bytes: encoded.data, contentType: "image/jpeg", warnings };
   }
   const png = image.asPng();
   const bytes = request.source === false ? png : embedInPng(Buffer.from(png), sourcePayload(compiled));
-  return { bytes, contentType: "image/png" };
+  return { bytes, contentType: "image/png", warnings };
 }
 
 export async function svgFor(files: Files, entry: string): Promise<string | undefined> {

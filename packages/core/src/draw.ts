@@ -12,6 +12,20 @@ export function canTurn(compiled: Compiled): boolean {
   return KINDS[compiled.doc.kind].layout === "layered";
 }
 
+/**
+ * Returns the effective layout direction for a compiled document:
+ * the explicit `direction` from the document's view block, falling back to
+ * the kind's default direction. Returns `undefined` for non-layered kinds
+ * (those that don't support a direction setting).
+ */
+export function layoutDirection(compiled: Compiled): "down" | "up" | "right" | "left" | undefined {
+  const spec = KINDS[compiled.doc.kind];
+  if (spec.layout !== "layered") return undefined;
+  const docDir = compiled.doc.view?.direction;
+  if (docDir !== undefined) return docDir;
+  return spec.direction;
+}
+
 export async function layout(compiled: Compiled): Promise<Scene> {
   const { doc, used } = compiled;
   const engine = KINDS[doc.kind].layout;
