@@ -1,7 +1,13 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { compile, layout, qualityReport } from "../src/index.ts";
 import { findPreset, qualityPreview, resolvePreset } from "../src/presets.ts";
 import type { Scene, ShapeItem, TextItem } from "@dg/layout";
+
+function readExample(name: string): string {
+  return readFileSync(fileURLToPath(new URL(`../../../examples/${name}`, import.meta.url)), "utf8");
+}
 
 const SIMPLE_FLOW = "flow\na -> b\n";
 
@@ -215,5 +221,54 @@ describe("quality report", () => {
     expect(collision!.bbox!.height).toBeGreaterThan(0);
     expect(collision!.ids).toContain("a");
     expect(collision!.ids).toContain("b");
+  });
+
+  it("still reports a genuine label-overlaps-node for a foreign label", () => {
+    // A node-label whose centre is NOT inside the box it overlaps — genuine foreign overlap
+    const scene: Scene = {
+      width: 300,
+      height: 200,
+      items: [
+        nodeShape(100, 50, 100, 60),
+        // label centred at (50, 70) — inside the left margin, NOT inside the node box — but its
+        // text width extends into the node box, so there IS an area overlap > TEXT_OVERLAP_AREA.
+        // Using a very long label so it physically overlaps the node.
+        { kind: "text", role: "node-label", x: 10, y: 80, lines: ["A very long foreign label text"], size: 14, weight: "regular", anchor: "start" },
+      ],
+    };
+    const report = qualityReport(scene);
+    expect(report.findings.some((f) => f.category === "collision" && /overlaps a node/.test(f.message))).toBe(true);
+  });
+});
+
+describe("quality: no false node-overlap findings for clean example diagrams", () => {
+  it("place-order.dg (sequence with participants) has zero 'overlaps a node' findings", async () => {
+    const files = {
+      "place-order.dg": readExample("place-order.dg"),
+      "system.dg": readExample("system.dg"),
+    };
+    const compiled = compile(files, "place-order.dg");
+    const scene = await layout(compiled);
+    const report = qualityReport(scene, compiled.doc.colors);
+    const overlaps = report.findings.filter((f) => /overlaps a node/.test(f.message));
+    expect(overlaps).toEqual([]);
+  });
+
+  it("payment-flow.dg (sequence with participants) has zero 'overlaps a node' findings", async () => {
+    const files = { "payment-flow.dg": readExample("payment-flow.dg") };
+    const compiled = compile(files, "payment-flow.dg");
+    const scene = await layout(compiled);
+    const report = qualityReport(scene, compiled.doc.colors);
+    const overlaps = report.findings.filter((f) => /overlaps a node/.test(f.message));
+    expect(overlaps).toEqual([]);
+  });
+
+  it("shop-c4.dg (C4 diagram with c4-text labels) has zero 'overlaps a node' findings", async () => {
+    const files = { "shop-c4.dg": readExample("shop-c4.dg") };
+    const compiled = compile(files, "shop-c4.dg");
+    const scene = await layout(compiled);
+    const report = qualityReport(scene, compiled.doc.colors);
+    const overlaps = report.findings.filter((f) => /overlaps a node/.test(f.message));
+    expect(overlaps).toEqual([]);
   });
 });

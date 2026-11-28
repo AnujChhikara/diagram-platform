@@ -211,6 +211,10 @@ const INTERNAL_LABEL_ROLES = new Set([
   "set-label",
   "region-label",
   "connector-label",
+  // Sequence diagram participant labels — rendered inside the participant box
+  "participant-label",
+  // C4 node texts: name, "[Type: Tech]" bracket line, and description — all rendered inside the c4 box
+  "c4-text",
 ]);
 
 function isInternalLabel(text: TextItem, box: Bounds): boolean {
