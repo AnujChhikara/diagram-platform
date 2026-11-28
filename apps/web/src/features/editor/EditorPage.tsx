@@ -157,7 +157,7 @@ function Workbench({ userId, exportRuntime, layoutOptimizer }: { userId: string 
             <button type="button" data-export="png">Download PNG <span>2× · light</span></button>
             <button type="button" data-export="png-dark">Download PNG <span>2× · dark</span></button>
             <button type="button" data-export="svg">Download SVG <span>follows reader's theme</span></button>
-            <button type="button" data-export="pdf">Download PDF <span>vector · light</span></button>
+            <button type="button" data-export="pdf" data-local-only>Download PDF <span>vector · light</span></button>
             <button type="button" data-export="jpeg">Download JPEG <span>2× · light</span></button>
             <button type="button" data-export="docs">Copy for Google Docs <span>page-width PNG</span></button>
             <hr />

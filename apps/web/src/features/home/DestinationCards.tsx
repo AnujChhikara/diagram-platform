@@ -99,8 +99,8 @@ const CARDS: Card[] = [
   {
     id: "print",
     title: "Print and email",
-    detail: "A vector PDF with the fonts embedded, or a JPEG for the tools that refuse a PNG.",
-    action: "Download the PDF",
+    detail: "A JPEG for the tools that refuse a PNG, or a vector PDF with the fonts embedded from the dg command line.",
+    action: "Export for print",
     href: "/docs#cli",
     Icon: PrintIcon,
   },

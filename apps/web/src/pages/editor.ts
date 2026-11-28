@@ -439,6 +439,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     switcher.classList.add("w-full", "h-8", "font-semibold");
     spaceBar.append(switcher);
     historyButton.hidden = false;
+    for (const element of root.querySelectorAll<HTMLElement>("[data-local-only]")) element.hidden = true;
     if (viewOnly) {
       root.dataset.viewOnly = "";
       showSyncState("saved");
