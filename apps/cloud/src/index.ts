@@ -218,12 +218,14 @@ async function storeEdgeCache(request: Request, response: Response, ctx?: Execut
 }
 
 async function sharedSvg(env: Env, token: string, request: Request, ctx?: ExecutionContext): Promise<Response> {
-  // Serve from cache first without calling sharedDiagram(env, token): a revoked share may stay visible at most 60 s, which the existing max-age already allows.
-  const cached = await matchEdgeCache(request);
-  if (cached) return cached;
+  // Authorize first (one D1 lookup) so a revoked or deleted share stops working at once;
+  // the edge cache then skips the compile and raster work. Pinned snapshots can be revoked
+  // on their own, so they always go through publicSnapshot.
   const row = await sharedDiagram(env, token);
   const params = new URL(request.url).searchParams;
   const pinned = params.get("snapshot");
+  const cached = pinned ? null : await matchEdgeCache(request);
+  if (cached) return cached;
   const result = pinned ? await publicSnapshot(env, token, pinned) : await latestRender(env, row, renderTheme(params.get("theme")), true);
   const response = imageResponse(request, result.svg, "image/svg+xml; charset=utf-8", result.id, true);
   await storeEdgeCache(request, response, ctx);
@@ -231,12 +233,14 @@ async function sharedSvg(env: Env, token: string, request: Request, ctx?: Execut
 }
 
 async function sharedPng(env: Env, token: string, request: Request, ctx?: ExecutionContext): Promise<Response> {
-  // Serve from cache first without calling sharedDiagram(env, token): a revoked share may stay visible at most 60 s, which the existing max-age already allows.
-  const cached = await matchEdgeCache(request);
-  if (cached) return cached;
+  // Authorize first (one D1 lookup) so a revoked or deleted share stops working at once;
+  // the edge cache then skips the compile and raster work. Pinned snapshots can be revoked
+  // on their own, so they always go through publicSnapshot.
   const row = await sharedDiagram(env, token);
   const params = new URL(request.url).searchParams;
   const pinned = params.get("snapshot");
+  const cached = pinned ? null : await matchEdgeCache(request);
+  if (cached) return cached;
   if (pinned) {
     const snapshot = await publicSnapshot(env, token, pinned);
     const etag = await sha256(`${snapshot.id}:png`);

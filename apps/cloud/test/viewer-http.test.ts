@@ -9,7 +9,7 @@ import { database, alice } from './helpers/database.ts';
 import { createDiagram, setShare } from '../src/diagrams.ts';
 import { sha256 } from '../src/crypto.ts';
 import { captureSnapshot } from '../src/render-snapshots.ts';
-import { renderRaster, viewerPng } from '../src/engine.ts';
+import { renderRaster, themeSvgFor, viewerPng } from '../src/engine.ts';
 let harness: Awaited<ReturnType<typeof database>>;
 const cookie = 'dg_session=viewer-test-session';
 beforeAll(async () => {
@@ -121,7 +121,7 @@ it('honours If-None-Match with 304 without rasterising for snapshot PNG captures
   expect(viewerPng).toHaveBeenCalledTimes(1);
 });
 
-it('serves shared SVG and PNG from edge cache first and supports 304 on cache hits', async () => {
+it('serves authorized shared images from the edge cache and refuses revoked shares even when cached', async () => {
   const row = await createDiagram(harness.env, alice, 'u:alice', 'edge-share.dg', 'flow');
   const token = (await setShare(harness.env, alice, row.id, true))!;
 
@@ -138,22 +138,68 @@ it('serves shared SVG and PNG from edge cache first and supports 304 on cache hi
   (globalThis as any).caches = { default: mockCache };
 
   try {
-    // 1. Prime edge cache
-    const first = await request(`/s/${token}.svg`);
-    expect(first.status).toBe(200);
-    expect(mockCache.put).toHaveBeenCalled();
-    const etag = first.headers.get('etag')!;
+    // 1. Prime edge cache for both SVG and PNG
+    const firstSvg = await request(`/s/${token}.svg`);
+    expect(firstSvg.status).toBe(200);
+    const svgEtag = firstSvg.headers.get('etag')!;
+    expect(svgEtag).toMatch(/^"[\w-]{43}"$/);
 
-    // 2. Revoke share in DB
+    const firstPng = await request(`/s/${token}.png`);
+    expect(firstPng.status).toBe(200);
+    const pngEtag = firstPng.headers.get('etag')!;
+    expect(pngEtag).toMatch(/^"[\w-]{43}"$/);
+
+    expect(cacheStore.has(`http://localhost/s/${token}.svg`)).toBe(true);
+    expect(cacheStore.has(`http://localhost/s/${token}.png`)).toBe(true);
+
+    vi.mocked(themeSvgFor).mockClear();
+    vi.mocked(renderRaster).mockClear();
+
+    // 2. With sharing ON and primed edge cache:
+    // GET /s/<token>.svg is served from cache (render path not called) and 304 on If-None-Match
+    const cachedSvg = await request(`/s/${token}.svg`);
+    expect(cachedSvg.status).toBe(200);
+    expect(cachedSvg.headers.get('etag')).toBe(svgEtag);
+    expect(themeSvgFor).not.toHaveBeenCalled();
+
+    const conditionalSvg = await request(`/s/${token}.svg`, { 'if-none-match': svgEtag });
+    expect(conditionalSvg.status).toBe(304);
+    expect(conditionalSvg.headers.get('etag')).toBe(svgEtag);
+    expect(themeSvgFor).not.toHaveBeenCalled();
+
+    // GET /s/<token>.png is served from cache (raster path not called) and 304 on If-None-Match
+    const cachedPng = await request(`/s/${token}.png`);
+    expect(cachedPng.status).toBe(200);
+    expect(cachedPng.headers.get('etag')).toBe(pngEtag);
+    expect(renderRaster).not.toHaveBeenCalled();
+    expect(themeSvgFor).not.toHaveBeenCalled();
+
+    const conditionalPng = await request(`/s/${token}.png`, { 'if-none-match': pngEtag });
+    expect(conditionalPng.status).toBe(304);
+    expect(conditionalPng.headers.get('etag')).toBe(pngEtag);
+    expect(renderRaster).not.toHaveBeenCalled();
+    expect(themeSvgFor).not.toHaveBeenCalled();
+
+    // 3. After sharing is turned OFF, the same URLs return 404 even though edge cache still holds an entry
     await setShare(harness.env, alice, row.id, false);
 
-    // 3. Cache hit returns 200 without calling sharedDiagram
-    const cached = await request(`/s/${token}.svg`);
-    expect(cached.status).toBe(200);
+    expect(cacheStore.has(`http://localhost/s/${token}.svg`)).toBe(true);
+    expect(cacheStore.has(`http://localhost/s/${token}.png`)).toBe(true);
 
-    // 4. Cache hit with If-None-Match returns 304
-    const cached304 = await request(`/s/${token}.svg`, { 'if-none-match': etag });
-    expect(cached304.status).toBe(304);
+    const revokedSvg = await request(`/s/${token}.svg`);
+    expect(revokedSvg.status).toBe(404);
+
+    const revokedConditionalSvg = await request(`/s/${token}.svg`, { 'if-none-match': svgEtag });
+    expect(revokedConditionalSvg.status).toBe(404);
+
+    const revokedPng = await request(`/s/${token}.png`);
+    expect(revokedPng.status).toBe(404);
+
+    const revokedConditionalPng = await request(`/s/${token}.png`, { 'if-none-match': pngEtag });
+    expect(revokedConditionalPng.status).toBe(404);
+
+    expect(themeSvgFor).not.toHaveBeenCalled();
+    expect(renderRaster).not.toHaveBeenCalled();
   } finally {
     delete (globalThis as any).caches;
   }
