@@ -1,2 +1,0 @@
--- C2: unique public delivery token hashes for hash-authorized public artifact reads.
-CREATE UNIQUE INDEX managed_deliveries_token_hash_unique ON managed_deliveries(token_hash) WHERE token_hash IS NOT NULL;

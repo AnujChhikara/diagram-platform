@@ -1,31 +1,25 @@
 import { EditorLoading } from "../../components/Loading.tsx";
 import { NewDiagramDialog } from "./NewDiagramDialog.tsx";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { usePageMeta } from "../../app/meta.ts";
-import { useSessionState } from "../../app/session.ts";
-import { AppLink } from "../../components/AppLink.tsx";
-import { AuthGate } from "../../components/AuthGate.tsx";
 import { mountEditor } from "../../pages/editor.ts";
 import { COLOR_SLOTS } from "./colors.ts";
-import type { ExportApplyHandler, ExportRuntime, ExportSnapshot } from "./ExportDialog.tsx";
+import type { ExportApplyHandler, ExportSnapshot } from "./ExportDialog.tsx";
 
 const ExportDialog = lazy(() => import("./ExportDialog.tsx").then((module) => ({ default: module.ExportDialog })));
 
 const COLOR_GROUPS = [...new Set(COLOR_SLOTS.map((slot) => slot.group))];
 
-function Workbench({ userId, exportRuntime, layoutOptimizer }: { userId: string | null; exportRuntime: ExportRuntime | null; layoutOptimizer: boolean }) {
+export function EditorPage() {
+  usePageMeta("Editor · dg");
   const root = useRef<HTMLDivElement>(null);
-  const client = useQueryClient();
-  const navigate = useNavigate();
   const location = useLocation();
   const [entry, restart] = useState(0);
   const [loading, setLoading] = useState(true);
   const [exportSnapshot, setExportSnapshot] = useState<ExportSnapshot | null>(null);
   const [exportReturnFocus, setExportReturnFocus] = useState<HTMLElement | null>(null);
   const [exportApply, setExportApply] = useState<ExportApplyHandler | null>(null);
-  const exportEnabled = exportRuntime !== null;
   const onPresetExport = useCallback((source: Omit<ExportSnapshot, "id">, returnFocus: HTMLElement, applyDirection?: ExportApplyHandler) => {
     const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     setExportSnapshot(Object.freeze({ ...source, id }));
@@ -33,13 +27,6 @@ function Workbench({ userId, exportRuntime, layoutOptimizer }: { userId: string 
     setExportApply(() => applyDirection ?? null);
   }, []);
 
-  useEffect(() => {
-    if (!exportEnabled) {
-      setExportSnapshot(null);
-      setExportReturnFocus(null);
-      setExportApply(null);
-    }
-  }, [exportEnabled]);
   useEffect(() => {
     setExportSnapshot(null);
     setExportReturnFocus(null);
@@ -50,20 +37,22 @@ function Workbench({ userId, exportRuntime, layoutOptimizer }: { userId: string 
     if (!root.current) return;
     let active = true;
     setLoading(true);
-    const editor = mountEditor(root.current, { userId, presetExportEnabled: exportEnabled, onPresetExport, queryClient: client, navigate, restart: () => restart((value) => value + 1) });
+    const editor = mountEditor(root.current, { onPresetExport });
     void editor.ready.then(() => { if (active) setLoading(false); });
     return () => { active = false; editor.dispose(); };
-  }, [userId, client, navigate, entry, location.key, exportEnabled, onPresetExport]);
+  }, [entry, location.key, onPresetExport]);
+
   const command = (id: string, action: string): void => {
     const target = root.current?.querySelector<HTMLElement>(`#${id}`);
     if (action === "show-modal") (target as HTMLDialogElement)?.showModal();
     else if (action === "close") (target as HTMLDialogElement)?.close();
     else target?.togglePopover();
   };
+
   return <><div key={`${entry}:${location.key}`} ref={root} className="editor-workbench relative min-h-0 h-[calc(100dvh-var(--header-height))] w-full grid grid-rows-[minmax(0,1fr)] overflow-hidden bg-[var(--bg)] max-[760px]:h-auto max-[760px]:overflow-visible">
     {loading ? <EditorLoading /> : null}
     <main id="main" className="workbench grid grid-cols-[220px_minmax(300px,var(--left))_6px_minmax(300px,1fr)] h-full min-h-0 min-w-0 w-full max-[1100px]:grid-cols-[minmax(280px,var(--left))_6px_minmax(280px,1fr)] max-[760px]:grid-cols-1 max-[760px]:grid-rows-[60dvh_70dvh]" aria-busy={loading} style={{ visibility: loading ? "hidden" : undefined }}>
-      <aside className="files-pane grid grid-rows-[auto_1fr_auto] min-h-0 border-r border-[var(--border)] bg-[var(--surface)] max-[1100px]:hidden [&:has(.space-bar)]:grid-rows-[auto_auto_minmax(0,1fr)_auto]" aria-label="Files">
+      <aside className="files-pane grid grid-rows-[auto_1fr_auto] min-h-0 border-r border-[var(--border)] bg-[var(--surface)] max-[1100px]:hidden" aria-label="Files">
         <div className="pane-header flex items-center justify-between gap-2 p-[10px_10px_10px_16px]">
           <h2 className="text-[13px] font-semibold text-[color:var(--text-muted)]">Files</h2>
           <span className="toolbar-spacer flex-1"></span>
@@ -97,10 +86,6 @@ function Workbench({ userId, exportRuntime, layoutOptimizer }: { userId: string 
           <span className="file-name font-semibold text-[14px] max-[1100px]:hidden"></span>
           <span className="kind-badge pill flex-none whitespace-nowrap empty:hidden max-[480px]:hidden"></span>
           <span className="toolbar-spacer flex-1"></span>
-          <button className="btn btn-ghost history-button" type="button" title="Version history" aria-expanded="false" aria-controls="history-panel" hidden>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5M12 7v5l3 2" /></svg>
-            <span className="format-label">History</span>
-          </button>
           <button className="btn btn-ghost format-button" type="button" title="Format (⌘S / Ctrl+S)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13" /></svg>
             <span className="format-label">Format</span>
@@ -152,8 +137,8 @@ function Workbench({ userId, exportRuntime, layoutOptimizer }: { userId: string 
             <button type="button" data-file-action="delete" className="menu-danger text-[color:var(--danger)]">Delete…</button>
           </div>
           <div id="export-menu" className="menu origin-top-right transition-[opacity,transform] duration-150 ease-[var(--ease-out)] transition-discrete m-0 p-1.5 min-w-[260px] border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)] text-[color:var(--text)] shadow-[var(--shadow)] inset-auto fixed [&:popover-open]:opacity-100 [&:popover-open]:scale-100 [&:not(:popover-open)]:opacity-0 [&:not(:popover-open)]:scale-[0.97] [&:popover-open]:starting:opacity-0 [&:popover-open]:starting:scale-[0.97] [&_button]:flex [&_button]:w-full [&_button]:items-baseline [&_button]:justify-between [&_button]:gap-4 [&_button]:px-2.5 [&_button]:py-2 [&_button]:border-0 [&_button]:rounded-[4px] [&_button]:bg-transparent [&_button]:text-[color:var(--text)] [&_button]:font-inherit [&_button]:text-[13.5px] [&_button]:font-medium [&_button]:text-start [&_button]:cursor-pointer [&_button:hover]:bg-[var(--surface-2)] [&_button:focus-visible]:bg-[var(--surface-2)] [&_button_span]:text-[color:var(--text-faint)] [&_button_span]:text-[12px] [&_button_span]:font-normal [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-[var(--border)] [&_hr]:my-1.5 [&_hr]:mx-1" popover="auto">
-            <button type="button" data-export="preset" hidden={!exportEnabled}>Export for… <span>choose a destination</span></button>
-            <hr hidden={!exportEnabled} />
+            <button type="button" data-export="preset">Export for… <span>choose a destination</span></button>
+            <hr />
             <button type="button" data-export="png">Download PNG <span>2× · light</span></button>
             <button type="button" data-export="png-dark">Download PNG <span>2× · dark</span></button>
             <button type="button" data-export="svg">Download SVG <span>follows reader's theme</span></button>
@@ -166,29 +151,8 @@ function Workbench({ userId, exportRuntime, layoutOptimizer }: { userId: string 
             <button type="button" data-export="mermaid">Copy as Mermaid <span>for GitHub, GitLab, Notion</span></button>
             <button type="button" data-export="mermaid-file">Download .mmd</button>
             <button type="button" data-export="source">Download .dg source</button>
-            <hr className="share-only" hidden />
-            <button type="button" data-export="share" className="share-only" hidden>Share link… <span>view only</span></button>
-            <button type="button" data-export="unshare" className="share-only" hidden>Stop sharing</button>
           </div>
         </div>
-        <aside className="history-panel absolute inset-y-12 inset-x-0 right-0 z-[6] grid grid-rows-[auto_minmax(0,1fr)_auto_auto] w-[min(320px,100%)] border-l border-[var(--border)] bg-[var(--surface)] shadow-[-12px_0_32px_-24px_var(--shadow-color)]" id="history-panel" aria-label="Version history" hidden>
-          <div className="history-head flex items-center justify-between p-[10px_10px_10px_16px] border-b border-[var(--border)]">
-            <h2 className="text-[13.5px] font-semibold">Version history</h2>
-            <button className="icon-btn history-close" type="button" title="Close">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-              <span className="visually-hidden">Close version history</span>
-            </button>
-          </div>
-          <ol className="version-list m-0 p-1.5 list-none overflow-auto"></ol>
-          <div className="version-banner grid gap-2.5 p-[12px_14px] border-t border-[var(--border)] bg-[var(--accent-soft)] text-[13.5px]" hidden>
-            <span className="version-banner-text font-[560]"></span>
-            <div className="version-actions flex gap-2">
-              <button className="btn version-back flex-1 h-8 text-[13px]" type="button">Back to current</button>
-              <button className="btn btn-primary version-restore flex-1 h-8 text-[13px]" type="button">Restore</button>
-            </div>
-          </div>
-          <p className="history-note p-[10px_16px_12px] border-t border-[var(--border)] text-[color:var(--text-faint)] text-[12px]">Saves within two minutes of each other become one version. The last 50 are kept.</p>
-        </aside>
         <div className="preview-viewport relative overflow-auto overscroll-contain bg-[var(--bg)] cursor-grab focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-[-2px] data-[panning]:cursor-grabbing" tabIndex={0} role="region" aria-label="Diagram preview">
           <div className="preview-surface grid place-items-center min-w-full min-h-full w-max p-8">
             <div className="preview-canvas relative block">
@@ -200,14 +164,18 @@ function Workbench({ userId, exportRuntime, layoutOptimizer }: { userId: string 
             <p>Nothing to show yet. Start typing, or pick an example from the files list.</p>
           </div>
         </div>
-        <div className="status-bar flex items-center gap-2 h-8 px-3 border-t border-[var(--border)] bg-[var(--surface)] text-[12.5px] text-[color:var(--text-muted)] min-w-0 whitespace-nowrap overflow-hidden data-[sync-error]:h-auto data-[sync-error]:min-h-8 data-[sync-error]:flex-wrap data-[sync-error]:overflow-visible data-[sync-error]:py-2 data-[sync-error]:gap-x-3 data-[sync-error]:gap-y-1.5">
+        <div className="status-bar group/status flex items-center gap-2 h-8 px-3 border-t border-[var(--border)] bg-[var(--surface)] text-[12.5px] text-[color:var(--text-muted)] min-w-0 whitespace-nowrap overflow-hidden data-[save-error]:h-auto data-[save-error]:min-h-8 data-[save-error]:flex-wrap data-[save-error]:overflow-visible data-[save-error]:whitespace-normal data-[save-error]:py-1.5 data-[save-error]:gap-x-3 data-[save-error]:gap-y-1.5">
           <span className="status-dot w-2 h-2 rounded-full bg-[var(--text-faint)] data-[state=ok]:bg-[var(--teal)] data-[state=error]:bg-[var(--danger)] data-[state=busy]:bg-[var(--amber)]" data-state="idle"></span>
           <span className="status-text overflow-hidden text-ellipsis">Loading…</span>
           <span className="toolbar-spacer flex-1"></span>
-          <span className="save-state text-[color:var(--text-faint)] whitespace-nowrap data-[state=error]:text-[var(--danger)]" hidden></span>
-          <AppLink className="allowance-link text-[var(--text)] underline-offset-3" href="/account" hidden>View daily allowance</AppLink>
-          <button className="btn editor-retry" type="button" hidden onClick={() => restart((value) => value + 1)}>Retry loading workspace</button>
-          <span className="status-hint text-[color:var(--text-faint)] max-[640px]:hidden max-[760px]:hidden">Drag nodes to move · double-click to unpin · <kbd>⌘</kbd><kbd>S</kbd> format · <kbd>Ctrl</kbd>+scroll zoom</span>
+          <span className="save-state text-[color:var(--text-faint)] data-[state=saved]:text-[var(--text-muted)] data-[state=fallback]:text-[var(--amber)] data-[state=error]:text-[var(--danger)]" aria-live="polite"></span>
+          <button className="btn save-restore-fallback h-7 px-2.5 text-[12px]" type="button" hidden>Restore backup</button>
+          <button className="btn save-backup h-7 px-2.5 text-[12px]" type="button" hidden>Download backup</button>
+          <button className="btn save-raw-backup h-7 px-2.5 text-[12px]" type="button" hidden>Download raw backup</button>
+          <button className="btn btn-danger save-replace-storage h-7 px-2.5 text-[12px]" type="button" hidden>Replace saved data</button>
+          <button className="btn save-retry h-7 px-2.5 text-[12px]" type="button" hidden>Retry save</button>
+          <button className="btn editor-retry h-7 px-2.5 text-[12px]" type="button" hidden onClick={() => restart((value) => value + 1)}>Retry loading workspace</button>
+          <span className="status-hint text-[color:var(--text-faint)] group-data-[save-error]/status:hidden max-[640px]:hidden max-[760px]:hidden">Drag nodes to move · double-click to unpin · <kbd>⌘</kbd><kbd>S</kbd> format · <kbd>Ctrl</kbd>+scroll zoom</span>
         </div>
       </section>
     </main>
@@ -274,12 +242,11 @@ function Workbench({ userId, exportRuntime, layoutOptimizer }: { userId: string 
       </form>
     </dialog>
   </div>
-  {exportSnapshot && exportRuntime ? <Suspense fallback={<p className="export-lazy-status fixed z-[1000] inset-auto bottom-4 right-4 p-[10px_14px] border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)] text-[color:var(--text-muted)] shadow-[var(--shadow)] text-[13px]" role="status">Opening export options…</p>}>
+  {exportSnapshot ? <Suspense fallback={<p className="export-lazy-status fixed z-[1000] inset-auto bottom-4 right-4 p-[10px_14px] border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)] text-[color:var(--text-muted)] shadow-[var(--shadow)] text-[13px]" role="status">Opening export options…</p>}>
     <ExportDialog
       snapshot={exportSnapshot}
-      accountId={userId ?? "local-node"}
-      runtime={exportRuntime}
-      layoutOptimizer={layoutOptimizer}
+      runtime="local"
+      layoutOptimizer={true}
       applyDirection={exportApply ?? undefined}
       returnFocus={exportReturnFocus}
       onDismiss={() => { setExportSnapshot(null); setExportReturnFocus(null); setExportApply(null); }}
@@ -287,19 +254,4 @@ function Workbench({ userId, exportRuntime, layoutOptimizer }: { userId: string 
   </Suspense> : null}</>;
 }
 
-export function EditorPage() {
-  usePageMeta("Editor · dg");
-  const session = useSessionState();
-  return <AuthGate allowLocal>{(user) => {
-    const exportRuntime: ExportRuntime | null = session.status === "local"
-      ? "local"
-      : session.status === "signed-in" && session.user.id === user.id && session.v1 === true
-        ? "cloud"
-        : null;
-    const layoutOptimizer = session.status === "local"
-      ? true
-      : session.status === "signed-in" && session.layoutOptimizer === true;
-    return <Workbench key={user.id || "local"} userId={user.id || null} exportRuntime={exportRuntime} layoutOptimizer={layoutOptimizer} />;
-  }}</AuthGate>;
-}
 export default EditorPage;

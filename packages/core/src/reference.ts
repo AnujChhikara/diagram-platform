@@ -45,7 +45,8 @@ A Google Docs page is about 624 pt wide, so a diagram wider than about 1,000 px 
 - Keep labels short; put detail in desc= (C4) or a note.
 - render (MCP), dg render and the editor report layout notes: overlapping nodes or labels, edges through nodes, crossings and small text. Fix them before exporting.
 
-## Working with the MCP tools
+## Working with local MCP tools
+After pnpm install, configure your MCP client to launch node /path/to/diagram-platform/apps/mcp/src/main.ts over stdio. The tools operate separately from browser storage. Check how your AI client handles diagram content before sharing it.
 1. list_kinds to pick a kind, or language_reference once for everything. 2. Write the diagram as text, or send it as a JSON model. 3. validate and apply every fix. 4. render as png to look at it, and act on its layout notes. 5. Use edit for small changes. 6. export to a file.`;
 
 export function kindReference(spec: KindSpec): string {

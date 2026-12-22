@@ -39,7 +39,7 @@ dg export diagram.dg -f json -o -            # the typed model on stdout
 
 `dg presets` lists each destination preset with its formats. With `--preset`, the CLI keeps the diagram's own geometry for PNG, JPEG and SVG: the preset supplies the default density or fitted scale, and the output is not placed on a page. Only PDF uses the preset's page size and margins.
 
-The editor's **Export for…** dialog and the local `/api/export-file` place content on the full preset canvas described in the [product reference](../product.md#12-export-and-source-recovery). The CLI does not use that canvas planner, so the same preset id can produce different pixels from the CLI and from the dialog. Use the dialog when you need the exact placement a destination was designed for.
+The editor’s **Export for…** dialog places content on the full preset canvas. The CLI does not use that canvas planner, so the same preset id can produce different pixels from the CLI and from the dialog. Use the dialog when you need the exact placement a destination was designed for.
 
 ## Checking and formatting
 

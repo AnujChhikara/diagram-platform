@@ -1,505 +1,583 @@
-import { LoadingRows } from "../../components/Loading.tsx";
-import { Input } from "../../components/ui/input.tsx";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { createToken, listTokens, revokeToken, type ApiToken } from "../../shared/cloud.ts";
-import { confirmDialog } from "../../shared/confirm.ts";
-import { exactTime, timeAgo } from "../../shared/time.ts";
-import { toast } from "../../shared/ui.ts";
-import { keys } from "../../app/keys.ts";
-import { useSessionState } from "../../app/session.ts";
+import {
+  ArrowRight,
+  BookOpen,
+  Check,
+  Code2,
+  Copy,
+  FolderOpen,
+  ShieldAlert,
+  Terminal,
+  Wrench,
+} from "lucide-react";
+import { AppLink } from "../../components/AppLink.tsx";
+import { Button } from "../../components/ui/button.tsx";
 import { usePageMeta } from "../../app/meta.ts";
-import { markSignInStarted, trackAgentSetup } from "../../shared/journey.ts";
-import { MCP_URL, TOKEN_PLACEHOLDER, remoteClients, type Client } from "./clients.ts";
+import { copyText, toast } from "../../shared/ui.ts";
 
-function TokenPanel({ userId, onToken }: { userId: string; onToken: (token: string) => void }) {
-  const [freshToken, setFreshToken] = useState<string | undefined>(undefined);
-  const tokens = useQuery({ queryKey: keys.private.tokens(userId), queryFn: ({ signal }) => listTokens(signal), staleTime: 30_000 });
-  const create = useMutation({
-    mutationFn: (name: string) => createToken(name),
-    onSuccess: (made) => {
-      trackAgentSetup("token_created");
-      setFreshToken(made.token);
-      onToken(made.token);
-      void tokens.refetch();
-    },
-    onError: (error: unknown) => toast(error instanceof Error ? error.message : "Could not create the token", "error"),
-  });
-  const revoke = useMutation({
-    mutationFn: (id: string) => revokeToken(id),
-    onSuccess: () => void tokens.refetch(),
-    onError: (error: unknown) => toast(error instanceof Error ? error.message : "Could not revoke", "error"),
-  });
+const MCP_ENTRY = "/path/to/diagram-platform/apps/mcp/src/main.ts";
+const MCP_COMMAND = `node ${MCP_ENTRY}`;
 
-  const rows = tokens.data ?? [];
+type Snippet = { label: string; code: string };
+type ClientConfig = {
+  id: string;
+  name: string;
+  intro: string;
+  snippets: Snippet[];
+  check: string;
+};
 
-  const onRevoke = async (token: ApiToken): Promise<void> => {
-    const sure = await confirmDialog({
-      title: `Revoke ${token.name}?`,
-      message: "Agents using this token lose access to your account straight away.",
-      action: "Revoke",
-      danger: true,
-    });
-    if (!sure) return;
-    revoke.mutate(token.id);
+function prettyJson(value: unknown): string {
+  return JSON.stringify(value, null, 2);
+}
+
+const LOCAL_CLIENTS: ClientConfig[] = [
+  {
+    id: "json",
+    name: "MCP JSON",
+    intro:
+      "Standard stdio configuration accepted by most MCP clients. Replace the placeholder path with the absolute path to your local copy of diagram-platform.",
+    snippets: [
+      {
+        label: "mcp.json",
+        code: prettyJson({
+          mcpServers: {
+            dg: {
+              command: "node",
+              args: [MCP_ENTRY],
+            },
+          },
+        }),
+      },
+    ],
+    check:
+      "Restart or reload your MCP client and ask it to call list_kinds. It should return dg's supported diagram kinds.",
+  },
+  {
+    id: "claude-code",
+    name: "Claude Code",
+    intro:
+      "Register the local stdio server once using Node.js. No tokens or environment variables are required.",
+    snippets: [
+      {
+        label: "Terminal",
+        code: `claude mcp add dg -- node ${MCP_ENTRY}`,
+      },
+    ],
+    check:
+      "Run claude mcp list, or /mcp inside Claude Code; dg should appear as a local stdio server.",
+  },
+  {
+    id: "claude-desktop",
+    name: "Claude Desktop",
+    intro:
+      "Open Settings, Developer, Edit Config, add dg under mcpServers, and restart Claude Desktop.",
+    snippets: [
+      {
+        label: "claude_desktop_config.json",
+        code: prettyJson({
+          mcpServers: {
+            dg: {
+              command: "node",
+              args: [MCP_ENTRY],
+            },
+          },
+        }),
+      },
+    ],
+    check:
+      "After restarting Claude Desktop, dg's tools appear in the tools menu for a new chat.",
+  },
+  {
+    id: "cursor",
+    name: "Cursor",
+    intro: "Add the local stdio entry to your Cursor MCP configuration.",
+    snippets: [
+      {
+        label: "mcp.json",
+        code: prettyJson({
+          mcpServers: {
+            dg: {
+              command: "node",
+              args: [MCP_ENTRY],
+            },
+          },
+        }),
+      },
+    ],
+    check:
+      "Reload MCP servers in Cursor settings and confirm dg lists its tools.",
+  },
+  {
+    id: "vscode",
+    name: "VS Code",
+    intro: "Configure dg as a local stdio server in your workspace MCP config.",
+    snippets: [
+      {
+        label: ".vscode/mcp.json",
+        code: prettyJson({
+          servers: {
+            dg: {
+              type: "stdio",
+              command: "node",
+              args: [MCP_ENTRY],
+            },
+          },
+        }),
+      },
+    ],
+    check:
+      "Run MCP: List Servers from the Command Palette, start dg, and check its available tools.",
+  },
+  {
+    id: "codex",
+    name: "Codex",
+    intro: "Add a stdio MCP server block to your Codex configuration.",
+    snippets: [
+      {
+        label: "config.toml",
+        code: `[mcp_servers.dg]\ncommand = "node"\nargs = ["${MCP_ENTRY}"]`,
+      },
+    ],
+    check: "Open a new terminal and verify dg appears in your MCP server list.",
+  },
+  {
+    id: "opencode",
+    name: "OpenCode",
+    intro: "Register dg as a local MCP server in your OpenCode configuration.",
+    snippets: [
+      {
+        label: "opencode.json",
+        code: prettyJson({
+          mcp: {
+            dg: {
+              type: "local",
+              command: ["node", MCP_ENTRY],
+              enabled: true,
+            },
+          },
+        }),
+      },
+    ],
+    check: "Run opencode mcp list and confirm dg is enabled.",
+  },
+];
+
+const MCP_TOOLS: { name: string; description: string }[] = [
+  {
+    name: "list_kinds",
+    description:
+      "Every diagram kind dg can draw, with what it is for, its node types, and a short example.",
+  },
+  {
+    name: "language_reference",
+    description:
+      "Syntax for a single kind (short) or the full language reference across all kinds.",
+  },
+  {
+    name: "list_icons",
+    description:
+      "Search cloud and technology icon names (for example \"aws queue\" or \"postgres\").",
+  },
+  {
+    name: "list_examples, get_example",
+    description: "List bundled .dg examples and read the source of one example.",
+  },
+  {
+    name: "validate",
+    description:
+      "Parse a diagram and return errors/warnings with line, column, fixes, and optional JSON model.",
+  },
+  {
+    name: "format",
+    description: "Return canonical .dg text if the diagram parses cleanly.",
+  },
+  {
+    name: "render",
+    description:
+      "Render PNG preview images or SVG markup, including layout notes and node positions for pinning.",
+  },
+  {
+    name: "quality",
+    description:
+      "Check a rendered diagram for collisions, crossings, contrast, clipped labels, and page fit.",
+  },
+  {
+    name: "optimize_layout",
+    description:
+      "Read-only proposal comparing the current layout with the alternate layered direction at a destination preset.",
+  },
+  {
+    name: "edit",
+    description:
+      "Apply structured edits (add_node, remove, rename, set_label, set_attr, connect, disconnect, add_field, remove_field, set_series, pin, unpin, set_direction). Optional write: true updates a local file.",
+  },
+  {
+    name: "import_diagram, import_mermaid",
+    description:
+      "Convert Mermaid, PlantUML, draw.io, or D2 into .dg text, optionally writing to a local output file.",
+  },
+  {
+    name: "export",
+    description:
+      "Write SVG, PNG, JPEG, PDF, a Google Docs-sized PNG, Mermaid, or JSON to disk (or return Mermaid/JSON text with output \"-\").",
+  },
+];
+
+function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  const onCopy = async (): Promise<void> => {
+    const ok = await copyText(text);
+    if (ok) {
+      setCopied(true);
+      toast("Copied");
+    } else {
+      toast("Could not copy; select the text instead", "error");
+    }
   };
 
   return (
-    <div className="token-panel grid grid-cols-[minmax(0,1fr)] gap-[14px] mb-5 p-5 border border-[var(--border)] rounded-[var(--radius-lg)] bg-[var(--surface)] min-w-0">
-      <h3 className="text-[16px]">Access tokens</h3>
-      <form
-        className="token-form flex gap-2 min-w-0 max-[720px]:flex-col"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const input = event.currentTarget.elements.namedItem("name") as HTMLInputElement;
-          const name = input.value.trim();
-          if (!name) return;
-          create.mutate(name, { onSuccess: () => (input.value = "") });
-        }}
-      >
-        <Input type="text" name="name" required maxLength={60} placeholder="Name it, for example Claude Code on my laptop" className="token-name flex-1 min-w-0 h-11 px-3.5 border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface)] text-[var(--text)] font-inherit text-[14px]" aria-label="Token name" />
-        <button className="btn btn-primary" type="submit" disabled={create.isPending}>
-          Create token
-        </button>
-      </form>
-      {freshToken ? (
-        <div className="token-reveal grid gap-2 p-3 rounded-[var(--radius)] bg-[var(--surface-2)] border border-[var(--border)]">
-          <p className="text-[var(--text)] text-[13.5px] font-[520]">Copy this token now. It won't be shown again; the setup below already uses it.</p>
-          <div className="share-row flex gap-2">
-            <Input type="text" readOnly value={freshToken} className="share-url flex-1 min-w-0 h-11 px-3.5 border border-[var(--border-strong)] rounded-[var(--radius)] bg-[var(--surface-2)] text-[var(--text)] font-mono text-[12.5px]" aria-label="New access token" onFocus={(event) => event.currentTarget.select()} />
-            <button
-              className="btn btn-primary"
-              type="button"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(freshToken);
-                  toast("Copied");
-                } catch {
-                  toast("Could not copy; select the text instead", "error");
-                }
-              }}
-            >
-              Copy
-            </button>
-          </div>
-        </div>
-      ) : null}
-      {tokens.isPending ? <LoadingRows label="Loading access tokens…" /> : tokens.isError ? (
-        <div role="alert"><p>Could not load access tokens.</p><button className="btn" type="button" onClick={() => void tokens.refetch()}>Try again</button></div>
-      ) : rows.length > 0 ? (
-        <ul className="token-list grid grid-cols-[minmax(0,1fr)] m-0 p-0 list-none border-t border-[var(--border)] min-w-0">
-          {rows.map((token) => (
-            <li className="token-row flex items-center justify-between gap-3 py-2.5 border-b border-[var(--border)] min-w-0" key={token.id}>
-              <div className="token-info grid grid-cols-[minmax(0,1fr)] gap-0.5 min-w-0">
-                <strong>{token.name}</strong>
-                <span className="text-[var(--text-faint)] text-[12.5px] font-mono break-words" title={`Created ${exactTime(token.createdAt)}`}>
-                  {token.prefix}… · created {timeAgo(token.createdAt)} · {token.lastUsedAt === null ? "never used" : `last used ${timeAgo(token.lastUsedAt)}`}
-                </span>
-              </div>
-              <button className="btn btn-ghost token-revoke h-[30px] text-[13px]" type="button" onClick={() => void onRevoke(token)}>
-                Revoke
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="token-empty text-[13.5px]">No tokens yet. Each agent or machine gets its own, so you can revoke one without the others.</p>
-      )}
-    </div>
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="h-8 gap-1.5 px-2.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
+      onClick={() => void onCopy()}
+      aria-label={`${label} snippet`}
+    >
+      {copied ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+      <span>{copied ? "Copied" : label}</span>
+    </Button>
   );
 }
 
 export function AgentsPage() {
-  const session = useSessionState();
-  const identity = session.status === "signed-in" ? session.user.id : session.status;
-  return <AgentsContent key={identity} />;
-}
-
-function AgentsContent() {
   usePageMeta(
-    "Agents · dg",
-    "Connect dg to Claude Code, Codex, OpenCode, Cursor, VS Code, Gemini CLI or any MCP client, so your agent can draw, check and export diagrams.",
+    "Agents (local MCP) · dg",
+    "Run dg's optional local stdio MCP server with Node.js so your own AI client can validate, render, edit, import, and export local .dg files.",
   );
-  const session = useSessionState();
   const navigate = useNavigate();
   const route = useLocation();
-  const [selected, setSelected] = useState("claude-code");
-  const [freshToken, setFreshToken] = useState<string | undefined>(undefined);
-  const [previewTab, setPreviewTab] = useState("chat");
-
-  const signedIn = session.status === "signed-in";
+  const [selected, setSelected] = useState<string>("json");
 
   useEffect(() => {
     const hash = route.hash.slice(1);
-    if (hash) setSelected(hash);
+    if (hash && LOCAL_CLIENTS.some((client) => client.id === hash)) {
+      setSelected(hash);
+    }
   }, [route.hash]);
 
-  const clients: Client[] = useMemo(() => remoteClients(MCP_URL, freshToken ?? TOKEN_PLACEHOLDER), [freshToken]);
-
-  const current = clients.find((client) => client.id === selected) ?? clients[0]!;
-
-  const onCreateToken = (token: string): void => {
-    setFreshToken(token);
-  };
+  const current = LOCAL_CLIENTS.find((client) => client.id === selected) ?? LOCAL_CLIENTS[0]!;
 
   return (
-    <main id="main">
+    <main id="main" className="pb-20">
       <section
-        className="agents-hero-split relative overflow-hidden pt-[120px] pb-16 text-start max-[720px]:pt-[72px] max-[720px]:pb-10"
+        className="relative pt-14 pb-12 max-[720px]:pt-10 max-[720px]:pb-8"
         aria-labelledby="agents-title"
       >
-        <div className="agents-hero-grid grid grid-cols-[minmax(0,1fr)_minmax(0,460px)] gap-10 items-start w-[min(1120px,calc(100%-48px))] mx-auto relative z-10 max-[900px]:grid-cols-1 max-[640px]:w-[calc(100%-32px)]">
-          <div className="agents-hero-copy min-w-0">
-            <p className="eyebrow inline-flex items-center gap-2 py-[5px] px-[13px] border border-[var(--border)] rounded-full bg-[var(--surface)] text-[var(--text-muted)] text-[12.5px] font-[520] tracking-[0.01em] w-fit">
-              AI diagramming agents
-            </p>
-            <h1 className="text-[clamp(34px,5vw,58px)] tracking-[-0.042em] leading-[1.05] my-2 mb-4" id="agents-title">
-              AI that diagrams with you.
+        <div className="mx-auto grid w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)] grid-cols-[minmax(0,1fr)_minmax(0,420px)] items-start gap-10 max-[940px]:grid-cols-1">
+          <div className="min-w-0 space-y-5">
+            <p className="eyebrow">Optional local MCP server</p>
+            <h1
+              id="agents-title"
+              className="text-[clamp(34px,5vw,54px)] font-semibold leading-[1.06] tracking-[-0.04em]"
+            >
+              Connect your own local AI client.
             </h1>
-            <p className="lead text-[var(--text-muted)] text-[18px] max-w-[38em]">
-              Connect an external supported agent to dg. You write and run the prompt in that agent, review its diagram, and rerun it when the source changes. dg gives that external agent real diagram tools over your saved diagrams; it is not a built-in chatbot, and there is no background sync or live collaboration yet.
+            <p className="lead max-w-[44ch] text-[17px]">
+              The dg browser editor works completely standalone with no server or sign-in. If you also want an AI client on your machine to validate, render, edit, import, or export <code className="text-[var(--text)]">.dg</code> files, run dg&apos;s optional <strong className="text-[var(--text)] font-semibold">local stdio MCP server</strong> using Node.js.
             </p>
-            <div className="agents-hero-actions flex flex-wrap gap-3 my-[18px] mb-5">
-              <a className="btn btn-primary" href="#agent-setup">
-                Connect your agent
+            <div className="flex flex-wrap gap-3 pt-1">
+              <a className="btn btn-primary" href="#mcp-setup">
+                Set up local MCP
+                <ArrowRight aria-hidden="true" />
               </a>
-              <button className="btn" type="button" onClick={() => setPreviewTab("agents")}>
-                See how it works
-              </button>
+              <AppLink className="btn" href="/docs#agents">
+                Read docs
+              </AppLink>
+              <AppLink className="btn btn-ghost" href="/editor">
+                Open editor
+              </AppLink>
             </div>
-            <div className="server-row flex items-center gap-3 py-2 px-2 pl-4 border border-[var(--border)] rounded-full bg-[var(--surface)] font-mono text-[13.5px] max-[720px]:self-stretch max-[720px]:justify-between">
-              <code className="text-[var(--text)] break-words">{MCP_URL}</code>
-              <button
-                className="btn btn-ghost h-[30px] px-3 text-[13px]"
-                type="button"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(MCP_URL);
-                    trackAgentSetup("server_url_copied");
-                    toast("Copied");
-                  } catch {
-                    toast("Could not copy; select the text instead", "error");
-                  }
-                }}
-              >
-                Copy
-              </button>
-            </div>
-            <p className="server-note text-[var(--text-faint)] text-[13.5px] m-0">This URL plus one access token below is everything an agent needs.</p>
           </div>
 
-          <div className="agents-preview-panel border border-[var(--border)] rounded-2xl bg-[var(--surface)] overflow-hidden shadow-[var(--shadow-sm)] min-w-0" aria-label="Illustrative agent workflow">
-            <div className="agents-preview-tabs flex gap-1 p-2 bg-[var(--surface-2)] border-b border-[var(--border)]">
-              {["chat", "agents", "history"].map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  role="tab"
-                  aria-selected={previewTab === tab}
-                  className={
-                    "agents-preview-tab flex-1 h-11 border border-transparent rounded-[var(--radius)] bg-transparent text-[var(--text-muted)] font-inherit text-[13.5px] font-[550] cursor-pointer hover:text-[var(--text)] " +
-                    (previewTab === tab ? "bg-[var(--surface)] border-[var(--border)] text-[var(--text)] shadow-[var(--shadow-sm)]" : "")
-                  }
-                  onClick={() => setPreviewTab(tab)}
-                >
-                  {tab === "chat" ? "Chat" : tab === "agents" ? "Agents" : "History"}
-                </button>
-              ))}
+          <div className="min-w-0 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[var(--shadow-sm)] space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 font-mono text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-faint)]">
+                <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
+                Local stdio command
+              </span>
+              <CopyButton text={MCP_COMMAND} />
             </div>
-            <div className="agents-preview-body p-5 min-h-[220px] grid gap-3">
-              {previewTab === "chat" ? (
-                <>
-                  <p className="agents-sample-prompt text-[15px] font-[550] text-[var(--text)] m-0">“Turn our docker-compose.yml into an architecture diagram with cloud icons.”</p>
-                  <ol className="agents-workflow-checks list-none m-0 p-0 grid gap-1.5 text-[var(--text-muted)] text-[13.5px]">
-                    <li>✓ Picked the architecture kind</li>
-                    <li>✓ Wrote system.dg and view.dg</li>
-                    <li>✓ Validated and rendered a preview</li>
-                    <li>✓ Exported an SVG for the repo</li>
-                    <li>✓ Left a version in history</li>
-                    <li>✓ Ready to refine with edits</li>
-                  </ol>
-                </>
-              ) : null}
-              {previewTab === "agents" ? (
-                <div className="agents-preview-arch grid gap-2.5" aria-label="Sample architecture diagram">
-                  <svg viewBox="0 0 320 180" className="agents-arch-svg w-full h-auto" role="img">
-                    <rect x="10" y="10" width="90" height="40" rx="8" className="arch-box" fill="var(--surface-2)" stroke="var(--border-strong)" strokeWidth="1.2" />
-                    <text x="55" y="35" textAnchor="middle" className="arch-text" fill="var(--text)" fontSize="12" fontFamily="var(--font-sans)">Gateway</text>
-                    <rect x="120" y="10" width="90" height="40" rx="8" className="arch-box" fill="var(--surface-2)" stroke="var(--border-strong)" strokeWidth="1.2" />
-                    <text x="165" y="35" textAnchor="middle" className="arch-text" fill="var(--text)" fontSize="12" fontFamily="var(--font-sans)">Orders</text>
-                    <rect x="230" y="10" width="80" height="40" rx="8" className="arch-box" fill="var(--surface-2)" stroke="var(--border-strong)" strokeWidth="1.2" />
-                    <text x="270" y="35" textAnchor="middle" className="arch-text" fill="var(--text)" fontSize="12" fontFamily="var(--font-sans)">Billing</text>
-                    <rect x="120" y="90" width="90" height="40" rx="8" className="arch-box" fill="var(--surface-2)" stroke="var(--border-strong)" strokeWidth="1.2" />
-                    <text x="165" y="115" textAnchor="middle" className="arch-text" fill="var(--text)" fontSize="12" fontFamily="var(--font-sans)">Database</text>
-                    <line x1="55" y1="50" x2="165" y2="90" className="arch-line" stroke="var(--text-faint)" strokeWidth="1.2" />
-                    <line x1="165" y1="50" x2="165" y2="90" className="arch-line" stroke="var(--text-faint)" strokeWidth="1.2" />
-                    <line x1="270" y1="50" x2="165" y2="90" className="arch-line" stroke="var(--text-faint)" strokeWidth="1.2" />
-                  </svg>
-                  <p className="agents-preview-note text-[12.5px] text-[var(--text-faint)] m-0">Illustrative external-agent workflow, not a built-in AI chat endpoint.</p>
-                </div>
-              ) : null}
-              {previewTab === "history" ? (
-                <ul className="agents-history-list list-none m-0 p-0 grid gap-1.5 text-[var(--text-muted)] text-[13.5px]">
-                  <li>v3 · Exported SVG for repo</li>
-                  <li>v2 · Added cloud icons</li>
-                  <li>v1 · Initial architecture</li>
-                </ul>
-              ) : null}
+            <pre className="code-block bg-[var(--surface-2)] whitespace-pre-wrap break-all text-[12.5px]">
+              <code>{MCP_COMMAND}</code>
+            </pre>
+            <ul className="m-0 grid list-none gap-2 border-t border-[var(--border)] pt-4 p-0 text-sm text-[var(--text-muted)]">
+              <li className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-2)] font-mono text-[11px] font-semibold text-[var(--text)]">
+                  1
+                </span>
+                <span>Requires Node.js 24+ and pnpm 11+</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-2)] font-mono text-[11px] font-semibold text-[var(--text)]">
+                  2
+                </span>
+                <span>Run <code className="text-[var(--text)]">pnpm install</code> from the repository root</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-2)] font-mono text-[11px] font-semibold text-[var(--text)]">
+                  3
+                </span>
+                <span>No tokens, accounts, or remote endpoints needed</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section className="py-4" aria-labelledby="local-scope-title">
+        <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
+          <div className="grid gap-4 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-6 md:grid-cols-3 md:gap-6">
+            <div className="space-y-1.5">
+              <h2 id="local-scope-title" className="flex items-center gap-2 text-[15px] font-semibold">
+                <FolderOpen className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+                Separate from the browser
+              </h2>
+              <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+                The stdio MCP server does <strong className="text-[var(--text)] font-medium">not</strong> read or sync with your browser&apos;s <code className="text-[var(--text)]">dg:workspace</code> storage. It works on inline text, JSON models, or <code className="text-[var(--text)]">.dg</code> files on disk.
+              </p>
             </div>
-            <p className="agents-preview-footnote text-[12.5px] text-[var(--text-faint)] m-0 px-5 pb-[18px]">
-              Controls change the preview only. Real setup and token creation are below.
+            <div className="space-y-1.5">
+              <h3 className="flex items-center gap-2 text-[15px] font-semibold">
+                <Wrench className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+                No hosted backend
+              </h3>
+              <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+                There is no dg cloud API, sign-in flow, or API key. Every validation, layout, render, import, and export runs inside the local Node.js process on your machine.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <h3 className="flex items-center gap-2 text-[15px] font-semibold">
+                <ShieldAlert className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+                AI client privacy
+              </h3>
+              <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+                dg has no built-in AI model. Your chosen AI client may send diagram source text, rendered images, or tool outputs to its AI provider. Avoid passing secrets in diagrams.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="py-12" id="mcp-setup" aria-labelledby="setup-title">
+        <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)] space-y-6">
+          <div className="space-y-2">
+            <h2 id="setup-title" className="text-[clamp(24px,3vw,30px)]">
+              Set it up locally
+            </h2>
+            <p className="text-[var(--text-muted)]">
+              Replace <code className="text-[var(--text)]">/path/to/diagram-platform</code> with the absolute path to your local checkout.
             </p>
           </div>
-        </div>
-      </section>
 
-      <section className="agents-band py-14" aria-labelledby="tools-title">
-        <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
-          <h2 id="tools-title" className="text-[clamp(24px,3vw,30px)]">Works with your tools</h2>
-          <div className="tool-tile-grid grid grid-cols-5 gap-3 mt-5 max-[900px]:grid-cols-3 max-[640px]:grid-cols-2">
-            {[
-              { label: "Claude Code", src: "/images/integrations/claude-icon.svg" },
-              { label: "Cursor", src: "/images/integrations/cursor-icon.svg" },
-              { label: "VS Code", src: "/images/integrations/visual-studio-code.svg" },
-              { label: "OpenCode", src: "/images/integrations/opencode-icon.svg" },
-              { label: "Gemini CLI", src: "/images/integrations/google-gemini-icon.svg" },
-            ].map((tool) => (
-              <div className="tool-tile grid justify-items-center gap-2 py-[18px] px-3.5 border border-[var(--border)] rounded-xl bg-[var(--surface)] text-center text-[13.5px] font-[550]" key={tool.label}>
-                <span className="tool-tile-icon w-8 h-8 rounded-md bg-white flex items-center justify-center shadow-sm overflow-hidden" aria-hidden="true">
-                  <img src={tool.src} alt="" className="w-6 h-6 object-contain" />
-                </span>
-                <span>{tool.label}</span>
+          <ol className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-8 p-0 [counter-reset:step]">
+            <li className="relative min-w-0 pl-12 [counter-increment:step] before:absolute before:top-0 before:left-0 before:z-10 before:grid before:h-[30px] before:w-[30px] before:place-items-center before:rounded-full before:border before:border-[var(--border-strong)] before:bg-[var(--surface)] before:font-mono before:text-[13px] before:content-[counter(step)] after:absolute after:top-9 after:bottom-[-24px] after:left-[15px] after:border-l after:border-[var(--border)]">
+              <div className="space-y-3">
+                <h3 className="pt-0.5 text-lg">Install dependencies from the root</h3>
+                <p className="text-sm text-[var(--text-muted)]">
+                  With Node.js 24+ and pnpm 11+ installed, install workspace dependencies once from the repository root:
+                </p>
+                <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4">
+                  <div className="mb-2 flex items-center justify-between gap-2 font-mono text-xs text-[var(--text-faint)]">
+                    <span>Terminal (repository root)</span>
+                    <CopyButton text={"cd /path/to/diagram-platform\npnpm install"} />
+                  </div>
+                  <pre className="code-block bg-[var(--surface-2)] whitespace-pre text-[13px]">
+                    <code>{"cd /path/to/diagram-platform\npnpm install"}</code>
+                  </pre>
+                </div>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="agents-band py-14" aria-labelledby="workflows-title">
-        <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
-          <h2 id="workflows-title" className="text-[clamp(24px,3vw,30px)]">Built for real workflows</h2>
-          <div className="workflow-card-grid grid grid-cols-2 gap-4 mt-5 max-[640px]:grid-cols-1">
-            {[
-              ["Natural language editing", "Describe changes and let the agent apply structured edits."],
-              ["Code-aware workflows", "Read a repo and draw what is actually there."],
-              ["Safe and reviewable changes", "Validate before save; every save is a version."],
-              ["Local or remote MCP access", "Use the local server or your dg account."],
-            ].map(([title, body]) => (
-              <article className="workflow-card p-5 border border-[var(--border)] rounded-xl bg-[var(--surface)] grid gap-2" key={title}>
-                <h3 className="text-[16px] m-0">{title}</h3>
-                <p className="text-[var(--text-muted)] text-[14px] m-0 leading-[1.45]">{body}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="agents-band py-14" aria-labelledby="process-title">
-        <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
-          <h2 id="process-title" className="text-[clamp(24px,3vw,30px)]">From prompt to validated diagram</h2>
-          <ol className="agent-process-list list-none m-0 p-0 grid grid-cols-5 gap-3 mt-5 max-[900px]:grid-cols-3 max-[640px]:grid-cols-1">
-            {["Describe", "Analyse", "Generate", "Validate", "Keep in sync"].map((step, index) => (
-              <li className="grid justify-items-center gap-2 text-center text-[13.5px] font-[550]" key={step}>
-                <span className="agent-step-no w-[30px] h-[30px] grid place-items-center rounded-full bg-[var(--text)] text-[var(--surface)] font-mono text-[13px]">{index + 1}</span>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
-        <p className="band-lead text-[var(--text-muted)] my-2.5 mb-6">
-          These labels describe a manual loop you run in your own agent. dg does not generate diagrams itself, run agents in the background, or keep anything in sync automatically.
-        </p>
-      </div>
-
-      <section className="agents-band py-14" aria-labelledby="setup-title" id="agent-setup">
-        <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
-          <h2 id="setup-title" className="text-[clamp(24px,3vw,30px)]">Set it up</h2>
-          <ol className="setup-steps grid grid-cols-[minmax(0,1fr)] min-w-0 m-0 mt-6 p-0 list-none [counter-reset:step]">
-            <li className="relative min-w-0 pl-[46px] pb-9 last:pb-0 [counter-increment:step] before:content-[counter(step)] before:absolute before:left-0 before:top-0 before:w-[30px] before:h-[30px] before:grid before:place-items-center before:border before:border-[var(--border-strong)] before:rounded-full before:bg-[var(--surface)] before:font-mono before:text-[13px] before:z-10 after:content-[''] after:absolute after:left-[15px] after:top-[34px] after:bottom-[6px] after:border-l after:border-[var(--border)] last:after:hidden">
-              <h3 className="mt-1 mb-3 text-[18px]">Create an access token</h3>
-              {signedIn ? (
-                <TokenPanel userId={session.status === "signed-in" ? session.user.id : ""} onToken={onCreateToken} />
-              ) : (
-                <div className="token-panel grid grid-cols-[minmax(0,1fr)] gap-[14px] mb-5 p-5 border border-[var(--border)] rounded-[var(--radius-lg)] bg-[var(--surface)] min-w-0">
-                  <p className="text-[var(--text-muted)]">Sign in to create an access token for your agents.</p>
-                  <a className="btn btn-primary justify-self-start" href={`/auth/google?return=${encodeURIComponent("/agents")}`} onClick={markSignInStarted}>
-                    Sign in
-                  </a>
-                </div>
-              )}
             </li>
-            <li className="relative min-w-0 pl-[46px] pb-9 last:pb-0 [counter-increment:step] before:content-[counter(step)] before:absolute before:left-0 before:top-0 before:w-[30px] before:h-[30px] before:grid before:place-items-center before:border before:border-[var(--border-strong)] before:rounded-full before:bg-[var(--surface)] before:font-mono before:text-[13px] before:z-10 after:content-[''] after:absolute after:left-[15px] after:top-[34px] after:bottom-[6px] after:border-l after:border-[var(--border)] last:after:hidden">
-              <h3 className="mt-1 mb-3 text-[18px]">Add dg to your agent</h3>
-              <div className="client-card border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)] overflow-hidden min-w-0">
-                <div className="client-tabs flex gap-1 p-2 overflow-x-auto min-w-0 max-w-full [scrollbar-width:none] border-b border-[var(--border)] bg-[var(--surface-2)]" role="tablist" aria-label="Agent">
-                  {clients.map((client) => (
-                    <button
-                      key={client.id}
-                      type="button"
-                      role="tab"
-                      id={`client-${client.id}`}
-                      aria-controls="client-panel"
-                      aria-selected={current.id === client.id}
-                      tabIndex={current.id === client.id ? 0 : -1}
-                      data-client={client.id}
-                      className={
-                        "flex-none border border-transparent rounded-[var(--radius)] bg-transparent text-[var(--text-muted)] font-inherit text-[14px] font-[550] py-[7px] px-3 cursor-pointer transition-colors duration-150 hover:text-[var(--text)] " +
-                        (current.id === client.id ? "bg-[var(--surface)] border-[var(--border)] text-[var(--text)] shadow-[var(--shadow-sm)]" : "")
-                      }
-                      onClick={() => {
-                        setSelected(client.id);
-                        void navigate({ hash: `#${client.id}` }, { replace: true });
-                      }}
-                      onKeyDown={(event) => {
-                        const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-                        if (step === 0) return;
-                        event.preventDefault();
-                        const index = clients.findIndex((item) => item.id === current.id);
-                        const next = clients[(index + step + clients.length) % clients.length]!;
-                        setSelected(next.id);
-                        void navigate({ hash: `#${next.id}` }, { replace: true });
-                        document.getElementById(`client-${next.id}`)?.focus();
-                      }}
-                    >
-                      {client.name}
-                    </button>
-                  ))}
-                </div>
-                <div className="client-panel grid grid-cols-[minmax(0,1fr)] gap-4 p-[22px] min-w-0" id="client-panel" role="tabpanel" aria-labelledby={`client-${current.id}`}>
-                  <p className="client-intro text-[var(--text-muted)]">{current.intro}</p>
-                  {current.snippets.map((snippet) => (
-                    <div className="snippet grid grid-cols-[minmax(0,1fr)] gap-1.5 min-w-0" key={snippet.label}>
-                      <div className="snippet-head flex items-center justify-between min-w-0 font-mono text-[12.5px] text-[var(--text-faint)]">
-                        <span>{snippet.label}</span>
+
+            <li className="relative min-w-0 pl-12 [counter-increment:step] before:absolute before:top-0 before:left-0 before:z-10 before:grid before:h-[30px] before:w-[30px] before:place-items-center before:rounded-full before:border before:border-[var(--border-strong)] before:bg-[var(--surface)] before:font-mono before:text-[13px] before:content-[counter(step)] after:absolute after:top-9 after:bottom-[-24px] after:left-[15px] after:border-l after:border-[var(--border)]">
+              <div className="space-y-3 min-w-0">
+                <h3 className="pt-0.5 text-lg">Add the stdio MCP config to your client</h3>
+                <div className="min-w-0 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)]">
+                  <div
+                    className="flex min-w-0 max-w-full gap-1 overflow-x-auto border-b border-[var(--border)] bg-[var(--surface-2)] p-2 [scrollbar-width:none]"
+                    role="tablist"
+                    aria-label="MCP client"
+                  >
+                    {LOCAL_CLIENTS.map((client) => {
+                      const active = current.id === client.id;
+                      return (
                         <button
-                          className="btn btn-ghost snippet-copy h-[28px] px-3.5 text-[13px]"
+                          key={client.id}
                           type="button"
-                          onClick={async () => {
-                            try {
-                              await navigator.clipboard.writeText(snippet.code);
-                              trackAgentSetup("instructions_copied");
-                              toast("Copied");
-                            } catch {
-                              toast("Could not copy; select the text instead", "error");
-                            }
+                          role="tab"
+                          id={`client-${client.id}`}
+                          aria-controls="client-panel"
+                          aria-selected={active}
+                          tabIndex={active ? 0 : -1}
+                          data-client={client.id}
+                          className={
+                            "flex-none h-11 min-h-[44px] cursor-pointer rounded-[var(--radius)] border px-3.5 text-sm font-[550] transition-colors " +
+                            (active
+                              ? "border-[var(--border)] bg-[var(--surface)] text-[var(--text)] shadow-[var(--shadow-sm)]"
+                              : "border-transparent bg-transparent text-[var(--text-muted)] hover:text-[var(--text)]")
+                          }
+                          onClick={() => {
+                            setSelected(client.id);
+                            void navigate({ hash: `#${client.id}` }, { replace: true });
+                          }}
+                          onKeyDown={(event) => {
+                            const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+                            if (step === 0) return;
+                            event.preventDefault();
+                            const index = LOCAL_CLIENTS.findIndex((item) => item.id === current.id);
+                            const next = LOCAL_CLIENTS[(index + step + LOCAL_CLIENTS.length) % LOCAL_CLIENTS.length]!;
+                            setSelected(next.id);
+                            void navigate({ hash: `#${next.id}` }, { replace: true });
+                            document.getElementById(`client-${next.id}`)?.focus();
                           }}
                         >
-                          Copy
+                          {client.name}
                         </button>
+                      );
+                    })}
+                  </div>
+
+                  <div
+                    id="client-panel"
+                    role="tabpanel"
+                    aria-labelledby={`client-${current.id}`}
+                    className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 p-6"
+                  >
+                    <p className="text-sm text-[var(--text-muted)]">{current.intro}</p>
+                    {current.snippets.map((snippet) => (
+                      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2" key={snippet.label}>
+                        <div className="flex min-w-0 items-center justify-between gap-2 font-mono text-xs text-[var(--text-faint)]">
+                          <span>{snippet.label}</span>
+                          <CopyButton text={snippet.code} />
+                        </div>
+                        <pre className="code-block max-w-full min-w-0 bg-[var(--surface-2)] whitespace-pre text-[13px]">
+                          <code>{snippet.code}</code>
+                        </pre>
                       </div>
-                      <pre className="code-block snippet-code bg-[var(--surface-2)] whitespace-pre min-w-0 max-w-full">
-                        <code>{snippet.code}</code>
-                      </pre>
-                    </div>
-                  ))}
-                  <p className="client-check text-[14.5px] text-[var(--text-muted)]">
-                    <strong className="text-[var(--text)] font-semibold">Check it: </strong>
-                    {current.check}
-                  </p>
+                    ))}
+                    <p className="text-sm text-[var(--text-muted)]">
+                      <strong className="font-semibold text-[var(--text)]">Check it: </strong>
+                      {current.check}
+                    </p>
+                  </div>
                 </div>
+              </div>
+            </li>
+
+            <li className="relative min-w-0 pl-12 [counter-increment:step] before:absolute before:top-0 before:left-0 before:z-10 before:grid before:h-[30px] before:w-[30px] before:place-items-center before:rounded-full before:border before:border-[var(--border-strong)] before:bg-[var(--surface)] before:font-mono before:text-[13px] before:content-[counter(step)]">
+              <div className="space-y-3">
+                <h3 className="pt-0.5 text-lg">Verify with a prompt</h3>
+                <p className="text-sm text-[var(--text-muted)]">
+                  Start by asking your client to call <code className="text-[var(--text)]">list_kinds</code>, then try one of these prompts against local files:
+                </p>
+                <ul className="m-0 grid list-none gap-2.5 p-0">
+                  {[
+                    "Draw a sequence diagram of a password reset flow and export it as docs/reset.svg.",
+                    "Read docker-compose.yml and write an architecture diagram with cloud icons to infra.dg.",
+                    "Create an ER diagram from schema.sql, validate it, and render a PNG preview.",
+                    "Convert diagram.mmd from Mermaid to dg and fix any layout warnings.",
+                  ].map((prompt) => (
+                    <li
+                      key={prompt}
+                      className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--text)] before:mr-2.5 before:font-mono before:font-medium before:text-[var(--text-faint)] before:content-['›']"
+                    >
+                      {prompt}
+                    </li>
+                  ))}
+                </ul>
               </div>
             </li>
           </ol>
         </div>
       </section>
 
-      <section className="agents-band py-14" aria-labelledby="try-title">
-        <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
-          <h2 id="try-title" className="text-[clamp(24px,3vw,30px)]">Then just ask</h2>
-          <ul className="prompt-list list-none m-0 mt-5 p-0 grid gap-2.5">
-            <li className="py-3 px-4 border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)] text-[var(--text)] before:content-['›'] before:mr-2.5 before:text-[var(--text-faint)] before:font-mono before:font-[500]">Draw a sequence diagram of a password reset and save it as docs/reset.svg.</li>
-            <li className="py-3 px-4 border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)] text-[var(--text)] before:content-['›'] before:mr-2.5 before:text-[var(--text-faint)] before:font-mono before:font-[500]">Turn our docker-compose.yml into an architecture diagram with cloud icons.</li>
-            <li className="py-3 px-4 border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)] text-[var(--text)] before:content-['›'] before:mr-2.5 before:text-[var(--text-faint)] before:font-mono before:font-[500]">Make an ER diagram of the tables in schema.sql.</li>
-            <li className="py-3 px-4 border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)] text-[var(--text)] before:content-['›'] before:mr-2.5 before:text-[var(--text-faint)] before:font-mono before:font-[500]">Convert diagram.mmd from Mermaid to dg and fix anything that doesn’t read well.</li>
-            <li className="py-3 px-4 border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)] text-[var(--text)] before:content-['›'] before:mr-2.5 before:text-[var(--text-faint)] before:font-mono before:font-[500]">Export the onboarding flow as a PNG I can paste into Google Docs.</li>
-          </ul>
-        </div>
-      </section>
-
-      <section className="agents-band py-14" aria-labelledby="tools-title">
-        <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
-          <h2 id="tools-title" className="text-[clamp(24px,3vw,30px)]">What the agent gets</h2>
-          <div className="table-wrap overflow-x-auto">
-            <p className="band-lead text-[var(--text-muted)] my-2.5 mb-6">Every tool works on the signed-in account. Saving checks the diagram first, and each save is a version you can undo from the editor's History.</p>
-            <table className="tool-table w-full border-collapse text-[15px]">
+      <section className="py-12" aria-labelledby="tools-title">
+        <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)] space-y-5">
+          <div className="space-y-2">
+            <h2 id="tools-title" className="text-[clamp(24px,3vw,30px)]">
+              Tools exposed over local stdio
+            </h2>
+            <p className="text-[var(--text-muted)]">
+              Every diagram tool accepts inline <code className="text-[var(--text)]">source</code> text, a JSON <code className="text-[var(--text)]">model</code>, or a local <code className="text-[var(--text)]">path</code> to a <code className="text-[var(--text)]">.dg</code> file (plus optional <code className="text-[var(--text)]">files</code> for <code className="text-[var(--text)]">use</code> imports).
+            </p>
+          </div>
+          <div className="overflow-x-auto rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)]">
+            <table className="w-full border-collapse text-[14.5px]">
               <thead>
                 <tr>
-                  <th className="text-start pt-3 pr-4 pb-3 pl-0 font-mono text-[11.5px] font-[500] tracking-[0.07em] uppercase text-[var(--text-faint)] align-bottom">Tool</th>
-                  <th className="text-start pt-3 pr-4 pb-3 pl-0 font-mono text-[11.5px] font-[500] tracking-[0.07em] uppercase text-[var(--text-faint)] align-bottom">What it does</th>
+                  <th className="border-b border-[var(--border)] px-5 py-3 text-start align-bottom">Tool</th>
+                  <th className="border-b border-[var(--border)] px-5 py-3 text-start align-bottom">What it does</th>
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td className="pt-3 pr-4 pb-3 pl-0 border-b border-[var(--border)] align-top text-[var(--text-muted)] whitespace-nowrap max-[720px]:whitespace-normal">
-                    <code>list_diagrams</code>, <code>read_diagram</code>
-                  </td>
-                  <td className="pt-3 pr-4 pb-3 pl-0 border-b border-[var(--border)] align-top text-[var(--text-muted)]">The diagrams in your account, and the text of one</td>
-                </tr>
-                <tr>
-                  <td className="pt-3 pr-4 pb-3 pl-0 border-b border-[var(--border)] align-top text-[var(--text-muted)] whitespace-nowrap max-[720px]:whitespace-normal">
-                    <code>write_diagram</code>
-                  </td>
-                  <td className="pt-3 pr-4 pb-3 pl-0 border-b border-[var(--border)] align-top text-[var(--text-muted)]">Create or update a diagram; one with errors is refused, with the fixes</td>
-                </tr>
-                <tr>
-                  <td className="pt-3 pr-4 pb-3 pl-0 border-b border-[var(--border)] align-top text-[var(--text-muted)] whitespace-nowrap max-[720px]:whitespace-normal">
-                    <code>validate_diagram</code>
-                  </td>
-                  <td className="pt-3 pr-4 pb-3 pl-0 border-b border-[var(--border)] align-top text-[var(--text-muted)]">Errors, warnings and layout notes without saving</td>
-                </tr>
-                <tr>
-                  <td className="pt-3 pr-4 pb-3 pl-0 border-b border-[var(--border)] align-top text-[var(--text-muted)] whitespace-nowrap max-[720px]:whitespace-normal">
-                    <code>render_diagram</code>
-                  </td>
-                  <td className="pt-3 pr-4 pb-3 pl-0 border-b border-[var(--border)] align-top text-[var(--text-muted)]">A PNG the agent can look at, of a saved diagram or of new text</td>
-                </tr>
-                <tr>
-                  <td className="pt-3 pr-4 pb-3 pl-0 border-b border-[var(--border)] align-top text-[var(--text-muted)] whitespace-nowrap max-[720px]:whitespace-normal">
-                    <code>share_diagram</code>
-                  </td>
-                  <td className="pt-3 pr-4 pb-3 pl-0 border-b border-[var(--border)] align-top text-[var(--text-muted)]">Turn a view-only link on or off</td>
-                </tr>
-                <tr>
-                  <td className="pt-3 pr-4 pb-3 pl-0 border-b border-[var(--border)] align-top text-[var(--text-muted)] whitespace-nowrap max-[720px]:whitespace-normal">
-                    <code>diagram_history</code>, <code>read_version</code>
-                  </td>
-                  <td className="pt-3 pr-4 pb-3 pl-0 border-b border-[var(--border)] align-top text-[var(--text-muted)]">Earlier versions, to compare or bring one back</td>
-                </tr>
-                <tr>
-                  <td className="pt-3 pr-4 pb-3 pl-0 border-b border-[var(--border)] align-top text-[var(--text-muted)] whitespace-nowrap max-[720px]:whitespace-normal">
-                    <code>delete_diagram</code>
-                  </td>
-                  <td className="pt-3 pr-4 pb-3 pl-0 border-b border-[var(--border)] align-top text-[var(--text-muted)]">Remove a diagram, when you ask for it</td>
-                </tr>
-                <tr>
-                  <td className="pt-3 pr-4 pb-3 pl-0 border-b border-[var(--border)] align-top text-[var(--text-muted)] whitespace-nowrap max-[720px]:whitespace-normal">
-                    <code>list_kinds</code>, <code>language_reference</code>, <code>list_icons</code>
-                  </td>
-                  <td className="pt-3 pr-4 pb-3 pl-0 border-b border-[var(--border)] align-top text-[var(--text-muted)]">Which kind to use, its syntax, and cloud and technology icons</td>
-                </tr>
+                {MCP_TOOLS.map((tool, index) => {
+                  const last = index === MCP_TOOLS.length - 1;
+                  return (
+                    <tr key={tool.name}>
+                      <td
+                        className={`px-5 py-3 align-top whitespace-nowrap max-[720px]:whitespace-normal ${last ? "" : "border-b border-[var(--border)]"}`}
+                      >
+                        <code className="text-[var(--text)]">{tool.name}</code>
+                      </td>
+                      <td
+                        className={`px-5 py-3 align-top text-[var(--text-muted)] ${last ? "" : "border-b border-[var(--border)]"}`}
+                      >
+                        {tool.description}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </div>
       </section>
 
-      <section className="agents-band py-14" aria-labelledby="nomcp-title">
-        <div className="mx-auto w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)]">
-          <h2 id="nomcp-title" className="text-[clamp(24px,3vw,30px)]">No MCP? One other way</h2>
-          <div className="ways grid grid-cols-[minmax(0,1fr)] gap-5 mt-5">
-            <div className="way grid content-start justify-items-start gap-3 p-[22px] border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface)]">
-              <h3 className="text-[17px]">Just the reference</h3>
-              <p className="text-[var(--text-muted)]">
-                For a chat model with no tools, paste <a href="/llms.txt">llms.txt</a> (every kind, arrow and error; use the agent tools for a shorter reference) and ask for a <code>.dg</code> file. Then paste the file into the editor at dg to keep it.
-              </p>
-              <a className="btn" href="/llms.txt">
-                Open llms.txt
-              </a>
-            </div>
+      <section className="py-6" aria-labelledby="alternatives-title">
+        <div className="mx-auto grid w-[min(1120px,calc(100%-48px))] max-[640px]:w-[calc(100%-32px)] gap-4 md:grid-cols-2">
+          <div className="grid content-start justify-items-start gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-6">
+            <h2 id="alternatives-title" className="flex items-center gap-2 text-lg">
+              <BookOpen className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+              No MCP? Paste llms.txt
+            </h2>
+            <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+              For a chat client without MCP tools, share <a className="underline text-[var(--text)]" href="/llms.txt">llms.txt</a> (every diagram kind, arrow, icon name, and error code) and ask for a <code className="text-[var(--text)]">.dg</code> file. Then paste the result into the local browser editor.
+            </p>
+            <a className="btn" href="/llms.txt">
+              Open llms.txt
+            </a>
+          </div>
+
+          <div className="grid content-start justify-items-start gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-6">
+            <h2 className="flex items-center gap-2 text-lg">
+              <Code2 className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
+              Prefer the shell?
+            </h2>
+            <p className="text-sm leading-relaxed text-[var(--text-muted)]">
+              Run <code className="text-[var(--text)]">pnpm dg</code> (or <code className="text-[var(--text)]">bin/dg</code>) directly for validation, formatting, rendering, importing, and exporting in local scripts or CI.
+            </p>
+            <AppLink className="btn" href="/docs#cli">
+              CLI reference
+            </AppLink>
           </div>
         </div>
       </section>

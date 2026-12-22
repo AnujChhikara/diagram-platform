@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["packages/*/src", "packages/*/test", "apps/server/src", "apps/server/test", "apps/mcp/src", "apps/mcp/test", "apps/cli/src", "apps/cli/test", "scripts"]
+  "include": ["packages/*/src", "packages/*/test", "apps/mcp/src", "apps/mcp/test", "apps/cli/src", "apps/cli/test", "scripts"]
 }

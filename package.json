@@ -4,13 +4,14 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit && tsc -p apps/cloud/tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
     "render:example": "node scripts/render-example.ts",
-    "dev": "pnpm --parallel --filter @dg/server --filter @dg/web run dev",
+    "dev": "pnpm --filter @dg/web run dev",
+    "build": "pnpm --filter @dg/web run build",
+    "preview": "pnpm --filter @dg/web run preview",
+    "mcp": "pnpm --filter @dg/mcp run start",
     "build:reference": "node scripts/build-reference.ts",
-    "dg": "node apps/cli/src/main.ts",
-    "dev:cloud": "pnpm build:reference && pnpm --filter @dg/web build && pnpm --parallel --filter @dg/cloud --filter @dg/web run dev:cloud",
-    "deploy:cloud": "pnpm typecheck && pnpm test && pnpm build:reference && pnpm --filter @dg/web build && pnpm --filter @dg/cloud run deploy"
+    "dg": "node apps/cli/src/main.ts"
   },
   "dependencies": {
     "@dg/core": "workspace:*",

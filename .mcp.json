@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "dg": {
-      "command": "node",
-      "args": ["apps/mcp/src/main.ts"]
-    }
-  }
-}

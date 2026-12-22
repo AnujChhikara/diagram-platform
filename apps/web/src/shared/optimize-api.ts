@@ -1,6 +1,8 @@
-import { CloudError } from "./cloud.ts";
+import { provideFonts, type FontWeight } from "@dg/fonts";
+import interRegularUrl from "../../../../packages/fonts/files/Inter-Regular.ttf?url";
+import interSemiboldUrl from "../../../../packages/fonts/files/Inter-SemiBold.ttf?url";
 
-/** Mirrors the server's typed optimizer report. The proposal is never applied or saved by these calls. */
+/** Typed local optimizer report. The proposal is never applied or saved by these calls. */
 export type OptimizeQuality = { qualityOk: boolean; severeErrors: number; collisionOrClippingErrors: number; warnings: number };
 export type OptimizeDirection = "right" | "down";
 /** The resolved content box measured by the optimizer, in CSS px. */
@@ -36,28 +38,51 @@ export type OptimizeProposal = {
 };
 export type OptimizeCompileFailure = { ok: false; compiled: false; applied: false; saved: false; diagnostics: { severity: string; message: string }[] };
 export type OptimizeResult = OptimizeProposal | OptimizeCompileFailure;
-export type SavedOptimizeResult = OptimizeResult & { baseRevision: string; version: number; dependencyDigest?: string };
 
-/** A 200 proposal or a 422 compile failure is data; anything else is a thrown CloudError. */
-async function optimizeCall<T extends { ok: boolean }>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(path, {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    credentials: "same-origin",
-    body: JSON.stringify(body),
-    signal,
+const BROWSER_FONT_URLS: Record<FontWeight, string> = {
+  regular: interRegularUrl,
+  semibold: interSemiboldUrl,
+};
+
+let browserFonts: Promise<void> | undefined;
+
+function canReadNodeFonts(): boolean {
+  return typeof (globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }).process?.getBuiltinModule === "function";
+}
+
+function provisionBrowserFonts(): Promise<void> {
+  if (typeof window === "undefined" || canReadNodeFonts()) return Promise.resolve();
+  browserFonts ??= Promise.all(
+    (Object.keys(BROWSER_FONT_URLS) as FontWeight[]).map(async (weight) => {
+      const response = await fetch(BROWSER_FONT_URLS[weight]);
+      if (!response.ok) throw new Error(`font asset unavailable (${response.status})`);
+      return [weight, await response.arrayBuffer()] as const;
+    }),
+  ).then((entries) => {
+    provideFonts(Object.fromEntries(entries) as Record<FontWeight, ArrayBuffer>);
+  }).catch((error: unknown) => {
+    browserFonts = undefined;
+    throw error;
   });
-  const parsed = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (response.status === 200 || response.status === 422) return parsed as T;
-  throw new CloudError(response.status, parsed.error ?? `request failed (${response.status})`);
+  return browserFonts;
 }
 
-/** Unsaved draft snapshot: the posted files are optimized and never stored. */
-export function optimizeDraft(files: Record<string, string>, entry: string, preset = "google-docs", signal?: AbortSignal): Promise<OptimizeResult> {
-  return optimizeCall<OptimizeResult>("/api/optimize", { files, entry, preset }, signal);
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new DOMException("The operation was aborted", "AbortError");
 }
 
-/** Saved diagram: pass the revision the caller read so a stale proposal is rejected before any work. */
-export function optimizeSavedDiagram(id: string, expectedRevision: string, preset = "google-docs", signal?: AbortSignal): Promise<SavedOptimizeResult> {
-  return optimizeCall<SavedOptimizeResult>(`/api/v1/diagrams/${encodeURIComponent(id)}/optimize`, { expectedRevision, preset }, signal);
+/** Local, in-browser layout optimization via `@dg/api`. Never sends requests or writes files. */
+export async function optimizeLocal(files: Record<string, string>, entry: string, preset = "google-docs", signal?: AbortSignal): Promise<OptimizeResult> {
+  throwIfAborted(signal);
+  const [{ optimizeRequest }] = await Promise.all([
+    import("@dg/api"),
+    provisionBrowserFonts(),
+  ]);
+  throwIfAborted(signal);
+  const result = await optimizeRequest({ files, entry, preset });
+  throwIfAborted(signal);
+  return result;
 }
+
+/** Compatibility alias for callers using the unpersisted draft optimizer name. */
+export const optimizeDraft = optimizeLocal;
