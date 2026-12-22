@@ -1,0 +1,6 @@
+# Prevent proxy-injected analytics on this local-first app, including SPA deep links.
+/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  Content-Security-Policy: connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'
