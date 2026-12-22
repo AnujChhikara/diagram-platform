@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { findPreset, listPresets, resolvePreset, type ExportFormat, type ExportPreset } from "@dg/core/presets";
+import { findPreset, listPresets, resolvePreset, type ExportFormat } from "@dg/core/presets";
 import type { ExportPreviewResult } from "@dg/api";
+import {
+  optimizeDraft,
+  type OptimizeContentBox,
+  type OptimizeDirection,
+  type OptimizePlacement,
+  type OptimizeProposal,
+} from "../../shared/optimize-api.ts";
 import type { Diagnostic, Files } from "../../shared/api.ts";
-import { keys } from "../../app/keys.ts";
-import { optimizeDraft, type OptimizeContentBox, type OptimizeDirection, type OptimizePlacement, type OptimizeProposal } from "../../shared/optimize-api.ts";
 import { requestExportFile, requestExportPreview, type PresetExportPayload } from "./export-client.ts";
-import { trackExportFailed, trackExportStarted, trackExportSucceeded } from "../../shared/journey.ts";
 
 export type ExportSnapshot = {
   id: string;
@@ -18,7 +22,7 @@ export type ExportSnapshot = {
   revision?: number;
 };
 
-export type ExportRuntime = "local" | "cloud";
+export type ExportRuntime = "local";
 
 /** What an explicit Apply sends back to the editor. The editor revalidates all of it at click time. */
 export type ExportApplyRequest = {
@@ -36,8 +40,7 @@ export type ExportApplyHandler = (request: ExportApplyRequest) => Promise<Export
 
 type ExportDialogProps = {
   snapshot: ExportSnapshot;
-  accountId: string;
-  runtime: ExportRuntime;
+  runtime?: ExportRuntime;
   layoutOptimizer: boolean;
   applyDirection?: ExportApplyHandler | undefined;
   returnFocus: HTMLElement | null;
@@ -55,12 +58,6 @@ function extension(format: ExportFormat): string {
 
 function sourceName(entry: string): string {
   return entry.split("/").at(-1)?.replace(/\.dg$/i, "") || "diagram";
-}
-
-function formatsForRuntime(preset: ExportPreset, runtime: ExportRuntime): ExportFormat[] {
-  if (runtime === "local") return [...preset.formats];
-  return preset.formats.filter((format) => format !== "pdf" &&
-    ((format !== "png" && format !== "jpeg") || preset.cloudRaster));
 }
 
 function matchesSettings(
@@ -109,7 +106,7 @@ function placementCounts(placement: OptimizePlacement) {
   return { errors: placement.severeErrors, warnings: placement.warnings };
 }
 
-export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, applyDirection, returnFocus, onDismiss }: ExportDialogProps) {
+export function ExportDialog({ snapshot, layoutOptimizer, applyDirection, returnFocus, onDismiss }: ExportDialogProps) {
   const queryClient = useQueryClient();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const downloadController = useRef<AbortController | undefined>(undefined);
@@ -132,10 +129,10 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
   const snapshotRevision = snapshot.revision ?? 0;
   const fingerprint = useMemo(() => draftFingerprint(snapshot.files, snapshot.entry), [snapshot]);
   const preset = findPreset(presetId) ?? INITIAL_PRESET;
-  const formats = formatsForRuntime(preset, runtime);
-  const selectedFormat = formats.includes(format) ? format : formats[0]!;
+  const formats = preset.formats;
+  const selectedFormat = formats.includes(format) ? format : (formats[0] ?? "svg");
   const fonts = selectedFormat === "svg" && embedFonts;
-  const source = selectedFormat !== "jpeg" && includeSource;
+  const source = (selectedFormat === "png" || selectedFormat === "svg") && includeSource;
   const backgroundSetting = preset.supportsTransparency && selectedFormat !== "jpeg" ? background : true;
   const payload = useMemo<PresetExportPayload>(() => ({
     files: snapshot.files,
@@ -153,7 +150,8 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
     source,
     fonts,
   }), [preset, selectedFormat, theme, backgroundSetting, source, fonts]);
-  const previewKey = keys.private.exportPreview(accountId, snapshot.id, preset.id, selectedFormat, theme, backgroundSetting, source, fonts);
+
+  const previewKey = ["local", "export-preview", snapshot.id, preset.id, selectedFormat, theme, backgroundSetting, source, fonts] as const;
   const preview = useQuery({
     queryKey: previewKey,
     queryFn: ({ signal }) => requestExportPreview(payload, signal),
@@ -166,7 +164,7 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
   });
 
   const exactPreview = preview.data !== undefined && matchesSettings(preview.data, expectedSettings) &&
-    preview.data.formatRuntimeCapability.runtime === runtime && preview.data.formatRuntimeCapability.format === selectedFormat;
+    preview.data.formatRuntimeCapability.runtime === "local" && preview.data.formatRuntimeCapability.format === selectedFormat;
   const renderable = preview.data?.formatRuntimeCapability.renderable === true;
   const readyToDownload = snapshot.valid && exactPreview && preview.data?.ok === true && preview.data.compiled === true &&
     Boolean(preview.data.presetExportImplemented) && renderable;
@@ -174,10 +172,10 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
 
   /**
    * Manual only: there is no query until the user runs a check. The key fixes
-   * the immutable draft fingerprint, editor revision, preset and account, so a
-   * later setting or source change cannot silently reuse another answer.
+   * the immutable draft fingerprint, editor revision, and preset, so a later
+   * setting or source change cannot silently reuse another answer.
    */
-  const checkKey = keys.private.layoutCheck(accountId, snapshot.id, checkRequest?.presetId ?? "none", fingerprint, snapshotRevision, checkRequest?.request ?? 0);
+  const checkKey = ["local", "layout-check", snapshot.id, checkRequest?.presetId ?? "none", fingerprint, snapshotRevision, checkRequest?.request ?? 0] as const;
   const layoutCheck = useQuery({
     queryKey: checkKey,
     queryFn: ({ signal }) => optimizeDraft(snapshot.files, snapshot.entry, checkRequest!.presetId, signal),
@@ -215,7 +213,6 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
     ? "This view can check the layout but cannot apply a source change."
     : "";
 
-
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -230,15 +227,15 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
   useEffect(() => () => {
     downloadController.current?.abort();
     downloadController.current = undefined;
-    void queryClient.cancelQueries({ queryKey: keys.private.exportPreviewOpen(accountId, snapshot.id) });
-    queryClient.removeQueries({ queryKey: keys.private.exportPreviewOpen(accountId, snapshot.id) });
-    void queryClient.cancelQueries({ queryKey: keys.private.layoutCheckOpen(accountId, snapshot.id) });
-    queryClient.removeQueries({ queryKey: keys.private.layoutCheckOpen(accountId, snapshot.id) });
+    void queryClient.cancelQueries({ queryKey: ["local", "export-preview", snapshot.id] });
+    queryClient.removeQueries({ queryKey: ["local", "export-preview", snapshot.id] });
+    void queryClient.cancelQueries({ queryKey: ["local", "layout-check", snapshot.id] });
+    queryClient.removeQueries({ queryKey: ["local", "layout-check", snapshot.id] });
     for (const timer of revokeTimers.current) window.clearTimeout(timer);
     revokeTimers.current.clear();
     for (const url of activeUrls.current) URL.revokeObjectURL(url);
     activeUrls.current.clear();
-  }, [queryClient, accountId, snapshot.id]);
+  }, [queryClient, snapshot.id]);
 
   function dismiss(): void {
     if (dismissed.current) return;
@@ -251,9 +248,9 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
   function choosePreset(nextId: string): void {
     const next = findPreset(nextId);
     if (!next) return;
-    const allowed = formatsForRuntime(next, runtime);
+    const allowed = next.formats;
     setPresetId(next.id);
-    setFormat((allowed.includes("png") ? "png" : allowed[0]) ?? next.formats[0]!);
+    setFormat((allowed.includes("png") ? "png" : allowed[0]) ?? "svg");
     setTheme(next.defaultTheme);
     setBackground(next.defaultBackground);
     setDownloadError("");
@@ -299,8 +296,6 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
     downloadController.current = controller;
     setDownloading(true);
     setDownloadError("");
-    trackExportStarted(selectedFormat);
-    let delivery: "succeeded" | undefined;
     try {
       const result = await requestExportFile(payload, `${sourceName(snapshot.entry)}.${extension(selectedFormat)}`, controller.signal);
       if (controller.signal.aborted || !dialogRef.current?.open) return;
@@ -313,7 +308,6 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
       document.body.append(anchor);
       anchor.click();
       anchor.remove();
-      delivery = "succeeded";
       const timer = window.setTimeout(() => {
         URL.revokeObjectURL(url);
         activeUrls.current.delete(url);
@@ -323,10 +317,8 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
     } catch (error) {
       if (!controller.signal.aborted) {
         setDownloadError(error instanceof Error ? error.message : "Could not download this export.");
-        trackExportFailed(selectedFormat);
       }
     } finally {
-      if (delivery !== undefined) trackExportSucceeded(selectedFormat);
       if (downloadController.current === controller) {
         downloadController.current = undefined;
         setDownloading(false);
@@ -336,8 +328,6 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
 
   const diagnostics = snapshot.valid ? preview.data?.diagnostics ?? [] : snapshot.diagnostics;
   const warnings = preview.data?.ok && exactPreview ? preview.data.exportPreview.warnings : [];
-  const unsupportedPdf = runtime === "cloud" && preset.formats.includes("pdf");
-  const unsupportedCloudRaster = runtime === "cloud" && !preset.cloudRaster && preset.formats.some((candidate) => candidate === "png" || candidate === "jpeg");
 
   return <dialog
     ref={dialogRef}
@@ -351,9 +341,9 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
     <div className="export-dialog-body grid gap-4 min-w-0 p-[clamp(16px,4vw,24px)]">
       <header className="export-dialog-header flex items-start justify-between gap-[14px] min-w-0">
         <div className="min-w-0">
-          <p className="export-eyebrow m-0 mb-1 text-[color:var(--pencil)] font-mono text-[10px] font-semibold tracking-[0.09em]">PRESET EXPORT</p>
+          <p className="export-eyebrow m-0 mb-1 text-[color:var(--pencil)] font-mono text-[10px] font-semibold tracking-[0.09em]">LOCAL PRESET EXPORT</p>
           <h2 id="preset-export-title" className="m-0 text-[21px] leading-[1.25]">Export for…</h2>
-          <p id="preset-export-description" className="mt-1.5 mb-0 text-[color:var(--text-muted)] text-[13px] leading-[1.45]">Shape this diagram for a destination. Your current source stays unchanged.</p>
+          <p id="preset-export-description" className="mt-1.5 mb-0 text-[color:var(--text-muted)] text-[13px] leading-[1.45]">Shape and export this diagram locally in your browser. Your current source stays unchanged.</p>
         </div>
         <button className="export-close flex-none grid place-items-center w-11 h-11 m-[-5px_-5px_0_0] border border-transparent rounded-[var(--radius)] bg-transparent text-[color:var(--text-muted)] font-inherit text-[25px] leading-none cursor-pointer hover:border-[var(--border)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] focus-visible:border-[var(--border)] focus-visible:bg-[var(--surface-2)] focus-visible:text-[var(--text)]" type="button" data-export-close aria-label="Close export dialog" onClick={dismiss}>
           <span aria-hidden="true">×</span>
@@ -389,7 +379,7 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
           <input className="flex-none w-[18px] h-[18px] m-0 accent-[var(--pencil)]" type="checkbox" checked={!background} onChange={(event) => setBackground(!event.target.checked)} />
           <span>Transparent background</span>
         </label> : null}
-        {selectedFormat !== "jpeg" ? <label className="export-check export-source-option flex items-center gap-[9px] min-h-11 text-[var(--text)] text-[13px] cursor-pointer basis-full">
+        {selectedFormat === "png" || selectedFormat === "svg" ? <label className="export-check export-source-option flex items-center gap-[9px] min-h-11 text-[var(--text)] text-[13px] cursor-pointer basis-full">
           <input className="flex-none w-[18px] h-[18px] m-0 accent-[var(--pencil)]" type="checkbox" checked={includeSource} onChange={(event) => setIncludeSource(event.target.checked)} />
           <span>Include editable source</span>
         </label> : null}
@@ -399,11 +389,9 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
         </label> : null}
       </fieldset>
       {source ? <p className="export-privacy-note m-[-7px_0_0] p-[10px_12px] border-l-[3px] border-l-[var(--pencil)] rounded-[0_var(--radius)_var(--radius)_0] bg-[var(--pencil-soft)] text-[var(--text)] text-[12.5px] leading-[1.5]" role="note">
-        Anyone with this file can inspect the editable diagram source and its included dependencies. Sharing remains off.
+        Anyone with this file can inspect the editable diagram source and its included dependencies. Everything stays in your browser until you share the file.
       </p> : null}
 
-      {unsupportedPdf ? <p className="export-notice m-[-7px_0_0] p-[10px_12px] border-l-[3px] border-l-[var(--amber)] rounded-[0_var(--radius)_var(--radius)_0] bg-[var(--amber-soft)] text-[var(--text)] text-[12.5px] leading-[1.5]" role="note">PDF exports are not available in the cloud runtime. Choose an available format or use local Node.</p> : null}
-      {unsupportedCloudRaster ? <p className="export-notice m-[-7px_0_0] p-[10px_12px] border-l-[3px] border-l-[var(--amber)] rounded-[0_var(--radius)_var(--radius)_0] bg-[var(--amber-soft)] text-[var(--text)] text-[12.5px] leading-[1.5]" role="note">Raster export is disabled for this destination in the cloud runtime. Choose SVG or use local Node.</p> : null}
 
       {snapshot.valid && preview.isPending ? <span className="visually-hidden" role="status">Loading export estimate</span> : null}
       <section className="export-preview min-w-0 min-h-[164px] p-[13px_14px] border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface-2)]" aria-labelledby="export-preview-title" aria-live="polite" aria-busy={preview.isFetching}>
@@ -415,8 +403,8 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
           </div>
         </> : null}
         {preview.isError ? <p className="export-preview-message grid min-h-[100px] content-center text-[color:var(--text-muted)] text-[13px]" role="alert">{preview.error instanceof Error ? preview.error.message : "Could not load an export estimate."}</p> : null}
-        {preview.data?.ok === false ? <p className="export-preview-message grid min-h-[100px] content-center text-[color:var(--text-muted)] text-[13px]" role="alert">The export service could not compile this source. Review the diagnostics before trying again.</p> : null}
-        {preview.data && !exactPreview ? <p className="export-preview-message grid min-h-[100px] content-center text-[color:var(--text-muted)] text-[13px]" role="alert">The export service returned a preview for different settings. Change an option or retry.</p> : null}
+        {preview.data?.ok === false ? <p className="export-preview-message grid min-h-[100px] content-center text-[color:var(--text-muted)] text-[13px]" role="alert">Could not compile this source. Review the diagnostics before trying again.</p> : null}
+        {preview.data && !exactPreview ? <p className="export-preview-message grid min-h-[100px] content-center text-[color:var(--text-muted)] text-[13px]" role="alert">The preview does not match the current settings. Change an option or retry.</p> : null}
         {preview.data?.ok && exactPreview ? <div className="export-estimate grid gap-1 text-[color:var(--text-muted)] text-[12px] leading-[1.45]">
           <p className="flex justify-between gap-3 min-w-0 m-0 first:mb-[3px] first:text-[var(--text)]"><strong>{preview.data.preset.name}</strong><span className="text-[color:var(--text-faint)] text-end">{preview.data.preset.destination}</span></p>
           <p className="flex justify-between gap-3 min-w-0 m-0">Diagram <b className="text-[var(--text)] font-mono text-[11.5px] font-medium text-end">{Math.round(preview.data.dimensions.diagram.width)} × {Math.round(preview.data.dimensions.diagram.height)} CSS px</b></p>
@@ -430,8 +418,8 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
           {preview.data.qualityReport.findings.filter((finding) => finding.severity === "warning" || finding.severity === "error").map((finding, index) =>
             <li key={`${finding.category}-${index}`}>{finding.message}</li>)}
         </ul> : null}
-        {preview.data && exactPreview && preview.data.presetExportImplemented === false ? <p className="export-notice m-[10px_0_0] p-[10px_12px] border-l-[3px] border-l-[var(--amber)] rounded-[0_var(--radius)_var(--radius)_0] bg-[var(--amber-soft)] text-[var(--text)] text-[12.5px] leading-[1.5]" role="status">This preset and format are not available for download in this runtime. {preview.data.estimateNote}</p> : null}
-        {preview.data && exactPreview && preview.data.formatRuntimeCapability.renderable === false ? <p className="export-notice m-[10px_0_0] p-[10px_12px] border-l-[3px] border-l-[var(--amber)] rounded-[0_var(--radius)_var(--radius)_0] bg-[var(--amber-soft)] text-[var(--text)] text-[12.5px] leading-[1.5]" role="status">{preview.data.formatRuntimeCapability.reason ?? `${selectedFormat.toUpperCase()} is unavailable in this runtime.`}</p> : null}
+        {preview.data && exactPreview && preview.data.presetExportImplemented === false ? <p className="export-notice m-[10px_0_0] p-[10px_12px] border-l-[3px] border-l-[var(--amber)] rounded-[0_var(--radius)_var(--radius)_0] bg-[var(--amber-soft)] text-[var(--text)] text-[12.5px] leading-[1.5]" role="status">This preset and format are not available in the browser. {preview.data.estimateNote}</p> : null}
+        {preview.data && exactPreview && preview.data.formatRuntimeCapability.renderable === false ? <p className="export-notice m-[10px_0_0] p-[10px_12px] border-l-[3px] border-l-[var(--amber)] rounded-[0_var(--radius)_var(--radius)_0] bg-[var(--amber-soft)] text-[var(--text)] text-[12.5px] leading-[1.5]" role="status">{preview.data.formatRuntimeCapability.reason ?? `${selectedFormat.toUpperCase()} is unavailable in the browser.`}</p> : null}
       </section>
 
       {layoutOptimizer ? <section className="layout-check min-w-0 min-h-[150px] p-[13px_14px] border border-[var(--border)] rounded-[var(--radius)] bg-[var(--surface-2)]" aria-labelledby="layout-check-title" aria-live="polite" aria-busy={checkRunning}>
@@ -448,7 +436,7 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
           <span className="block w-[84%] h-3 rounded-[4px] bg-[var(--surface-3)] animate-[export-skeleton-pulse_1.1s_ease-in-out_infinite_alternate] motion-reduce:animate-none motion-reduce:opacity-70"></span><span className="block w-[95%] h-3 rounded-[4px] bg-[var(--surface-3)] animate-[export-skeleton-pulse_1.1s_ease-in-out_infinite_alternate] motion-reduce:animate-none motion-reduce:opacity-70" style={{ animationDelay: "100ms" }}></span><span className="block w-[62%] h-3 rounded-[4px] bg-[var(--surface-3)] animate-[export-skeleton-pulse_1.1s_ease-in-out_infinite_alternate] motion-reduce:animate-none motion-reduce:opacity-70" style={{ animationDelay: "180ms" }}></span>
         </div> : null}
         {layoutCheck.isError ? <p className="layout-check-message m-0 text-[color:var(--text-muted)] text-[12px] leading-[1.45]" role="alert">{layoutCheck.error instanceof Error ? layoutCheck.error.message : "Could not check this layout."}</p> : null}
-        {layoutCheck.data?.ok === false ? <p className="layout-check-message m-0 text-[color:var(--text-muted)] text-[12px] leading-[1.45]" role="alert">The layout service could not compile this source. Review the diagnostics and try again.</p> : null}
+        {layoutCheck.data?.ok === false ? <p className="layout-check-message m-0 text-[color:var(--text-muted)] text-[12px] leading-[1.45]" role="alert">Could not compile this source. Review the diagnostics and try again.</p> : null}
         {checked && checkedBefore && checkedAfter ? <>
           <div className="layout-compare grid grid-cols-2 gap-[9px] max-[480px]:grid-cols-1">
             <div className="layout-column layout-current grid gap-[5px] min-w-0 p-[9px_10px] border border-[var(--border)] rounded-[calc(var(--radius)-2px)] bg-[var(--surface)]" data-layout="current">
@@ -460,7 +448,7 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
             <div className="layout-column layout-proposed grid gap-[5px] min-w-0 p-[9px_10px] border border-[var(--pencil)] rounded-[calc(var(--radius)-2px)] bg-[var(--pencil-soft)]" data-layout="proposed">
               <span className="layout-column-label mb-0.5 text-[color:var(--text-muted)] font-mono text-[10px] font-semibold tracking-[0.06em] uppercase">Proposed{checked.optimization.changed && directionSupported ? ` · ${proposedDirection}` : ""}</span>
               <p className="flex items-baseline justify-between gap-2.5 m-0 text-[color:var(--text-muted)] text-[11.5px] leading-[1.35]"><span>Smallest text</span><b className="text-[var(--text)] font-mono text-[11.5px] font-medium text-end" data-metric="smallest">{pointsLabel(checkedAfter.smallestTextPoints)}</b></p>
-              <p className="flex items-baseline justify-between gap-2.5 m-0 text-[color:var(--text-muted)] text-[11.5px] leading-[1.35]"><span>Severe errors</span><b className="text-[var(--text)] font-mono text-[11.5px] font-medium text-end" data-metric="errors">{placementCounts(checkedAfter).errors}</b></p>
+              <p className="flex items-baseline justify-between gap-2.5 m-0 text-[color:var(--text-muted)] text-[11.5px] font-medium text-end" data-metric="errors">{placementCounts(checkedAfter).errors}</p>
               <p className="flex items-baseline justify-between gap-2.5 m-0 text-[color:var(--text-muted)] text-[11.5px] leading-[1.35]"><span>Warnings</span><b className="text-[var(--text)] font-mono text-[11.5px] font-medium text-end" data-metric="warnings">{placementCounts(checkedAfter).warnings}</b></p>
             </div>
           </div>
@@ -477,7 +465,7 @@ export function ExportDialog({ snapshot, accountId, runtime, layoutOptimizer, ap
             <button className="btn btn-primary layout-apply min-h-10 active:scale-[0.98]" type="button" disabled={applying || busy} data-direction={proposedDirection} onClick={() => void applyRecommendation()}>
               {applying ? "Applying…" : `Apply direction ${proposedDirection}`}
             </button>
-            <span className="layout-apply-note flex-[1_1_180px] text-[color:var(--text-faint)] text-[11.5px] leading-[1.4]">Changes this file&apos;s source. Saving follows the editor&apos;s normal save status.</span>
+            <span className="layout-apply-note flex-[1_1_180px] text-[color:var(--text-faint)] text-[11.5px] leading-[1.4]">Changes this file&apos;s source in your local workspace.</span>
           </div> : null}
           {applyError ? <p className="export-download-error layout-apply-error m-0 p-[10px_12px] border-l-[3px] border-l-[var(--danger)] rounded-[0_var(--radius)_var(--radius)_0] bg-[var(--danger-soft)] text-[var(--text)] text-[12.5px] leading-[1.5]" role="alert">{applyError}</p> : null}
         </> : null}

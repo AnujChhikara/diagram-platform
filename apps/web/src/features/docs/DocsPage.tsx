@@ -26,7 +26,7 @@ function generatedExamples(): Generated[] {
   });
 }
 
-/** The live drawing for one example, drawn by the render API. */
+/** The live drawing for one example, rendered locally in the browser. */
 function ExampleDrawing({ name, sources }: { name: string; sources: Files }) {
   const scheme = useScheme();
   const render = useQuery({
@@ -239,7 +239,7 @@ export function DocsPage() {
           <section id="start">
             <h2>Get started</h2>
             <p>
-              Nothing to install. Open <a href="https://diagrams.madebetter.dev">diagrams.madebetter.dev</a>, sign in with Google, and write diagrams in the browser editor. Everything you save goes to your account in the cloud, so you keep it across machines and your agents can reach it through <a href="/agents">the MCP server</a>.
+              dg runs as a fully local static browser tool — no account, sign-in, backend server, or cloud sync. Open the <AppLink href="/editor">editor</AppLink> (or pick a starter from <AppLink href="/templates">templates</AppLink>) to write and preview diagrams right in your browser. Your workspace is saved in <code>localStorage</code> under <code>dg:workspace</code> (per browser origin), so export or back up your <code>.dg</code> files before clearing browser data. For local AI clients, see the optional stdio MCP server on the <AppLink href="/agents">Agents</AppLink> page.
             </p>
           </section>
 
@@ -767,7 +767,7 @@ export function DocsPage() {
             </ul>
             <h3>The source travels with the picture</h3>
             <p>
-              SVG and PNG exports carry the diagram's text, and the text of any file it <code>use</code>s, inside the file: an SVG in its <code>&lt;metadata&gt;</code>, a PNG in a text chunk. PDFs attach the <code>.dg</code> files, which any PDF reader can open. So a diagram found in a repo, a wiki or a chat can be edited again:
+              SVG and PNG exports carry the diagram's text, and the text of any file it <code>use</code>s, inside the file: an SVG in its <code>&lt;metadata&gt;</code>, a PNG in a text chunk. For a browser PDF, save a separate <code>.dg</code> copy to edit later. To reopen a diagram with embedded source:
             </p>
             <ul className="docs-list">
               <li>Drop the SVG or PNG onto the editor and its files open, ready to change.</li>
@@ -877,11 +877,11 @@ export function DocsPage() {
           <section id="agents">
             <h2>Agents and MCP</h2>
             <p>
-              dg ships an MCP server, so an AI agent can pick a kind, write the diagram, check it, look at the picture and export it. Setup for Claude Code, Codex, OpenCode, Cursor, VS Code, Gemini CLI, Claude Desktop and any other MCP client, with copy-ready snippets, is on the Agents page.
+              dg includes an optional <strong>local stdio MCP server</strong> (<code>node /path/to/diagram-platform/apps/mcp/src/main.ts</code>, after running <code>pnpm install</code> from the repository root) so an AI client on your machine can pick a kind, write a diagram, validate it, render a preview, and export local files. It runs separately from the browser editor and does not read <code>dg:workspace</code>. Note that any AI client you connect may send diagram content to its provider.
             </p>
             <p>
               <AppLink className="btn" href="/agents">
-                Connect your agent
+                Set up local MCP
               </AppLink>
             </p>
             <p>

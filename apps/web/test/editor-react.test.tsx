@@ -7,32 +7,46 @@ import { MemoryRouter } from "react-router-dom";
 import { EditorView } from "@codemirror/view";
 import { undo, redo } from "@codemirror/commands";
 import { findPreset, resolvePreset } from "@dg/core/presets";
+import type { ExportPreviewResult } from "@dg/api";
 import { EditorPage } from "../src/features/editor/EditorPage.tsx";
 import * as api from "../src/shared/api.ts";
-import * as cloud from "../src/shared/cloud.ts";
-import * as ui from "../src/shared/ui.ts";
+import * as exportClient from "../src/features/editor/export-client.ts";
+import * as optimizeApi from "../src/shared/optimize-api.ts";
 
-const auth = vi.hoisted(() => ({ id: "", session: { status: "local" as string, user: undefined as { id: string } | undefined, v1: undefined as boolean | undefined }, disposals: vi.fn(), schedule: vi.fn(), flush: vi.fn(async () => {}), disconnect: vi.fn() }));
-vi.mock("../src/components/AuthGate.tsx", () => ({ AuthGate: ({ children }: { children: (user: { id: string }) => React.ReactNode }) => children({ id: auth.id }) }));
-vi.mock("../src/app/session.ts", () => ({ useSessionState: () => auth.session }));
-vi.mock("../src/shared/api.ts", async (original) => ({ ...await original<typeof api>(), loadExamples: vi.fn(), renderDiagram: vi.fn() }));
-vi.mock("../src/shared/cloud.ts", async (original) => ({
-  ...await original<typeof cloud>(), listTeams: vi.fn(), listRemote: vi.fn(),
-  CloudSync: class {
-    schedule = auth.schedule;
-    flush = auth.flush;
-    dispose = auth.disposals;
-    isSaved = () => false;
-    idOf = () => undefined;
-    isShared = () => false;
-  },
+const lifecycle = vi.hoisted(() => ({ disconnect: vi.fn() }));
+
+vi.mock("../src/shared/api.ts", async (original) => ({
+  ...await original<typeof api>(),
+  loadExamples: vi.fn(),
+  renderDiagram: vi.fn(),
 }));
-vi.mock("../src/shared/ui.ts", async (original) => ({ ...await original<typeof import("../src/shared/ui.ts")>(), loadPolyfills: vi.fn(), toast: vi.fn() }));
+vi.mock("../src/features/editor/export-client.ts", async (original) => ({
+  ...await original<typeof exportClient>(),
+  requestExportPreview: vi.fn(),
+  requestExportFile: vi.fn(),
+}));
+vi.mock("../src/shared/optimize-api.ts", async (original) => ({
+  ...await original<typeof optimizeApi>(),
+  optimizeDraft: vi.fn(),
+  optimizeLocal: vi.fn(),
+}));
+vi.mock("../src/shared/ui.ts", async (original) => ({
+  ...await original<typeof import("../src/shared/ui.ts")>(),
+  loadPolyfills: vi.fn(),
+  toast: vi.fn(),
+}));
 
 function mount(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
-  const result = render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/editor"]}><EditorPage /></MemoryRouter></QueryClientProvider>);
+  const result = render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/editor"]}>
+        <EditorPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
   return { ...result, client };
 }
+
 function editor(): EditorView {
   const element = document.querySelector<HTMLElement>(".cm-editor")!;
   return EditorView.findFromDOM(element)!;
@@ -40,7 +54,7 @@ function editor(): EditorView {
 
 const FLOW = 'flow "Flow"\nstep a "A"\nstep b "B"\na -> b "go"\n';
 
-function rawExportPreview() {
+function rawExportPreview(): ExportPreviewResult {
   const preset = findPreset("raw")!;
   const settings = resolvePreset(preset, "png", { theme: "auto", background: true, source: false, fonts: false });
   return {
@@ -61,7 +75,7 @@ function rawExportPreview() {
     placement: { unit: "css-px", margins: settings.margins, contentWidth: 240, contentHeight: 100 },
     exportPreview: { settings, scale: 2, outputWidth: 480, outputHeight: 240, downscaled: false, requestedScale: 2, warnings: [] },
     qualityReport: { ok: true, score: 100, findings: [], summary: { errors: 0, warnings: 0, info: 0 }, target: { name: "raw", width: 240 }, readability: { smallestTextAtPageWidth: 12, aspect: 2 } },
-  };
+  } as ExportPreviewResult;
 }
 
 function layoutProposal() {
@@ -74,17 +88,17 @@ function layoutProposal() {
     info: 0,
   });
   return {
-    ok: true,
-    compiled: true,
-    applied: false,
-    saved: false,
-    outcome: "proposal",
+    ok: true as const,
+    compiled: true as const,
+    applied: false as const,
+    saved: false as const,
+    outcome: "proposal" as const,
     preset: { id: "raw", name: "Raw diagram", destination: "file" },
     currentSource: { qualityOk: false, severeErrors: 1, collisionOrClippingErrors: 0, warnings: 2 },
-    proposal: { available: true, direction: "down", after: { qualityOk: true, severeErrors: 0, collisionOrClippingErrors: 0, warnings: 3 } },
+    proposal: { available: true, direction: "down" as const, after: { qualityOk: true, severeErrors: 0, collisionOrClippingErrors: 0, warnings: 3 } },
     optimization: {
       presetId: "raw",
-      chosenDirection: "down",
+      chosenDirection: "down" as const,
       changed: true,
       before: placement(6.6, 1),
       after: placement(8.2, 0),
@@ -94,12 +108,6 @@ function layoutProposal() {
   };
 }
 
-function layoutFetch() {
-  return vi.fn(async (url: string) => url.endsWith("/api/optimize")
-    ? { ok: true, status: 200, json: async () => layoutProposal() }
-    : { ok: true, status: 200, json: async () => rawExportPreview() });
-}
-
 async function openLayoutCheck() {
   await waitFor(() => expect(editor().state.doc.toString()).toBe(FLOW));
   fireEvent.click(document.querySelector<HTMLButtonElement>('[data-export="preset"]')!);
@@ -107,51 +115,115 @@ async function openLayoutCheck() {
   fireEvent.click(await screen.findByRole("button", { name: "Check layout" }));
   return await screen.findByRole("button", { name: "Apply direction down" });
 }
+
 beforeEach(() => {
-  vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); auth.id = ""; auth.session = { status: "local", user: undefined, v1: undefined };
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect = auth.disconnect; });
+  vi.clearAllMocks();
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.stubGlobal("ResizeObserver", class {
+    observe() {}
+    disconnect = lifecycle.disconnect;
+  });
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => setTimeout(() => callback(0), 0));
   vi.stubGlobal("cancelAnimationFrame", clearTimeout);
   Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
   Range.prototype.getBoundingClientRect = () => new DOMRect();
-  URL.createObjectURL = vi.fn(() => "blob:preview"); URL.revokeObjectURL = vi.fn();
-  HTMLDialogElement.prototype.close = vi.fn();
+  URL.createObjectURL = vi.fn(() => "blob:preview");
+  URL.revokeObjectURL = vi.fn();
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
   HTMLElement.prototype.hidePopover = vi.fn();
   vi.mocked(api.loadExamples).mockResolvedValue({ "place-order.dg": 'sequence "Order"\nAlice -> Bob "Hi"\n', "second.dg": 'flow "Second"\n' });
   vi.mocked(api.renderDiagram).mockResolvedValue({ ok: true, svg: "<svg />", width: 100, height: 100, kind: "sequence", diagnostics: [] });
-  vi.mocked(cloud.listTeams).mockResolvedValue([]);
-  vi.mocked(cloud.listRemote).mockResolvedValue({ sources: { "one.dg": 'flow "One"\n' }, diagrams: [], role: "owner" });
+  vi.mocked(exportClient.requestExportPreview).mockResolvedValue(rawExportPreview());
+  vi.mocked(optimizeApi.optimizeDraft).mockResolvedValue(layoutProposal());
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-describe("React workbench lifecycle", () => {
-  it("mounts once per entry, disposes CodeMirror and observer, and reopens the local draft", async () => {
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("React local workbench lifecycle", () => {
+  it("mounts directly without auth gates, disposes CodeMirror and observer, and persists the local draft", async () => {
     const first = mount();
     await waitFor(() => expect(editor().state.doc.toString()).toContain('sequence "Order"'));
     expect(document.querySelectorAll(".cm-editor")).toHaveLength(1);
     expect(document.querySelector(".site-header")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Sign in/i })).toBeNull();
+    expect(editor().state.readOnly).toBe(false);
+
     const view = editor();
     view.dispatch({ changes: { from: view.state.doc.length, insert: "# my draft\n" } });
+    const saved = JSON.parse(localStorage.getItem("dg:workspace") ?? "null") as { files: Record<string, string>; active: string } | null;
+    expect(saved?.active).toBe("place-order.dg");
+    expect(saved?.files["place-order.dg"]).toContain("# my draft");
+
     const destroy = vi.spyOn(view, "destroy");
     first.unmount();
-    expect(destroy).toHaveBeenCalledOnce(); expect(auth.disconnect).toHaveBeenCalled();
+    expect(destroy).toHaveBeenCalledOnce();
+    expect(lifecycle.disconnect).toHaveBeenCalled();
     expect(URL.revokeObjectURL).toHaveBeenCalled();
+
     mount();
     await waitFor(() => expect(editor().state.doc.toString()).toContain("# my draft"));
     expect(document.querySelectorAll(".cm-editor")).toHaveLength(1);
   });
+
+  it.each(["update", "delete"])("protects against an external %s even before storage events arrive", async (operation) => {
+    mount();
+    await waitFor(() => expect(editor().state.doc.toString()).toContain('sequence "Order"'));
+    const key = "dg:workspace";
+    const other = JSON.stringify({ files: { "fresh.dg": FLOW }, active: "fresh.dg" });
+    if (operation === "delete") localStorage.removeItem(key);
+    else localStorage.setItem(key, other);
+    const view = editor();
+    view.dispatch({ changes: { from: 0, insert: "# local edits\n" } });
+    expect(view.state.doc.toString()).toContain("# local edits");
+    expect(screen.getByText(/Another tab changed this workspace/)).toBeTruthy();
+    expect(document.querySelector<HTMLButtonElement>(".save-backup")?.hidden).toBe(false);
+    fireEvent.change(screen.getByLabelText("File"), { target: { value: "second.dg" } });
+    expect(localStorage.getItem(key)).toBe(operation === "delete" ? null : other);
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+  });
+
+  it("opens staged template handoffs and stores them with their dependencies in dg:workspace", async () => {
+    sessionStorage.setItem(
+      "dg:open-in-editor",
+      JSON.stringify({
+        name: "template.dg",
+        source: 'flow "Template"\nuse shared.dg\n',
+        extra: { "shared.dg": 'architecture "Shared"\n' },
+      }),
+    );
+
+    mount();
+    await waitFor(() => expect(editor().state.doc.toString()).toContain('flow "Template"'));
+    expect(sessionStorage.getItem("dg:open-in-editor")).toBeNull();
+    const saved = JSON.parse(localStorage.getItem("dg:workspace") ?? "null") as { files: Record<string, string>; active: string } | null;
+    expect(saved?.active).toBe("template.dg");
+    expect(saved?.files["template.dg"]).toContain('flow "Template"');
+    expect(saved?.files["shared.dg"]).toContain('architecture "Shared"');
+  });
+
   it("keeps each file's undo and redo state when switching tabs", async () => {
-    mount(); await screen.findByRole("button", { name: "place-order.dg" });
+    mount();
+    await screen.findByRole("button", { name: "place-order.dg" });
     const view = editor();
     view.dispatch({ changes: { from: view.state.doc.length, insert: "# saved history\n" } });
     fireEvent.change(screen.getByLabelText("File"), { target: { value: "second.dg" } });
     fireEvent.change(screen.getByLabelText("File"), { target: { value: "place-order.dg" } });
     expect(editor().state.doc.toString()).toContain("saved history");
-    expect(undo(editor())).toBe(true); expect(editor().state.doc.toString()).not.toContain("saved history");
-    expect(redo(editor())).toBe(true); expect(editor().state.doc.toString()).toContain("saved history");
+    expect(undo(editor())).toBe(true);
+    expect(editor().state.doc.toString()).not.toContain("saved history");
+    expect(redo(editor())).toBe(true);
+    expect(editor().state.doc.toString()).toContain("saved history");
   });
+
   it("opens the lazy preset dialog from the existing export menu", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("preview unavailable")));
+    vi.mocked(exportClient.requestExportPreview).mockRejectedValueOnce(new Error("preview unavailable"));
     mount();
     await screen.findByRole("button", { name: "place-order.dg" });
     const item = document.querySelector<HTMLButtonElement>('[data-export="preset"]')!;
@@ -163,9 +235,9 @@ describe("React workbench lifecycle", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(document.activeElement).toBe(document.querySelector(".export-button"));
   });
+
   it("applies a checked direction to the real editor source through normal history", async () => {
     vi.mocked(api.loadExamples).mockResolvedValue({ "place-order.dg": FLOW });
-    vi.stubGlobal("fetch", layoutFetch());
     mount();
     const apply = await openLayoutCheck();
     expect(editor().state.doc.toString()).not.toContain("direction down");
@@ -179,7 +251,6 @@ describe("React workbench lifecycle", () => {
 
   it("refuses to apply when the editor changed after the layout check", async () => {
     vi.mocked(api.loadExamples).mockResolvedValue({ "place-order.dg": FLOW });
-    vi.stubGlobal("fetch", layoutFetch());
     mount();
     const apply = await openLayoutCheck();
     const view = editor();
@@ -190,144 +261,53 @@ describe("React workbench lifecycle", () => {
     expect(editor().state.doc.toString()).not.toContain("direction down");
   });
 
-  it("lets read-only viewers check a layout but offers no apply action", async () => {
-    auth.id = "viewer";
-    vi.mocked(api.loadExamples).mockResolvedValue({ "flow.dg": FLOW });
-    vi.mocked(cloud.listRemote).mockResolvedValue({ sources: { "flow.dg": FLOW }, diagrams: [], role: "viewer" });
-    vi.stubGlobal("fetch", layoutFetch());
-    mount();
-    await screen.findByRole("button", { name: "flow.dg" });
-    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-export="preset"]')!);
-    await screen.findByText("480 × 240 px");
-    fireEvent.click(screen.getByRole("button", { name: "Check layout" }));
-    expect(await screen.findByText(/cannot apply a source change/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Apply direction/ })).toBeNull();
-  });
-
-  it("gates the scoped export menu item to local Node or a signed-in V1 account", async () => {
-    auth.id = "alice";
-    auth.session = { status: "signed-in", user: { id: "alice" }, v1: false };
-    const disabled = mount();
-    await screen.findByRole("button", { name: "one.dg" });
-    expect(document.querySelector<HTMLButtonElement>('[data-export="preset"]')?.hidden).toBe(true);
-    disabled.unmount();
-
-    auth.session = { status: "signed-in", user: { id: "alice" }, v1: true };
-    mount();
-    await screen.findByRole("button", { name: "one.dg" });
-    expect(document.querySelector<HTMLButtonElement>('[data-export="preset"]')?.hidden).toBe(false);
-  });
   it("ignores late initialization after disposal and removes global drop listeners", async () => {
     let finish!: (files: api.Files) => void;
     vi.mocked(api.loadExamples).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
-    const first = mount(); const root = document.querySelector<HTMLElement>(".editor-workbench")!;
-    first.unmount(); finish({ "place-order.dg": "flow\n" });
-    await Promise.resolve(); await Promise.resolve();
+    const first = mount();
+    const root = document.querySelector<HTMLElement>(".editor-workbench")!;
+    first.unmount();
+    finish({ "place-order.dg": "flow\n" });
+    await Promise.resolve();
+    await Promise.resolve();
     fireEvent.dragEnter(window, { dataTransfer: { types: ["Files"] } });
     expect(root.dataset.dropping).toBeUndefined();
     expect(api.renderDiagram).not.toHaveBeenCalled();
     expect(localStorage.getItem("dg:workspace")).toBeNull();
   });
-  it("keeps unsaved journals per account and never restores another user's draft", async () => {
-    auth.id = "alice"; const first = mount();
-    await waitFor(() => expect(editor().state.doc.toString()).toContain('flow "One"'));
-    editor().dispatch({ changes: { from: 0, insert: "# Alice private\n" } });
-    first.unmount(); expect(auth.disposals).toHaveBeenCalledOnce();
-    expect(localStorage.getItem("dg:cloud-draft:alice:")).toContain("Alice private");
-    auth.id = "bob"; const second = mount();
-    await waitFor(() => expect(editor().state.doc.toString()).toContain('flow "One"'));
-    expect(editor().state.doc.toString()).not.toContain("Alice private");
-    second.unmount(); auth.id = "alice"; mount();
-    await waitFor(() => expect(editor().state.doc.toString()).toContain("Alice private"));
-  });
-  it("fails closed on cloud load failure without opening browser-only examples", async () => {
-    auth.id = "alice"; vi.mocked(cloud.listRemote).mockRejectedValue(new Error("Cloud unavailable"));
-    mount(); await screen.findByText("Cloud unavailable");
-    expect(api.loadExamples).not.toHaveBeenCalled();
-    expect(editor().state.readOnly).toBe(true);
-    expect(auth.schedule).not.toHaveBeenCalled();
-  });
-  it("keeps a conflicting unsaved draft without writing over newer cloud changes", async () => {
-    auth.id = "alice";
-    localStorage.setItem("dg:cloud-draft:alice:", JSON.stringify({ files: { "one.dg": "flow \"My unsaved edit\"\n" }, active: "one.dg", base: { "one.dg": "flow \"Old\"\n" } }));
-    mount();
-    await waitFor(() => expect(editor().state.doc.toString()).toContain("My unsaved edit"));
-    expect(auth.schedule).not.toHaveBeenCalled();
-    expect(await screen.findByText(/Changed elsewhere; your draft is preserved/)).toBeTruthy();
-    expect(localStorage.getItem("dg:cloud-draft:alice:")).toContain("My unsaved edit");
-  });
+
   it("retries a failed workspace entry with a new editor lifecycle", async () => {
-    auth.id = "alice"; vi.mocked(cloud.listRemote).mockRejectedValueOnce(new Error("Temporary failure"));
-    mount(); fireEvent.click(await screen.findByRole("button", { name: "Retry loading workspace" }));
-    await waitFor(() => expect(editor().state.doc.toString()).toContain('flow "One"'));
+    vi.mocked(api.loadExamples).mockRejectedValueOnce(new Error("Temporary failure"));
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Retry loading workspace" }));
+    await waitFor(() => expect(editor().state.doc.toString()).toContain('sequence "Order"'));
     expect(document.querySelectorAll(".cm-editor")).toHaveLength(1);
   });
-  it("keeps viewer workspaces read only and skips pending example handoffs", async () => {
-    auth.id = "viewer"; vi.mocked(cloud.listRemote).mockResolvedValue({ sources: { "one.dg": "flow\n" }, diagrams: [], role: "viewer" });
-    sessionStorage.setItem("dg:open-in-editor", JSON.stringify({ name: "injected.dg", source: "flow\n" }));
-    mount(); await waitFor(() => expect(editor().state.doc.toString()).toBe("flow\n"));
-    expect(editor().state.readOnly).toBe(true);
-    expect(auth.schedule).not.toHaveBeenCalled();
-    expect(localStorage.getItem("dg:cloud-draft:viewer:")).toBeNull();
-  });
 
-  it("initializes under actual StrictMode with one shared QueryClient after an aborted first entry", async () => {
-    auth.id = "alice";
-    vi.mocked(cloud.listTeams).mockImplementationOnce((signal) => new Promise((_resolve, reject) => {
-      signal?.addEventListener("abort", () => queueMicrotask(() => reject(new DOMException("Aborted", "AbortError"))), { once: true });
-    }));
+  it("initializes under actual StrictMode with one shared QueryClient", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(<React.StrictMode><QueryClientProvider client={client}><MemoryRouter initialEntries={["/editor"]}><EditorPage /></MemoryRouter></QueryClientProvider></React.StrictMode>);
-    await waitFor(() => expect(editor().state.doc.toString()).toContain('flow "One"'));
-    expect(cloud.listTeams).toHaveBeenCalledTimes(2);
+    render(
+      <React.StrictMode>
+        <QueryClientProvider client={client}>
+          <MemoryRouter initialEntries={["/editor"]}>
+            <EditorPage />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </React.StrictMode>,
+    );
+    await waitFor(() => expect(editor().state.doc.toString()).toContain('sequence "Order"'));
     expect(document.querySelectorAll(".cm-editor")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Retry loading workspace" })).toBeNull();
   });
-  it("starts a fresh source request when remounting immediately with the same QueryClient", async () => {
-    auth.id = "alice";
-    let firstSignal: AbortSignal | undefined;
-    vi.mocked(cloud.listRemote).mockImplementationOnce((_space, signal) => {
-      firstSignal = signal;
-      return new Promise((_resolve, reject) => {
-        signal?.addEventListener("abort", () => queueMicrotask(() => reject(new DOMException("Aborted", "AbortError"))), { once: true });
-      });
-    });
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const first = mount(client);
-    await waitFor(() => expect(cloud.listRemote).toHaveBeenCalledOnce());
-    first.unmount(); mount(client);
-    expect(firstSignal?.aborted).toBe(true);
-    await waitFor(() => expect(editor().state.doc.toString()).toContain('flow "One"'));
-    expect(cloud.listRemote).toHaveBeenCalledTimes(2);
-    expect(screen.queryByRole("button", { name: "Retry loading workspace" })).toBeNull();
-  });
 
-  it("notifies when sharing the active diagram fails", async () => {
-    auth.id = "alice";
+  it("keeps a shaped workspace placeholder until local files arrive", async () => {
+    let resolve!: (value: api.Files) => void;
+    vi.mocked(api.loadExamples).mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
     mount();
-    await screen.findByRole("button", { name: "one.dg" });
-    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-export="share"]')!);
-    expect(auth.flush).toHaveBeenCalled();
-    await waitFor(() => expect(ui.toast).toHaveBeenCalledWith("Save your latest changes before sharing. Your unsaved text is kept on this device.", "error"));
+    expect(screen.getByText("Loading workspace…")).toBeTruthy();
+    await waitFor(() => expect(resolve).toBeTypeOf("function"));
+    resolve({ "place-order.dg": 'flow "One"\n' });
+    await waitFor(() => expect(screen.queryByText("Loading workspace…")).toBeNull());
+    expect(document.querySelector<HTMLElement>(".workbench")!.style.visibility).toBe("");
   });
-
-  it("lets a rejected save flush escape sharing to the export error handler", async () => {
-    auth.id = "alice";
-    auth.flush.mockRejectedValueOnce(new api.ApiError("Sharing refused", 503));
-    mount();
-    await screen.findByRole("button", { name: "one.dg" });
-    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-export="share"]')!);
-    await waitFor(() => expect(ui.toast).toHaveBeenCalledWith("Sharing refused", "error"));
-  });
-});
-it('keeps a shaped workspace placeholder until cloud files arrive',async()=>{
- auth.id='loading-user';
- let resolve!: (value:Awaited<ReturnType<typeof cloud.listRemote>>)=>void;
- vi.mocked(cloud.listRemote).mockImplementationOnce(()=>new Promise(done=>{resolve=done;}));
- mount();
- expect(screen.getByText('Loading workspace…')).toBeTruthy();
- await waitFor(()=>expect(resolve).toBeTypeOf('function'));
- resolve({sources:{'one.dg':'flow "One"\n'},diagrams:[],role:'owner'});
- await waitFor(()=>expect(screen.queryByText('Loading workspace…')).toBeNull());
- expect(document.querySelector<HTMLElement>('.workbench')!.style.visibility).toBe('');
 });

@@ -1,4 +1,4 @@
-import { exportSourceBundle, starterFiles } from "../shared/deps.ts";
+import { exportSourceBundle } from "../shared/deps.ts";
 import { autocompletion, completionKeymap, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { bracketMatching, syntaxHighlighting } from "@codemirror/language";
@@ -31,22 +31,17 @@ import { readEmbeddedSource } from "../shared/embedded.ts";
 import { confirmDialog as showConfirmDialog } from "../shared/confirm.ts";
 import { copyName, moveFile } from "@dg/core/moves";
 import { editSource } from "@dg/core/edit";
-import { shareDialog as showShareDialog } from "../shared/share-dialog.ts";
-import { CloudSync, listRemote, listVersions, readVersion, shareRemote, type SyncState, type Version } from "../shared/cloud.ts";
-import type { QueryClient, QueryKey } from "@tanstack/react-query";
-import { keys } from "../app/keys.ts";
 import { EditorLifetime } from "../features/editor/lifetime.ts";
-import { PERSONAL, spaceSelect, workspaces } from "../shared/workspace.ts";
-import { exactTime, sizeLabel, timeAgo } from "../shared/time.ts";
 import { OPEN_IN_EDITOR_KEY, download, loadPolyfills, readStorage, toast, writeStorage } from "../shared/ui.ts";
-import type { ExportSnapshot } from "../features/editor/ExportDialog.tsx";
-import type { ExportApplyHandler, ExportApplyRequest, ExportApplyResult } from "../features/editor/ExportDialog.tsx";
-import { exportFormat, trackEditorOpened, trackExportFailed, trackExportStarted, trackExportSucceeded } from "../shared/journey.ts";
+import type { ExportApplyHandler, ExportApplyRequest, ExportApplyResult, ExportSnapshot } from "../features/editor/ExportDialog.tsx";
 
 const WORKSPACE_KEY = "dg:workspace";
-const CLOUD_ACTIVE_KEY = "dg:cloud-active";
 const DEFAULT_FILE = "place-order.dg";
 const COLLAPSED_KEY = "dg:collapsed-folders";
+const SPLIT_KEY = "dg:split";
+const PREVIEW_THEME_KEY = "dg:preview-theme";
+const FALLBACK_DB = "dg-local-storage";
+const FALLBACK_STORE = "workspace";
 const FILE_NAME = /^(?:[A-Za-z0-9][\w.-]{0,40}\/){0,4}[A-Za-z0-9][\w.-]{0,78}\.dg$/;
 const MORE_ICON =
   '<svg class="w-[15px] h-[15px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
@@ -56,16 +51,17 @@ const FOLDER_ICON =
   '<svg class="folder-icon flex-none w-[14px] h-[14px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const FILE_ICON =
   '<svg class="w-full h-full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
-const RETIRED_EXAMPLES = ["takeover.dg", "admit.dg", "call-path.dg", "eval-turn.dg"];
-const RETIRED_MODEL = /^model sai\b/m;
-const SPLIT_KEY = "dg:split";
-const PREVIEW_THEME_KEY = "dg:preview-theme";
 const RENDER_DELAY_MS = 220;
 const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
 const SPLIT_MIN = 20;
 const SPLIT_MAX = 80;
 
-type Workspace = { files: Files; active: string; base?: Files };
+type Workspace = { files: Files; active: string };
+
+type SaveView =
+  | { state: "saved"; text: string }
+  | { state: "fallback"; text: string; retry?: boolean }
+  | { state: "error"; text: string; retry?: boolean; replace?: boolean; rawBackup?: boolean };
 
 const STANDALONE_ARCHITECTURE =
   'architecture "New view"\ndirection right\n\nperson user "User"\nservice api "API"\nstore db "Database"\n\nuser -> api "HTTPS"\napi -> db "SQL"\n';
@@ -76,22 +72,106 @@ function template(kind: string, files: Files): string {
   return `${spec.example}\n`;
 }
 
+function serializeWorkspace(workspace: Workspace): string {
+  return JSON.stringify({ files: workspace.files, active: workspace.active });
+}
+
+function parseWorkspace(value: unknown): Workspace | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const candidate = value as { files?: unknown; active?: unknown };
+  if (typeof candidate.files !== "object" || candidate.files === null || Array.isArray(candidate.files)) return undefined;
+  const entries = Object.entries(candidate.files);
+  if (entries.length === 0 || entries.some(([, source]) => typeof source !== "string")) return undefined;
+  const files: Files = Object.fromEntries(entries) as Files;
+  const active = typeof candidate.active === "string" && Object.hasOwn(files, candidate.active) ? candidate.active : Object.keys(files)[0]!;
+  return { files, active };
+}
+
+function isQuotaError(error: unknown): boolean {
+  if (typeof DOMException !== "undefined" && error instanceof DOMException) {
+    return error.name === "QuotaExceededError" || error.name === "NS_ERROR_DOM_QUOTA_REACHED" || error.code === 22 || error.code === 1014;
+  }
+  return error instanceof Error && (error.name === "QuotaExceededError" || error.name === "NS_ERROR_DOM_QUOTA_REACHED");
+}
+
+function openFallbackDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") {
+      reject(new Error("IndexedDB unavailable"));
+      return;
+    }
+    const request = indexedDB.open(FALLBACK_DB, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(FALLBACK_STORE)) db.createObjectStore(FALLBACK_STORE);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error("IndexedDB open failed"));
+  });
+}
+
+async function readFallbackWorkspace(): Promise<Workspace | undefined> {
+  let db: IDBDatabase | undefined;
+  try {
+    db = await openFallbackDb();
+    const value = await new Promise<unknown>((resolve, reject) => {
+      const tx = db!.transaction(FALLBACK_STORE, "readonly");
+      const request = tx.objectStore(FALLBACK_STORE).get(WORKSPACE_KEY);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error("IndexedDB read failed"));
+    });
+    return parseWorkspace(value);
+  } catch {
+    return undefined;
+  } finally {
+    db?.close();
+  }
+}
+
+async function writeFallbackWorkspace(snapshot: Workspace): Promise<boolean> {
+  let db: IDBDatabase | undefined;
+  try {
+    db = await openFallbackDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db!.transaction(FALLBACK_STORE, "readwrite");
+      tx.objectStore(FALLBACK_STORE).put(snapshot, WORKSPACE_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("IndexedDB write failed"));
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB write aborted"));
+    });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    db?.close();
+  }
+}
+
+async function clearFallbackWorkspace(): Promise<void> {
+  let db: IDBDatabase | undefined;
+  try {
+    db = await openFallbackDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db!.transaction(FALLBACK_STORE, "readwrite");
+      tx.objectStore(FALLBACK_STORE).delete(WORKSPACE_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("IndexedDB delete failed"));
+      tx.onabort = () => reject(tx.error ?? new Error("IndexedDB delete aborted"));
+    });
+  } catch {
+    return;
+  } finally {
+    db?.close();
+  }
+}
+
 export type EditorOptions = {
-  userId: string | null;
-  presetExportEnabled: boolean;
   onPresetExport: (snapshot: Omit<ExportSnapshot, "id">, returnFocus: HTMLElement, applyDirection?: ExportApplyHandler) => void;
-  queryClient: QueryClient;
-  navigate: (path: string) => void;
-  restart: () => void;
 };
 
-/** One workbench instance. No DOM or subscriptions are acquired at import time. */
+/** One local workbench instance. No DOM or subscriptions are acquired at import time. */
 export function mountEditor(root: HTMLElement, options: EditorOptions): { ready: Promise<void>; dispose: () => void } {
   const lifetime = new EditorLifetime();
-  const ownedQueries = new Set<QueryKey>();
-  const ownedKey = (key: QueryKey): QueryKey => { ownedQueries.add(key); return key; };
-  const journalKey = options.userId ? `dg:cloud-draft:${options.userId}:` : WORKSPACE_KEY;
-  let draftKey = journalKey;
   // Shared dialogs are appended synchronously; retain ownership through route teardown.
   function ownDialog<T>(open: () => T): T {
     const before = new Set(document.querySelectorAll("dialog"));
@@ -102,25 +182,31 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     return result;
   }
   const confirmDialog = (settings: Parameters<typeof showConfirmDialog>[0]) => ownDialog(() => showConfirmDialog(settings));
-  const shareDialog = (url: string) => ownDialog(() => showShareDialog(url));
   const listen = lifetime.listen.bind(lifetime);
   const later = lifetime.later.bind(lifetime);
-  const ignore = (promise: Promise<unknown> | undefined): void => { promise?.catch((error: unknown) => { if (lifetime.active) notify(error instanceof Error ? error.message : "Could not complete the action", "error"); }); };
-  const notify = (message: string, kind?: "error") => { if (lifetime.active) toast(message, kind); };
+  const ignore = (promise: Promise<unknown> | undefined): void => {
+    promise?.catch((error: unknown) => {
+      if (lifetime.active) notify(error instanceof Error ? error.message : "Could not complete the action", "error");
+    });
+  };
+  const notify = (message: string, kind?: "error") => {
+    if (lifetime.active) toast(message, kind);
+  };
   const $ = <T extends Element>(selector: string): T => root.querySelector<T>(selector)!;
 
   const fileList = $<HTMLUListElement>(".file-list");
   const fileSelect = $<HTMLSelectElement>(".file-select");
   const fileName = $<HTMLElement>(".file-name");
   const kindBadge = $<HTMLElement>(".kind-badge");
+  const statusBar = $<HTMLElement>(".status-bar");
   const saveState = $<HTMLElement>(".save-state");
+  const saveBackupButton = $<HTMLButtonElement>(".save-backup");
+  const saveRawBackupButton = $<HTMLButtonElement>(".save-raw-backup");
+  const saveReplaceButton = $<HTMLButtonElement>(".save-replace-storage");
+  const saveRestoreButton = $<HTMLButtonElement>(".save-restore-fallback");
+  const saveRetryButton = $<HTMLButtonElement>(".save-retry");
   const fileMenu = $<HTMLElement>("#file-menu");
   const collapsedFolders = new Set<string>(readStorage<string[]>(COLLAPSED_KEY, []));
-  const historyButton = $<HTMLButtonElement>(".history-button");
-  const historyPanel = $<HTMLElement>(".history-panel");
-  const versionList = $<HTMLOListElement>(".version-list");
-  const versionBanner = $<HTMLElement>(".version-banner");
-  const versionBannerText = $<HTMLElement>(".version-banner-text");
   const problemsList = $<HTMLUListElement>(".problems-list");
   const problemsCount = $<HTMLElement>(".problems-count");
   const previewPane = $<HTMLElement>(".preview-pane");
@@ -142,13 +228,15 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
   const colorsDialog = $<HTMLDialogElement>("#colors-dialog");
   const colorsButton = $<HTMLButtonElement>(".colors-button");
 
-  let sync: CloudSync | undefined;
-  let viewOnly = false;
   let clearAllColors = false;
-  let activeKey = CLOUD_ACTIVE_KEY;
   let initialized = false;
-  let cloudConflict = false;
-  let remoteBase: Files | undefined;
+  let protectedRaw = false;
+  let protectedRawValue: string | undefined;
+  let fallbackCandidate: Workspace | undefined;
+  let lastWrittenRaw: string | null = null;
+  let editedWhileUnsaved = false;
+  let fallbackSeq = 0;
+  let otherTabWarned = false;
   const fileStates = new Map<string, EditorState>();
   let workspace: Workspace = { files: {}, active: "" };
   let lastGood: { width: number; height: number; title?: string } | undefined;
@@ -166,8 +254,26 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     return zoom === "fit" ? fitZoom() : zoom;
   }
 
+  function renderSaveStatus(view: SaveView): void {
+    if (!lifetime.active) return;
+    const isError = view.state === "error";
+    const isFallback = view.state === "fallback";
+    statusBar.toggleAttribute("data-save-error", isError || isFallback);
+    saveState.hidden = false;
+    saveState.dataset.state = view.state;
+    saveState.textContent = view.text;
+    saveState.title = view.text;
+    if (isError) saveState.setAttribute("role", "alert");
+    else if (isFallback) saveState.setAttribute("role", "status");
+    else saveState.removeAttribute("role");
+    saveBackupButton.hidden = !(isError || isFallback);
+    saveRawBackupButton.hidden = !(isError && view.rawBackup);
+    saveReplaceButton.hidden = !(isError && view.replace);
+    saveRestoreButton.hidden = fallbackCandidate === undefined;
+    saveRetryButton.hidden = !((isError || isFallback) && view.retry);
+  }
+
   function replaceActive(next: string, userEvent = "move.pin"): void {
-    if (viewOnly) return;
     const current = view.state.doc.toString();
     if (next === current) return;
     let from = 0;
@@ -274,7 +380,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
       try {
         return await lifetime.wait(renderDiagram({ ...workspace.files, [workspace.active]: next }, workspace.active, previewTheme(), lifetime.controller.signal));
       } catch {
-      if (!lifetime.active) return;
+        if (!lifetime.active) return;
         return undefined;
       }
     },
@@ -315,15 +421,14 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
         ]),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged || switching) return;
-          if (viewing) leaveVersion();
           draftVersion += 1;
           workspace.files[workspace.active] = update.state.doc.toString();
-          saveWorkspace();
+          saveWorkspace(true);
           scheduleRender();
         }),
         EditorState.tabSize.of(2),
-        EditorState.readOnly.of(viewOnly || !initialized),
-        EditorView.editable.of(!viewOnly && initialized),
+        EditorState.readOnly.of(!initialized),
+        EditorView.editable.of(initialized),
       ],
     });
   }
@@ -351,241 +456,154 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     return { from: word.from, options, validFor: /^\w*$/ };
   }
 
-  function loadWorkspace(): Workspace | undefined {
-    const stored = readStorage<Workspace | null>(draftKey, null);
-    if (!stored || !stored.files || typeof stored.files !== "object" || Object.keys(stored.files).length === 0 ||
-        Object.values(stored.files).some((source) => typeof source !== "string")) return undefined;
-    return stored.active in stored.files ? stored : { files: stored.files, active: Object.keys(stored.files)[0]! };
-  }
-
-  async function retireOldExamples(stored: Workspace): Promise<Workspace> {
-    const retired = RETIRED_EXAMPLES.filter((name) => name in stored.files);
-    const oldModel = RETIRED_MODEL.test(stored.files["system.dg"] ?? "");
-    if (retired.length === 0 && !oldModel) return stored;
-    const examples = await lifetime.wait(loadExamples());
-    const files: Files = { ...examples };
-    for (const [name, source] of Object.entries(stored.files)) {
-      if (RETIRED_EXAMPLES.includes(name) || (name === "system.dg" && oldModel)) continue;
-      files[name] = source;
-    }
-    return { files, active: stored.active in files ? stored.active : DEFAULT_FILE };
-  }
-
-  function saveWorkspace(): void {
-    if (!lifetime.active || !workspace.active || viewOnly) return;
-    writeStorage(draftKey, { ...workspace, ...(remoteBase ? { base: remoteBase } : {}) });
-    if (!sync) return;
-    writeStorage(activeKey, workspace.active);
-    if (!cloudConflict) sync.schedule(workspace.files);
-  }
-
-  function showSyncState(state: SyncState, detail?: string): void {
-    if (!lifetime.active) return;
-    saveState.hidden = false;
-    $(".status-bar").toggleAttribute("data-sync-error",state === "error");
-    const allowanceLink = root.querySelector<HTMLElement>(".allowance-link");
-    if (allowanceLink) allowanceLink.hidden = state !== "error";
-    if (state === "error") saveState.setAttribute("role","alert");
-    else saveState.removeAttribute("role");
-    if (viewOnly) {
-      saveState.dataset.state = "local";
-      saveState.textContent = "View only";
-      return;
-    }
-    if (state === "error" && options.userId) ignore(options.queryClient.invalidateQueries({ queryKey: keys.private.forUser(options.userId) }));
-    if (state === "saved" && sync?.isSaved(workspace.files)) {
-      remoteBase = { ...workspace.files };
-      try { localStorage.removeItem(draftKey); } catch { /* storage may be unavailable */ }
-      ignore(options.queryClient.invalidateQueries({ queryKey: keys.private.forUser(options.userId!) }));
-    }
-    saveState.dataset.state = state;
-    saveState.textContent = state === "saving" ? "Saving…" : state === "saved" ? "Saved" : `Not saved: ${detail ?? "try again"}. Your unsaved text is kept on this device.`;
-    saveState.title = saveState.textContent;
-  }
-
-  function reloadAfterConflict(): void {
-    cloudConflict = true;
-    sync?.dispose();
-    notify("This diagram changed elsewhere. Your unsaved draft is kept in this browser. Reopen the editor to retry.", "error");
-    setStatus("error", "Cloud conflict. Your draft is preserved; saving is paused.");
-    showSyncState("error", "Changed elsewhere; your draft is preserved and saving is paused");
-  }
-
-  async function cloudWorkspace(): Promise<Workspace> {
-    const { teams, current } = await lifetime.wait(options.queryClient.fetchQuery({
-      queryKey: ownedKey([...keys.private.teams(options.userId!), "editor-workspace", location.search]),
-      queryFn: ({ signal }) => workspaces(AbortSignal.any([signal, lifetime.controller.signal])), staleTime: 0, retry: false,
-    }));
-    const space = current.space === PERSONAL ? undefined : current.space;
-    const initial = await lifetime.wait(options.queryClient.fetchQuery({
-      queryKey: ownedKey([...keys.private.diagrams(options.userId!, current.space), "sources"]),
-      queryFn: ({ signal }) => listRemote(space, AbortSignal.any([signal, lifetime.controller.signal])), staleTime: 0, retry: false,
-    }));
-    draftKey = `${journalKey}${current.space}`;
-    const draft = loadWorkspace();
-    remoteBase = draft?.base ?? { ...initial.sources };
-    viewOnly = initial.role === "viewer";
-    activeKey = `${CLOUD_ACTIVE_KEY}:${options.userId}:${current.space}`;
-    sync = new CloudSync(space, initial, showSyncState, reloadAfterConflict);
-    const switcher = spaceSelect(teams, current.space, (nextSpace) => {
-      ignore((async () => {
-        await lifetime.wait(sync?.flush());
-        if (lifetime.active) options.navigate(`/editor${nextSpace ? `?space=${encodeURIComponent(nextSpace)}` : ""}`);
-      })());
-    }, options.navigate);
-    switcher.title = current.name;
-    const spaceBar = Object.assign(document.createElement("div"), { className: "space-bar p-[10px_10px_2px]" });
-    $(".files-pane").prepend(spaceBar);
-    switcher.classList.add("w-full", "h-8", "font-semibold");
-    spaceBar.append(switcher);
-    historyButton.hidden = false;
-    if (viewOnly) {
-      root.dataset.viewOnly = "";
-      showSyncState("saved");
-      for (const element of root.querySelectorAll<HTMLElement>("[data-editor-command=new-file-dialog], [data-editor-command=import-dialog], .reset-examples, .format-button, .colors-button")) element.hidden = true;
-    } else {
-      for (const element of root.querySelectorAll<HTMLElement>(".share-only")) element.hidden = false;
-      $(".reset-examples").textContent = "Browse examples";
-    }
-    listen(document, "visibilitychange", () => {
-      if (document.visibilityState === "hidden") ignore(sync?.flush());
-    });
-    if (draft && !viewOnly) {
-      const names = new Set([...Object.keys(remoteBase), ...Object.keys(initial.sources), ...Object.keys(draft.files)]);
-      const conflicts = [...names].some((name) => draft.files[name] !== remoteBase![name] && initial.sources[name] !== remoteBase![name] && draft.files[name] !== initial.sources[name]);
-      if (conflicts) reloadAfterConflict();
-      else {
-        // Keep remote changes to files that this draft did not touch.
-        for (const name of names) if (draft.files[name] === remoteBase[name]) {
-          if (initial.sources[name] === undefined) delete draft.files[name];
-          else draft.files[name] = initial.sources[name]!;
-        }
-        remoteBase = { ...initial.sources };
-      }
-      if (!(draft.active in draft.files)) draft.active = Object.keys(draft.files)[0] ?? "untitled.dg";
-      if (!Object.keys(draft.files).length) draft.files[draft.active] = template("sequence", {});
-      return draft;
-    }
-    const names = Object.keys(initial.sources).sort();
-    if (names.length > 0) {
-      const remembered = readStorage<string>(activeKey, "");
-      return { files: { ...initial.sources }, active: names.includes(remembered) ? remembered : names[0]! };
-    }
-    if (viewOnly) return { files: { "empty.dg": "# This workspace has no diagrams yet.\nflow\n" }, active: "empty.dg" };
-    if (space !== undefined) return { files: { "untitled.dg": template("sequence", {}) }, active: "untitled.dg" };
-    const local = readStorage<Workspace | null>(WORKSPACE_KEY, null);
-    const files = local?.files ?? starterFiles(await lifetime.wait(loadExamples().catch(() => ({}))));
-    const count = Object.keys(files).length;
-    const copy =
-      count > 0 &&
-      (await lifetime.wait(confirmDialog({
-        title: "Start your account with these files?",
-        message: `Copy the ${count} file${count === 1 ? "" : "s"} from this browser into your account, so they're saved and you can open them anywhere.`,
-        action: "Copy files",
-      })));
-    if (copy) return { files: { ...files }, active: local?.active && local.active in files ? local.active : Object.keys(files).sort()[0]! };
-    return { files: { "untitled.dg": template("sequence", {}) }, active: "untitled.dg" };
-  }
-
-  let viewing: { version: number; source: string } | undefined;
-
-  function leaveVersion(): void {
-    viewing = undefined;
-    versionBanner.hidden = true;
-    for (const item of versionList.querySelectorAll("[aria-current]")) item.removeAttribute("aria-current");
-  }
-
-  async function viewVersion(id: string, version: Version, button: HTMLButtonElement, latest: boolean): Promise<void> {
-    if (latest) {
-      leaveVersion();
-      button.setAttribute("aria-current", "true");
-      ignore(renderNow());
-      return;
-    }
+  function readLocalWorkspace():
+    | { kind: "empty" }
+    | { kind: "valid"; raw: string; workspace: Workspace }
+    | { kind: "corrupt"; raw: string }
+    | { kind: "blocked" } {
+    let raw: string | null;
     try {
-      const source = await lifetime.wait(options.queryClient.fetchQuery({
-        queryKey: ownedKey([...keys.private.versions(options.userId!, id), version.version]),
-        queryFn: ({ signal }) => readVersion(id, version.version, AbortSignal.any([signal, lifetime.controller.signal])), staleTime: 60_000, retry: false,
-      }));
-      viewing = { version: version.version, source };
-      for (const item of versionList.querySelectorAll("[aria-current]")) item.removeAttribute("aria-current");
-      button.setAttribute("aria-current", "true");
-      versionBannerText.textContent = `Previewing version ${version.version} from ${timeAgo(version.createdAt)}`;
-      versionBanner.hidden = false;
-      ignore(renderNow());
+      raw = localStorage.getItem(WORKSPACE_KEY);
+    } catch {
+      return { kind: "blocked" };
+    }
+    if (raw === null) return { kind: "empty" };
+    try {
+      const parsed = parseWorkspace(JSON.parse(raw));
+      return parsed ? { kind: "valid", raw, workspace: parsed } : { kind: "corrupt", raw };
+    } catch {
+      return { kind: "corrupt", raw };
+    }
+  }
+
+  function persistFallback(snapshot: Workspace, reason: "quota" | "blocked" | "unreadable", immediateText: string, savedText: string): void {
+    const seq = ++fallbackSeq;
+    renderSaveStatus({ state: "error", text: immediateText, retry: reason !== "unreadable", replace: reason === "unreadable", rawBackup: reason === "unreadable" });
+    void writeFallbackWorkspace(snapshot).then((stored) => {
+      if (!lifetime.active || seq !== fallbackSeq) return;
+      if (stored) {
+        editedWhileUnsaved = false;
+        if (reason === "unreadable") {
+          renderSaveStatus({ state: "error", text: savedText, replace: true, rawBackup: true });
+        } else {
+          renderSaveStatus({ state: "fallback", text: savedText, retry: true });
+        }
+      }
+    });
+  }
+
+  function pauseForExternalChange(): void {
+    ++fallbackSeq;
+    const text = "Another tab changed this workspace. Download a backup, then reload.";
+    if (!otherTabWarned) notify(text, "error");
+    otherTabWarned = true;
+    renderSaveStatus({ state: "error", text });
+  }
+
+  function saveWorkspace(mutated = false): boolean {
+    if (!lifetime.active || !workspace.active) return false;
+    const snapshot: Workspace = { files: { ...workspace.files }, active: workspace.active };
+    if (protectedRaw) {
+      if (mutated) {
+        editedWhileUnsaved = true;
+        persistFallback(
+          snapshot,
+          "unreadable",
+          "Not saved: existing local data could not be read and was kept untouched. Download a backup to keep these edits.",
+          "Kept in backup storage — unreadable saved data was left untouched.",
+        );
+      } else {
+        renderSaveStatus({
+          state: "error",
+          text: "Existing saved data could not be read and was kept untouched.",
+          replace: true,
+          rawBackup: true,
+        });
+      }
+      return false;
+    }
+
+    const serialized = serializeWorkspace(snapshot);
+    try {
+      // A storage event may still be queued. Compare with the exact version we
+      // opened or last saved, including deletion by another tab. Do not touch
+      // the shared IndexedDB backup on conflict either.
+      if (otherTabWarned || localStorage.getItem(WORKSPACE_KEY) !== lastWrittenRaw) {
+        if (mutated) editedWhileUnsaved = true;
+        pauseForExternalChange();
+        return false;
+      }
+      localStorage.setItem(WORKSPACE_KEY, serialized);
+      fallbackSeq += 1;
+      lastWrittenRaw = serialized;
+      fallbackCandidate = undefined;
+      editedWhileUnsaved = false;
+      otherTabWarned = false;
+      void clearFallbackWorkspace();
+      renderSaveStatus({ state: "saved", text: "Saved on device" });
+      return true;
     } catch (error) {
-      if (!lifetime.active) return;
-      notify(error instanceof Error ? error.message : "Could not load that version", "error");
+      const quota = isQuotaError(error);
+      if (mutated) editedWhileUnsaved = true;
+      const reason = quota ? "quota" : "blocked";
+      persistFallback(
+        snapshot,
+        reason,
+        quota
+          ? "Not saved on device: browser storage is full. Keep this tab open or download a backup."
+          : "Not saved on device: browser storage is unavailable. Keep this tab open or download a backup.",
+        quota
+          ? "Saved in backup storage (browser storage full). Download a backup to keep a copy."
+          : "Saved in backup storage (browser storage unavailable). Download a backup to keep a copy.",
+      );
+      return false;
     }
   }
 
-  function versionRow(id: string, version: Version, latest: boolean): HTMLLIElement {
-    const item = document.createElement("li");
-    const button = Object.assign(document.createElement("button"), { type: "button", className: "version-item grid grid-cols-[1fr_auto] gap-x-2 gap-y-0.5 w-full p-[8px_10px] border-0 rounded-[var(--radius)] bg-transparent text-[color:var(--text)] font-inherit text-start cursor-pointer hover:bg-[var(--surface-2)] [&[aria-current=true]]:bg-[var(--accent-soft)]" });
-    button.title = exactTime(version.createdAt);
-    const name = Object.assign(document.createElement("span"), { className: "version-name text-[13.5px] font-[560]", textContent: `Version ${version.version}` });
-    if (latest) name.append(Object.assign(document.createElement("span"), { className: "version-tag ms-1.5 px-1.5 py-px rounded-full bg-[var(--teal-soft)] text-[color:var(--teal)] text-[11px] font-semibold", textContent: "Current" }));
-    const when = Object.assign(document.createElement("span"), { className: "version-when text-[12.5px] text-[color:var(--text-muted)]", textContent: timeAgo(version.createdAt) });
-    const size = Object.assign(document.createElement("span"), { className: "version-size row-span-2 col-start-2 self-center font-[var(--font-mono)] text-[11.5px] text-[color:var(--text-faint)]", textContent: sizeLabel(version.size) });
-    button.append(name, when, size);
-    listen(button, "click", () => ignore(viewVersion(id, version, button, latest)));
-    item.append(button);
-    return item;
+  function downloadBackup(): void {
+    download(new Blob([JSON.stringify({ files: workspace.files, active: workspace.active }, null, 2)], { type: "application/json" }), "dg-workspace-backup.json");
+    notify("Backup downloaded");
   }
 
-  async function loadHistory(name: string): Promise<void> {
-    if (!sync) return;
-    await lifetime.wait(sync.flush());
-    const id = sync.idOf(name);
-    if (!id) {
-      versionList.replaceChildren(Object.assign(document.createElement("li"), { className: "history-empty p-4 text-[color:var(--text-faint)] text-[13px]", textContent: "This file hasn't been saved yet." }));
-      return;
-    }
-    const versions = await lifetime.wait(options.queryClient.fetchQuery({
-      queryKey: ownedKey(keys.private.versions(options.userId!, id)),
-      queryFn: ({ signal }) => listVersions(id, AbortSignal.any([signal, lifetime.controller.signal])), staleTime: 10_000, retry: false,
+  function downloadRawBackup(): void {
+    if (protectedRawValue === undefined) return;
+    download(new Blob([protectedRawValue], { type: "text/plain" }), "dg-workspace-raw-backup.txt");
+    notify("Raw backup downloaded");
+  }
+
+  async function replaceProtectedStorage(): Promise<void> {
+    if (!protectedRaw) return;
+    const sure = await lifetime.wait(confirmDialog({
+      title: "Replace unreadable saved data?",
+      message: "Your current files will overwrite the unreadable data stored under dg:workspace on this device. Download the raw backup first if you want to keep it.",
+      action: "Replace saved data",
+      danger: true,
     }));
-    if (name !== workspace.active) return;
-    versionList.replaceChildren(...versions.map((version, index) => versionRow(id, version, index === 0)));
+    if (!sure) return;
+    protectedRaw = false;
+    protectedRawValue = undefined;
+    if (saveWorkspace(true)) notify("Saved on device");
   }
 
-  function setHistoryOpen(open: boolean): void {
-    historyPanel.hidden = !open;
-    historyButton.setAttribute("aria-expanded", String(open));
-    if (open) ignore(loadHistory(workspace.active).catch((error: unknown) => notify(error instanceof Error ? error.message : "Could not load the history", "error")));
-    else if (viewing) {
-      leaveVersion();
-      ignore(renderNow());
-    }
+  async function restoreFallback(): Promise<void> {
+    if (!fallbackCandidate) return;
+    const candidate = fallbackCandidate;
+    const sure = await lifetime.wait(confirmDialog({
+      title: "Restore backup?",
+      message: "Replace the files currently open with the backup saved when browser storage was full or unavailable?",
+      action: "Restore backup",
+    }));
+    if (!sure) return;
+    fallbackCandidate = undefined;
+    workspace = { files: { ...candidate.files }, active: candidate.active };
+    fileStates.clear();
+    saveWorkspace(true);
+    openFile(workspace.active, { persist: false });
+    notify("Restored backup");
   }
 
-  function restoreVersion(): void {
-    if (viewOnly || !viewing || !sync) return;
-    const { version, source } = viewing;
-    leaveVersion();
-    sync.checkpoint(workspace.active);
-    replaceActive(source);
-    notify(`Restored version ${version}. The text it replaced is kept in the history.`);
-    later(() => ignore(loadHistory(workspace.active)), 2500);
-  }
-
-  async function shareActive(on: boolean): Promise<void> {
-    if (!sync) return;
-    if (cloudConflict) { notify("Saving is paused while this draft conflicts with cloud changes", "error"); return; }
-    await lifetime.wait(sync.flush());
-    if (!sync.isSaved(workspace.files)) { notify("Save your latest changes before sharing. Your unsaved text is kept on this device.", "error"); return; }
-    const id = sync.idOf(workspace.active);
-    if (!id) {
-      notify("Save the diagram first", "error");
-      return;
-    }
-    const { url } = await lifetime.wait(shareRemote(id, on));
-    sync.markShared(workspace.active, on);
-    if (on && url) {
-      shareDialog(url);
-    } else {
-      notify("Sharing stopped. The old link no longer works.");
-    }
+  function retrySave(): void {
+    if (saveWorkspace(editedWhileUnsaved)) notify("Saved on device");
   }
 
   function kindOf(source: string): string {
@@ -626,10 +644,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     listen(open, "dblclick", () => startRename(name));
     const more = document.createElement("button");
     more.type = "button";
-    const viewOnly = root.dataset.viewOnly !== undefined;
-    more.className = viewOnly
-      ? "icon-btn file-more flex-none w-[26px] h-[26px] me-1 opacity-0 hidden group-hover:opacity-100 group-focus-within:opacity-100 group-aria-[current=true]:opacity-100"
-      : "icon-btn file-more flex-none w-[26px] h-[26px] me-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-aria-[current=true]:opacity-100 " + (active ? "opacity-100" : "");
+    more.className = "icon-btn file-more flex-none w-[26px] h-[26px] me-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-aria-[current=true]:opacity-100 " + (active ? "opacity-100" : "");
     more.title = `More for ${name}`;
     more.innerHTML = MORE_ICON;
     more.append(Object.assign(document.createElement("span"), { className: "visually-hidden", textContent: `More actions for ${name}` }));
@@ -647,7 +662,10 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     const open = !collapsedFolders.has(folder);
     toggle.setAttribute("aria-expanded", String(open));
     toggle.innerHTML = `${CHEVRON_ICON}${FOLDER_ICON}`;
-    toggle.append(Object.assign(document.createElement("span"), { className: "folder-name overflow-hidden text-ellipsis whitespace-nowrap", textContent: folder }), Object.assign(document.createElement("span"), { className: "folder-count ms-auto text-[color:var(--text-faint)] text-[11.5px] font-normal", textContent: String(count) }));
+    toggle.append(
+      Object.assign(document.createElement("span"), { className: "folder-name overflow-hidden text-ellipsis whitespace-nowrap", textContent: folder }),
+      Object.assign(document.createElement("span"), { className: "folder-count ms-auto text-[color:var(--text-faint)] text-[11.5px] font-normal", textContent: String(count) }),
+    );
     listen(toggle, "click", () => {
       if (collapsedFolders.has(folder)) collapsedFolders.delete(folder);
       else collapsedFolders.add(folder);
@@ -676,14 +694,12 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     document.title = `${workspace.active} · dg`;
   }
 
-  function openFile(name: string): void {
+  function openFile(name: string, options: { persist?: boolean } = {}): void {
     if (!(name in workspace.files)) return;
-    if (viewing) leaveVersion();
-    if (!historyPanel.hidden) ignore(loadHistory(name));
     if (initialized && view.state.doc.toString() === workspace.files[workspace.active]) fileStates.set(workspace.active, view.state);
-    if (initialized) draftVersion += 1;
+    if (initialized && name !== workspace.active) draftVersion += 1;
     workspace.active = name;
-    saveWorkspace();
+    if (options.persist !== false) saveWorkspace(false);
     switching = true;
     const remembered = fileStates.get(name);
     view.setState(remembered && remembered.doc.toString() === workspace.files[name] ? remembered : createState(workspace.files[name]!));
@@ -704,11 +720,14 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
   }
 
   function startRename(name: string): void {
-    if (viewOnly) return;
     const item = fileList.querySelector<HTMLElement>(`[data-name="${CSS.escape(name)}"]`);
     const label = item?.querySelector(".file-label");
     if (!item || !label) return;
-    const input = Object.assign(document.createElement("input"), { type: "text", value: name, className: "file-rename flex-1 min-w-0 h-6 px-1.5 border border-[var(--accent)] rounded-[var(--radius-sm)] bg-[var(--surface)] text-[color:var(--text)] font-inherit text-[13px]" });
+    const input = Object.assign(document.createElement("input"), {
+      type: "text",
+      value: name,
+      className: "file-rename flex-1 min-w-0 h-6 px-1.5 border border-[var(--accent)] rounded-[var(--radius-sm)] bg-[var(--surface)] text-[color:var(--text)] font-inherit text-[13px]",
+    });
     input.setAttribute("aria-label", `New name for ${name}`);
     label.replaceWith(input);
     input.focus();
@@ -717,7 +736,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     const finish = (commit: boolean) => {
       if (done) return;
       done = true;
-      if (commit) ignore(renameFile(name, input.value.trim()));
+      if (commit) renameFile(name, input.value.trim());
       else renderFileList();
     };
     listen(input, "keydown", (event) => {
@@ -728,8 +747,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     listen(input, "click", (event) => event.stopPropagation());
   }
 
-  async function renameFile(from: string, raw: string): Promise<void> {
-    if (cloudConflict) { notify("Saving is paused while this draft conflicts with cloud changes", "error"); return; }
+  function renameFile(from: string, raw: string): void {
     const to = raw.endsWith(".dg") ? raw : `${raw}.dg`;
     if (raw === "" || to === from) {
       renderFileList();
@@ -746,20 +764,14 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
       return;
     }
     try {
-      let updated: string[];
-      if (sync) {
-        const result = await lifetime.wait(sync.rename(from, to));
-        workspace.files = result.files;
-        updated = result.updated;
-      } else {
-        const moved = moveFile(workspace.files, from, to);
-        workspace.files = moved.files;
-        updated = moved.changed.filter((name) => name !== to);
-      }
+      const moved = moveFile(workspace.files, from, to);
+      workspace.files = moved.files;
+      const updated = moved.changed.filter((name) => name !== to);
+      fileStates.delete(from);
       if (workspace.active === from) workspace.active = to;
-      saveWorkspace();
-      openFile(workspace.active);
-      const others = updated.filter((name) => name !== to).length;
+      saveWorkspace(true);
+      openFile(workspace.active, { persist: false });
+      const others = updated.length;
       notify(`Renamed to ${to}${others ? `; updated the use line in ${others} other file${others === 1 ? "" : "s"}` : ""}`);
     } catch (error) {
       if (!lifetime.active) return;
@@ -771,8 +783,9 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
   function duplicateFile(name: string): void {
     const copy = copyName(name, new Set(Object.keys(workspace.files)));
     workspace.files[copy] = workspace.files[name] ?? "";
-    saveWorkspace();
-    openFile(copy);
+    workspace.active = copy;
+    saveWorkspace(true);
+    openFile(copy, { persist: false });
     notify(`Made ${copy}`);
   }
 
@@ -781,12 +794,18 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
       notify("Keep at least one file", "error");
       return;
     }
-    const sure = await lifetime.wait(confirmDialog({ title: `Delete ${name}?`, message: "The file is removed from this browser. This can't be undone.", action: "Delete", danger: true }));
+    const sure = await lifetime.wait(confirmDialog({
+      title: `Delete ${name}?`,
+      message: "The file is removed from this browser. This can't be undone.",
+      action: "Delete",
+      danger: true,
+    }));
     if (!sure) return;
     delete workspace.files[name];
+    fileStates.delete(name);
     if (workspace.active === name) workspace.active = Object.keys(workspace.files).sort()[0]!;
-    saveWorkspace();
-    openFile(workspace.active);
+    saveWorkspace(true);
+    openFile(workspace.active, { persist: false });
   }
 
   function previewTheme(): DiagramTheme {
@@ -814,11 +833,9 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     const entry = workspace.active;
     const started = performance.now();
     try {
-      const shown = viewing;
-      const files = shown ? { ...workspace.files, [entry]: shown.source } : workspace.files;
-      const result = await lifetime.wait(renderDiagram(files, entry, previewTheme(), controller.signal));
+      const result = await lifetime.wait(renderDiagram(workspace.files, entry, previewTheme(), controller.signal));
       if (controller.signal.aborted || entry !== workspace.active) return;
-      if (!shown) showDiagnostics(result.diagnostics);
+      showDiagnostics(result.diagnostics);
       renderFileList();
       updateResetPins();
       if (result.svg && result.width && result.height) {
@@ -831,8 +848,8 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
         previewPane.removeAttribute("data-stale");
         empty.hidden = true;
         applyZoom();
-        canvas.show(shown ? { ...result, handles: [] } : result);
-        if (!shown) showLayoutNotes(result.diagnostics.length, result.notes ?? []);
+        canvas.show(result);
+        showLayoutNotes(result.diagnostics.length, result.notes ?? []);
         const elapsed = Math.round(performance.now() - started);
         const warnings = result.diagnostics.length;
         setStatus("ok", `Rendered in ${elapsed} ms · ${result.width} × ${result.height}${warnings ? ` · ${warnings} warning${warnings > 1 ? "s" : ""}` : ""}`);
@@ -843,9 +860,8 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
         setStatus("error", `${errors} error${errors === 1 ? "" : "s"}${lastGood ? " · showing the last good render" : ""}`);
       }
     } catch (error) {
-      if (!lifetime.active) return;
-      if (controller.signal.aborted) return;
-      setStatus("error", error instanceof ApiError ? error.message : "The local render API isn't reachable. Run pnpm dev.");
+      if (!lifetime.active || controller.signal.aborted) return;
+      setStatus("error", error instanceof Error ? error.message : "Could not render this diagram.");
     }
   }
 
@@ -878,7 +894,10 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
         row.dataset.severity = "note";
         const text = document.createElement("span");
         text.className = "problem-jump flex-1 grid grid-cols-[auto_auto_1fr] gap-2.5 items-baseline py-1.5 px-2 border-0 bg-transparent text-[color:var(--text)] font-inherit text-[13px] text-start";
-        text.append(Object.assign(document.createElement("span"), { className: "problem-code font-[var(--font-mono)] text-[12px] font-semibold text-[color:var(--danger)]", textContent: "Layout" }), Object.assign(document.createElement("span"), { textContent: note }));
+        text.append(
+          Object.assign(document.createElement("span"), { className: "problem-code font-[var(--font-mono)] text-[12px] font-semibold text-[color:var(--danger)]", textContent: "Layout" }),
+          Object.assign(document.createElement("span"), { textContent: note }),
+        );
         row.append(text);
         return row;
       }),
@@ -910,7 +929,10 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
         const jump = document.createElement("button");
         jump.type = "button";
         jump.className = "problem-jump flex-1 grid grid-cols-[auto_auto_1fr] gap-2.5 items-baseline py-1.5 px-2 border-0 bg-transparent text-[color:var(--text)] font-inherit text-[13px] text-start cursor-pointer";
-        const code = Object.assign(document.createElement("span"), { className: `problem-code font-[var(--font-mono)] text-[12px] font-semibold ${item.severity === "warning" ? "text-[color:var(--amber)]" : "text-[color:var(--danger)]"}`, textContent: item.code });
+        const code = Object.assign(document.createElement("span"), {
+          className: `problem-code font-[var(--font-mono)] text-[12px] font-semibold ${item.severity === "warning" ? "text-[color:var(--amber)]" : "text-[color:var(--danger)]"}`,
+          textContent: item.code,
+        });
         const position = Object.assign(document.createElement("span"), { className: "problem-position font-[var(--font-mono)] text-[12px] text-[color:var(--text-faint)]", textContent: `${item.line}:${item.column}` });
         const message = Object.assign(document.createElement("span"), { textContent: item.message });
         jump.append(code, position, message);
@@ -931,7 +953,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
   }
 
   async function formatActive(): Promise<void> {
-    if (viewOnly || !initialized) return;
+    if (!initialized) return;
     try {
       const result = await lifetime.wait(formatDiagram(workspace.files, workspace.active));
       if (result.text === undefined) {
@@ -944,9 +966,9 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
       }
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: result.text } });
       notify("Formatted");
-    } catch {
+    } catch (error) {
       if (!lifetime.active) return;
-      notify("The local render API isn't reachable", "error");
+      notify(error instanceof Error ? error.message : "Could not format this diagram", "error");
     }
   }
 
@@ -993,16 +1015,11 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
 
   /**
    * Apply one explicitly chosen optimizer direction to the canonical source.
-   * Every guard is re-checked at click time; the result is never drawn from a
-   * separate optimized scene, and saving stays with the normal editor flow.
+   * Every guard is re-checked at click time; saving stays with the local editor flow.
    */
   async function applyDirection(request: ExportApplyRequest): Promise<ExportApplyResult> {
     if (!lifetime.active) return { ok: false, message: "This editor has closed." };
     if (!initialized) return { ok: false, message: "The editor is still loading." };
-    if (viewOnly) return { ok: false, message: "This workspace is read-only, so the direction cannot be applied." };
-    if (viewing) return { ok: false, message: "Return to the current version before applying a direction." };
-    if (cloudConflict) return { ok: false, message: "Saving is paused while this draft conflicts with cloud changes." };
-    if (options.userId && !sync) return { ok: false, message: "This cloud session is not available for a source change." };
     if (workspace.active !== request.entry) return { ok: false, message: "The active file changed. Run the layout check again." };
     if (draftVersion !== request.revision) return { ok: false, message: "The draft changed since the layout check. Run it again before applying." };
     const current = view.state.doc.toString();
@@ -1018,16 +1035,10 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     }
     if (next === current) return { ok: false, message: "The source already has this direction. Run the layout check again." };
     replaceActive(next, "set.direction");
-    notify(`Direction set to ${request.direction}. Review the updated diagram; saving follows the editor's save status.`);
+    notify(`Direction set to ${request.direction}. Review the updated diagram; saving follows the on-device status.`);
     return { ok: true };
   }
 
-  /**
-   * One quick export action, resolving to `true` only when a file or clipboard
-   * artifact was actually produced. Unsuccessful branches notify in the same
-   * words they always did and answer `false`, so the wrapper can tell a real
-   * outcome from an initiation without changing any message.
-   */
   async function runQuickExport(kind: string): Promise<boolean> {
     const name = stem();
     if (kind === "docs") return await lifetime.wait(copyForDocs());
@@ -1080,27 +1091,10 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
 
   async function exportAs(kind: string): Promise<void> {
     exportMenu.hidePopover();
-    if (kind === "share" || kind === "unshare") {
-      try {
-        await lifetime.wait(shareActive(kind === "share"));
-      } catch (error) {
-        if (!lifetime.active) return;
-        notify(error instanceof ApiError ? error.message : "Export failed", "error");
-      }
-      return;
-    }
-    const format = exportFormat(kind);
-    if (format !== null) trackExportStarted(format);
     try {
-      const produced = await lifetime.wait(runQuickExport(kind));
-      if (!lifetime.active) return;
-      if (format !== null) {
-        if (produced) trackExportSucceeded(format);
-        else trackExportFailed(format);
-      }
+      await lifetime.wait(runQuickExport(kind));
     } catch (error) {
       if (!lifetime.active) return;
-      if (format !== null) trackExportFailed(format);
       notify(error instanceof ApiError ? error.message : "Export failed", "error");
     }
   }
@@ -1166,7 +1160,8 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     };
     listen(viewport, "pointerup", end);
     listen(viewport, "pointercancel", end);
-    listen(viewport,
+    listen(
+      viewport,
       "wheel",
       (event) => {
         if (!event.ctrlKey && !event.metaKey) return;
@@ -1191,7 +1186,7 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
   }
 
   async function openDropped(file: File): Promise<void> {
-    if (viewOnly || !initialized) return;
+    if (!initialized) return;
     if (importDialog.open) {
       await lifetime.wait(loadImportFile(file));
       return;
@@ -1204,8 +1199,9 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     if (file.name.endsWith(".dg")) {
       const name = uniqueName(file.name);
       workspace.files[name] = await lifetime.wait(file.text());
-      saveWorkspace();
-      openFile(name);
+      workspace.active = name;
+      saveWorkspace(true);
+      openFile(name, { persist: false });
       notify(`Opened ${name}`);
       return;
     }
@@ -1217,9 +1213,11 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     const clashes = Object.entries(embedded.files).some(([name, text]) => name in workspace.files && workspace.files[name] !== text);
     const folder = clashes ? `${embedded.entry.replace(/\.dg$/, "").split("/").pop()}-from-image/` : "";
     for (const [name, text] of Object.entries(embedded.files)) workspace.files[`${folder}${name}`] = text;
-    saveWorkspace();
-    openFile(`${folder}${embedded.entry}`);
-    notify(`Opened ${folder}${embedded.entry} from ${file.name}`);
+    const target = `${folder}${embedded.entry}`;
+    workspace.active = target;
+    saveWorkspace(true);
+    openFile(target, { persist: false });
+    notify(`Opened ${target} from ${file.name}`);
   }
 
   function initDropToOpen(): void {
@@ -1261,8 +1259,10 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
       const name = uniqueName(String(data.get("name") ?? ""));
       const kind = String(data.get("kind") ?? "sequence");
       workspace.files[name] = template(kind, workspace.files);
+      workspace.active = name;
       newFileForm.reset();
-      openFile(name);
+      saveWorkspace(true);
+      openFile(name, { persist: false });
       notify(`Created ${name}`);
     });
   }
@@ -1273,8 +1273,10 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
       const name = uniqueName(requested || `imported-${result.kind}`);
       const notes = result.warnings.map((warning) => `# not imported, ${warning}`);
       workspace.files[name] = [...notes, ...(notes.length > 0 ? [""] : []), result.source].join("\n");
+      workspace.active = name;
       importForm.reset();
-      openFile(name);
+      saveWorkspace(true);
+      openFile(name, { persist: false });
       notify(result.warnings.length === 0 ? `Imported ${name}` : `Imported ${name} with ${result.warnings.length} note${result.warnings.length === 1 ? "" : "s"}`);
     } catch (error) {
       if (!lifetime.active) return;
@@ -1306,7 +1308,6 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
   }
 
   async function resetExamples(): Promise<void> {
-    if (sync) { options.navigate("/docs#usecase"); return; }
     const sure = await lifetime.wait(confirmDialog({
       title: "Reset to the examples?",
       message: "Every file is replaced with the built-in examples. Your edits and your own files will be lost.",
@@ -1314,38 +1315,58 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
       danger: true,
     }));
     if (!sure) return;
-    workspace = { files: await lifetime.wait(loadExamples()), active: DEFAULT_FILE };
-    saveWorkspace();
-    openFile(workspace.active);
+    const files = await lifetime.wait(loadExamples());
+    const active = DEFAULT_FILE in files ? DEFAULT_FILE : (Object.keys(files).sort()[0] ?? DEFAULT_FILE);
+    workspace = { files, active };
+    fileStates.clear();
+    saveWorkspace(true);
+    openFile(workspace.active, { persist: false });
   }
 
-  function takeHandoff(): void {
+  function takeHandoff(): boolean {
     try {
       const raw = sessionStorage.getItem(OPEN_IN_EDITOR_KEY);
-      if (!raw) return;
+      if (!raw) return false;
       sessionStorage.removeItem(OPEN_IN_EDITOR_KEY);
-      const { name, source, extra = {} } = JSON.parse(raw) as { name: string; source: string; extra?: Files };
-      for (const [path, text] of Object.entries(extra)) workspace.files[path] ??= text;
-      const existing = workspace.files[name];
-      const target = existing === undefined || existing === source ? name : uniqueName(name);
-      workspace.files[target] = source;
+      const parsed = JSON.parse(raw) as { name?: unknown; source?: unknown; extra?: unknown };
+      if (typeof parsed.name !== "string" || typeof parsed.source !== "string") return false;
+      if (typeof parsed.extra === "object" && parsed.extra !== null && !Array.isArray(parsed.extra)) {
+        for (const [path, text] of Object.entries(parsed.extra)) {
+          if (typeof text === "string") workspace.files[path] ??= text;
+        }
+      }
+      const existing = workspace.files[parsed.name];
+      const target = existing === undefined || existing === parsed.source ? parsed.name : uniqueName(parsed.name);
+      workspace.files[target] = parsed.source;
       workspace.active = target;
+      return true;
     } catch {
-      if (!lifetime.active) return;
-      return;
+      return false;
     }
   }
 
-  function takeUrlRequest(): void {
+  function takeUrlRequest(): boolean {
     const params = new URLSearchParams(location.search);
     const file = params.get("file");
-    if (file !== null && file in workspace.files) workspace.active = file;
-    if (params.has("new") && !viewOnly) later(() => $<HTMLDialogElement>("#new-file-dialog").showModal(), 0);
+    let changed = false;
+    if (file !== null && file in workspace.files && workspace.active !== file) {
+      workspace.active = file;
+      changed = true;
+    }
+    if (params.has("new")) later(() => $<HTMLDialogElement>("#new-file-dialog").showModal(), 0);
     if (params.has("file") || params.has("new")) {
-      params.delete("file"); params.delete("new");
+      params.delete("file");
+      params.delete("new");
       const query = params.toString();
       window.history.replaceState(window.history.state, "", `${location.pathname}${query ? `?${query}` : ""}${location.hash}`);
     }
+    return changed;
+  }
+
+  async function loadDefaultWorkspace(): Promise<Workspace> {
+    const files = await lifetime.wait(loadExamples());
+    const active = DEFAULT_FILE in files ? DEFAULT_FILE : (Object.keys(files).sort()[0] ?? DEFAULT_FILE);
+    return { files, active };
   }
 
   async function start(): Promise<void> {
@@ -1370,7 +1391,29 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
     }));
     listen(fileSelect, "change", () => openFile(fileSelect.value));
     listen($(".format-button"), "click", () => ignore(formatActive()));
-    listen(historyButton, "click", () => setHistoryOpen(Boolean(historyPanel.hidden)));
+    listen(saveBackupButton, "click", () => downloadBackup());
+    listen(saveRawBackupButton, "click", () => downloadRawBackup());
+    listen(saveReplaceButton, "click", () => ignore(replaceProtectedStorage()));
+    listen(saveRestoreButton, "click", () => ignore(restoreFallback()));
+    listen(saveRetryButton, "click", () => retrySave());
+    const onBeforeUnload = (event: BeforeUnloadEvent): void => {
+      if (!editedWhileUnsaved) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    const onStorage = (event: StorageEvent): void => {
+      if (!initialized || protectedRaw || otherTabWarned) return;
+      if (event.key !== WORKSPACE_KEY && event.key !== null) return;
+      if (event.storageArea === localStorage && localStorage.getItem(WORKSPACE_KEY) !== lastWrittenRaw) {
+        pauseForExternalChange();
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("storage", onStorage);
+    lifetime.own(() => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("storage", onStorage);
+    });
     for (const button of fileMenu.querySelectorAll<HTMLButtonElement>("[data-file-action]")) {
       listen(button, "click", () => {
         fileMenu.hidePopover();
@@ -1380,12 +1423,6 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
         if (action === "delete") ignore(deleteFile(menuTarget));
       });
     }
-    listen($(".history-close"), "click", () => setHistoryOpen(false));
-    listen($(".version-back"), "click", () => {
-      leaveVersion();
-      ignore(renderNow());
-    });
-    listen($(".version-restore"), "click", () => restoreVersion());
     listen($(".reset-examples"), "click", () => ignore(resetExamples()));
     listen($(".copy-docs"), "click", () => ignore(exportAs("docs")));
     listen($(".zoom-in"), "click", () => stepZoom(1));
@@ -1401,19 +1438,17 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
       listen(button, "click", () => {
         if (button.dataset.export === "preset") {
           exportMenu.hidePopover();
-          if (!options.presetExportEnabled) return;
           const files = Object.freeze({ ...workspace.files });
           const entry = workspace.active;
           ignore(exportSourceBundle(files, entry).then((bundled) => {
             if (!lifetime.active) return;
-            const apply = !viewOnly && !viewing && !cloudConflict ? applyDirection : undefined;
             options.onPresetExport({
               files: bundled.files,
               entry: bundled.entry,
               diagnostics: bundled.diagnostics,
               valid: bundled.valid,
               revision: draftVersion,
-            }, exportButton, apply);
+            }, exportButton, applyDirection);
           }));
           return;
         }
@@ -1421,40 +1456,79 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
       });
     }
 
-    if (options.userId) {
-      workspace = await lifetime.wait(cloudWorkspace());
+    const stored = readLocalWorkspace();
+    const fallback = await lifetime.wait(readFallbackWorkspace());
+    if (stored.kind === "valid") {
+      workspace = stored.workspace;
+      lastWrittenRaw = stored.raw;
+      if (fallback && serializeWorkspace(fallback) !== stored.raw) {
+        fallbackCandidate = fallback;
+      }
+    } else if (stored.kind === "corrupt") {
+      protectedRaw = true;
+      protectedRawValue = stored.raw;
+      lastWrittenRaw = stored.raw;
+      workspace = fallback ?? (await lifetime.wait(loadDefaultWorkspace()));
+    } else if (stored.kind === "blocked") {
+      workspace = fallback ?? (await lifetime.wait(loadDefaultWorkspace()));
     } else {
-      const stored = loadWorkspace();
-      if (stored) workspace = await lifetime.wait(retireOldExamples(stored));
-      else workspace = { files: await lifetime.wait(loadExamples()), active: DEFAULT_FILE };
+      workspace = fallback ?? (await lifetime.wait(loadDefaultWorkspace()));
     }
-    if (!viewOnly) takeHandoff();
+
+    const hadHandoff = takeHandoff();
     initialized = true;
-    takeUrlRequest();
-    saveWorkspace();
-    openFile(workspace.active);
-    trackEditorOpened();
+    const hadUrlChange = takeUrlRequest();
+
+    if (stored.kind === "valid" && !hadHandoff && !hadUrlChange) {
+      renderSaveStatus(
+        fallbackCandidate
+          ? { state: "fallback", text: "Saved on device · backup available" }
+          : { state: "saved", text: "Saved on device" },
+      );
+    } else if (stored.kind === "corrupt") {
+      renderSaveStatus({
+        state: "error",
+        text: "Existing saved data could not be read and was kept untouched.",
+        replace: true,
+        rawBackup: true,
+      });
+    } else if (stored.kind === "blocked") {
+      if (fallback) {
+        renderSaveStatus({
+          state: "fallback",
+          text: "Saved in backup storage (browser storage unavailable).",
+          retry: true,
+        });
+      } else {
+        renderSaveStatus({
+          state: "error",
+          text: "Browser storage is unavailable. Download a backup to keep your changes.",
+          retry: true,
+        });
+      }
+    } else {
+      saveWorkspace(hadHandoff);
+    }
+
+    openFile(workspace.active, { persist: false });
   }
 
   const ready = start().catch((error: unknown) => {
     if (!lifetime.active) return;
     setStatus("error", error instanceof Error ? error.message : "Could not load this workspace");
-    root.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select").forEach((control) => { control.disabled = true; });
+    root.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select").forEach((control) => {
+      control.disabled = true;
+    });
     const retry = $<HTMLButtonElement>(".editor-retry");
     retry.disabled = false;
     retry.hidden = false;
   });
+
   return {
     ready,
     dispose() {
       if (!lifetime.active) return;
-      // The journal is written synchronously on each edit; never flush under a new account.
-      // Query cancellation reverts the shared query synchronously. Clear its in-flight
-      // promise before a StrictMode replay or immediate navigation reuses the key.
-      for (const queryKey of ownedQueries) ignore(options.queryClient.cancelQueries({ queryKey, exact: true }));
-      ownedQueries.clear();
       lifetime.dispose();
-      sync?.dispose();
       inflight?.abort();
       canvas.dispose();
       view.destroy();
@@ -1462,7 +1536,6 @@ export function mountEditor(root: HTMLElement, options: EditorOptions): { ready:
       if (imageUrl) URL.revokeObjectURL(imageUrl);
       root.querySelectorAll("dialog").forEach((dialog) => dialog.close());
       delete root.dataset.dropping;
-      delete root.dataset.viewOnly;
     },
   };
 }

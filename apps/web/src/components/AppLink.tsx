@@ -9,11 +9,11 @@ type AppLinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
 
 /**
  * An internal link that stays in the app: the router takes over, the document
- * is never reloaded, and the browser history keeps working. External links
- * (and the OAuth sign-in, which is a real navigation) stay plain anchors.
+ * is never reloaded, and browser history keeps working. External links and
+ * downloads stay plain anchors.
  */
 export function AppLink({ href, children, ...rest }: AppLinkProps) {
-  if (isExternalHref(href) || href.startsWith("/auth/") || rest.download !== undefined) {
+  if (isExternalHref(href) || rest.download !== undefined) {
     return (
       <a href={href} {...rest}>
         {children}

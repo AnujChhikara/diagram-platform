@@ -1,36 +1,27 @@
 /**
- * The canonical, history-friendly paths of the app. The old `.html` pages are
- * still accepted (they are what old links, the OAuth return path and shared
- * bookmarks point at), but they are rewritten to the canonical path as soon
- * as they are entered, so there is one URL per page.
+ * Canonical paths for the local static app. Legacy `.html` links and the
+ * retired `/diagrams` workspace path are rewritten to their canonical route
+ * so existing bookmarks and internal links keep working.
  */
 export const paths = {
   home: "/",
   editor: "/editor",
   docs: "/docs",
   agents: "/agents",
-  diagrams: "/diagrams",
-  teams: "/teams",
-  account: "/account",
   templates: "/templates",
-  integrations: "/integrations",
-  pricing: "/pricing",
   privacy: "/privacy",
-  support: "/support",
+  diagrams: "/editor",
 } as const;
 
 const ALIASES: Record<string, string> = {
+  "/index.html": paths.home,
   "/editor.html": paths.editor,
+  "/diagrams.html": paths.editor,
+  "/diagrams": paths.editor,
   "/docs.html": paths.docs,
   "/agents.html": paths.agents,
-  "/diagrams.html": paths.diagrams,
-  "/teams.html": paths.teams,
-  "/account.html": paths.account,
   "/templates.html": paths.templates,
-  "/integrations.html": paths.integrations,
-  "/pricing.html": paths.pricing,
-  "/share.html": "/s",
-  "/index.html": paths.home,
+  "/privacy.html": paths.privacy,
 };
 
 export function canonicalPath(href: string): string {

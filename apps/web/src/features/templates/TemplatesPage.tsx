@@ -113,7 +113,7 @@ export function TemplatesPage() {
             <p className="eyebrow">Templates</p>
             <h1 className="text-[clamp(34px,5vw,56px)] tracking-[-0.04em] leading-[1.05] mt-[10px] mb-4">Start faster with beautiful templates.</h1>
             <p className="lead">
-              Architecture, workflow, cloud and database starters with real diagrams. Pick one, edit the text, and keep it in sync.
+              Architecture, workflow, cloud and database starters with real diagrams. Pick one, edit the text locally, and export when ready.
             </p>
           </div>
         </div>
@@ -140,7 +140,8 @@ export function TemplatesPage() {
             <button
               key={filter}
               type="button"
-              className="template-filter h-9 px-[14px] border border-[var(--border)] rounded-full bg-[var(--surface)] text-[var(--text-muted)] text-sm cursor-pointer aria-pressed:bg-[var(--text)] aria-pressed:text-[var(--surface)] aria-pressed:border-[var(--text)]"              aria-pressed={category === filter}
+              className="template-filter h-9 px-[14px] border border-[var(--border)] rounded-full bg-[var(--surface)] text-[var(--text-muted)] text-sm cursor-pointer aria-pressed:bg-[var(--text)] aria-pressed:text-[var(--surface)] aria-pressed:border-[var(--text)]"
+              aria-pressed={category === filter}
               onClick={() => setCategory(filter)}
             >
               {filter}
@@ -202,14 +203,14 @@ export function TemplatesPage() {
               <CrispExportsArt />
             </span>
             <h3 className="text-base m-0 mb-2">Consistent diagram standards</h3>
-            <p className="text-[var(--text-muted)] text-sm m-0">Keep naming, layout and style aligned across teams.</p>
+            <p className="text-[var(--text-muted)] text-sm m-0">Keep naming, layout and style consistent across diagrams.</p>
           </article>
           <article className="templates-why-card p-5 border border-[var(--border)] rounded-xl bg-[var(--surface)]">
             <span className="templates-why-icon block mb-2.5 [&>svg]:w-full [&>svg]:h-[72px] [&>svg]:rounded-[10px] [&>svg]:overflow-hidden" aria-hidden="true">
               <TeamCollaborationArt />
             </span>
-            <h3 className="text-base m-0 mb-2">Faster team onboarding</h3>
-            <p className="text-[var(--text-muted)] text-sm m-0">Share templates that teach your conventions.</p>
+            <h3 className="text-base m-0 mb-2">Faster onboarding</h3>
+            <p className="text-[var(--text-muted)] text-sm m-0">Keep .dg starter files that show your conventions clearly.</p>
           </article>
         </div>
       </section>
