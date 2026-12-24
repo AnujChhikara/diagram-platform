@@ -1,13 +1,11 @@
 # dg
 
+[Source on GitHub](https://github.com/AnujChhikara/diagram-platform) · [Try the hosted app](https://diagrams.madebetter.dev)
+
 Diagrams you write as text. One small language and one typed model for 26 kinds of diagram, laid out automatically, running as a fully local static browser tool with an optional local CLI and optional local stdio MCP server.
 
 ```dg
 sequence "Checkout"
-person buyer "Buyer"
-service api "API" icon=aws-api-gateway
-store db "Orders DB" icon=postgres
-
 buyer -> api: POST /orders
 api -> db: INSERT order
 api --> buyer: 201 Created
@@ -25,16 +23,19 @@ The editor runs in your browser and stores your workspace there. Export your .dg
 
 - **Node.js 24+**
 - **pnpm 11+**
+- **Git**
 
-## Quick start (static browser tool)
+## Quick start
 
-On this Mac the prepared checkout includes the build and dependencies. Double-click **Open Diagrams.command** to open the app at http://127.0.0.1:4173. Leave its window open while editing. Return to that same address and browser profile to find your work. The development server uses a separate port and therefore has its own storage.
-
-For a fresh checkout, install workspace dependencies from the repository root:
+Use the hosted app at [diagrams.madebetter.dev](https://diagrams.madebetter.dev), or run the app locally from the public repository:
 
 ```bash
-pnpm install
+git clone https://github.com/AnujChhikara/diagram-platform.git
+cd diagram-platform
+pnpm install --frozen-lockfile
 ```
+
+If you [fork the repository](https://github.com/AnujChhikara/diagram-platform/fork), use your fork’s clone URL in the first command above.
 
 Start the local development server:
 
@@ -42,18 +43,20 @@ Start the local development server:
 pnpm dev
 ```
 
-Or build the static site and preview it locally:
+Open http://127.0.0.1:5173/editor and paste the example above into the editor. The development server uses its own browser origin and storage.
+
+### Optional build, preview & self-hosting
+
+Build the static site and preview it locally:
 
 ```bash
 pnpm build
 pnpm preview
 ```
 
-### Build output & SPA routing
+Open the local URL printed by Vite. `pnpm build` outputs a static single-page app to `apps/web/dist`.
 
-`pnpm build` outputs a static single-page app to `apps/web/dist`.
-
-Client-side routes use `BrowserRouter`:
+To self-host, serve `apps/web/dist` with any static file server that falls back to `index.html` for unknown paths. Client-side routes use `BrowserRouter`:
 
 - `/` — Home
 - `/editor` — Local diagram editor
@@ -62,13 +65,13 @@ Client-side routes use `BrowserRouter`:
 - `/templates` — Starter diagram templates
 - `/privacy` — Local storage and MCP privacy notice
 
-Any static file server serving `apps/web/dist` must fall back to `index.html` for unknown paths so direct loads and page refreshes on routes like `/editor` or `/docs` resolve to the app. No remote deployment is required or configured.
+Direct loads and refreshes on routes like `/editor` or `/docs` need that fallback. You can run the editor without deploying anything.
 
-## Local storage & backups
+## Local storage, backups & privacy
 
-Your browser workspace is stored in `localStorage` under the key `dg:workspace` (`{ files, active }`).
+Your browser workspace is stored only in `localStorage` under the key `dg:workspace` (`{ files, active }`). There is no account, backend sync, or tracking; diagrams stay in this browser unless you export or share them. The hosted app behaves the same way, with storage local to that browser origin.
 
-- Storage is **local per origin** (scheme, host, and port). Diagrams saved on one port or host are not shared with another origin, browser profile, or device.
+- Storage is **local per origin** (scheme, host, and port). Diagrams saved on one port or host are not shared with another origin, browser profile, or device. The dev, preview, and hosted origins each have their own storage.
 - Export or save `.dg` backups before clearing browser data, because clearing site storage permanently deletes `dg:workspace`.
 
 ## Optional local CLI
@@ -83,26 +86,28 @@ Or symlink `bin/dg` onto your `PATH` to invoke `dg` directly.
 
 ## Optional local stdio MCP server
 
-The optional MCP server runs as a separate local Node.js process over stdio. It does **not** read from or sync with browser `localStorage` (`dg:workspace`); it works on inline text, JSON models, or local `.dg` files passed to its tools.
+The optional MCP server runs as a separate local Node.js process over stdio. It does **not** read from or sync with browser `localStorage` (`dg:workspace`); it works on inline text, JSON models, or local `.dg` files passed to its tools. It has no hosted backend, tokens, or API keys.
 
-After running `pnpm install` from the repository root, configure your MCP client to start `apps/mcp/src/main.ts` with Node.js using your absolute local path (no tokens or secrets needed):
+Source and setup: https://github.com/AnujChhikara/diagram-platform. Clone and install from the repository root using the [Quick start](#quick-start) commands, then configure your MCP client to start `apps/mcp/src/main.ts` with Node.js using your absolute local path:
 
 ```json
 {
   "mcpServers": {
     "dg": {
       "command": "node",
-      "args": ["/path/to/diagram-platform/apps/mcp/src/main.ts"]
+      "args": ["/absolute/path/to/diagram-platform/apps/mcp/src/main.ts"]
     }
   }
 }
 ```
 
-Replace `/path/to/diagram-platform` with the absolute path to your local checkout.
+Find your absolute checkout path by running `pwd` from the repository root (Windows PowerShell: `(Get-Location).Path`), then replace `/absolute/path/to/diagram-platform` above. If the path contains spaces, keep it quoted in shell commands (for example `node "/absolute/path with spaces/diagram-platform/apps/mcp/src/main.ts"`) and as one JSON string, using forward slashes or escaped backslashes.
 
-**Privacy note:** dg does not include a built-in AI model. Your chosen AI client may send diagram content, rendered previews, or tool outputs to its AI provider according to that provider's privacy policy.
+Restart or reload your MCP client, then ask it to call `list_kinds`. It should return dg's supported diagram kinds. MCP tools run with your file permissions. Edits with write enabled, imports and exports can overwrite files. Use absolute paths and check the destination folder exists before approving writes.
 
-See the in-app `/agents` page for client-specific configuration snippets and the full list of local MCP tools.
+**Before sharing** — MCP exports include diagram source in SVG, PNG and PDF by default. Set `include_source` to false to omit it. Your AI client may send diagram text, previews and tool results to its provider. Keep secrets out of diagrams.
+
+See [the MCP setup page](https://diagrams.madebetter.dev/agents) for client-specific configuration snippets and the full list of local MCP tools.
 
 ## Reference & checks
 

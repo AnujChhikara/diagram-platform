@@ -10,6 +10,9 @@ const PRODUCT_LINKS = [
   { href: paths.privacy, label: "Privacy" },
 ];
 
+const REPO_URL = "https://github.com/AnujChhikara/diagram-platform";
+const HOSTED_URL = "https://diagrams.madebetter.dev";
+
 const SOCIALS = [
   { href: "https://anujchhikara.com", label: "Anuj Chhikara", Icon: GlobeIcon },
   { href: "https://github.com/anujchhikara", label: "GitHub", Icon: GithubIcon },
@@ -36,6 +39,26 @@ export function Footer() {
           <div className="grid gap-2 pb-1 max-w-[38ch]">
             <p className="footer-tagline m-0 text-[14px] max-[720px]:text-[13px] text-[var(--text-muted)] leading-[1.5]">
               Diagrams you write as text. Runs locally in your browser with no account, backend, or tracking.
+            </p>
+            <p className="m-0 flex flex-wrap gap-x-3 gap-y-1 text-[12.5px] leading-[1.5]">
+              <a
+                className="text-[var(--text)] no-underline hover:underline focus-visible:underline"
+                href={REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Source on GitHub
+                <span className="visually-hidden"> (opens in a new tab)</span>
+              </a>
+              <a
+                className="text-[var(--text)] no-underline hover:underline focus-visible:underline"
+                href={HOSTED_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                diagrams.madebetter.dev
+                <span className="visually-hidden"> (opens in a new tab)</span>
+              </a>
             </p>
             <p className="m-0 text-[12.5px] text-[var(--text-faint)] leading-[1.5]">
               Files are stored only in this browser&apos;s local storage. Export SVG, PNG, PDF, or <code>.dg</code> files to back up your work.

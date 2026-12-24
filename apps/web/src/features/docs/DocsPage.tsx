@@ -239,7 +239,25 @@ export function DocsPage() {
           <section id="start">
             <h2>Get started</h2>
             <p>
-              dg runs as a fully local static browser tool — no account, sign-in, backend server, or cloud sync. Open the <AppLink href="/editor">editor</AppLink> (or pick a starter from <AppLink href="/templates">templates</AppLink>) to write and preview diagrams right in your browser. Your workspace is saved in <code>localStorage</code> under <code>dg:workspace</code> (per browser origin), so export or back up your <code>.dg</code> files before clearing browser data. For local AI clients, see the optional stdio MCP server on the <AppLink href="/agents">Agents</AppLink> page.
+              dg runs as a fully local static browser tool — no account, sign-in, backend server, or cloud sync. Try the hosted app at <a href="https://diagrams.madebetter.dev" target="_blank" rel="noopener noreferrer">diagrams.madebetter.dev</a>, or run it from the public source at <a href="https://github.com/AnujChhikara/diagram-platform" target="_blank" rel="noopener noreferrer">github.com/AnujChhikara/diagram-platform</a>.
+            </p>
+            <pre className="code-block">
+              <code>{"git clone https://github.com/AnujChhikara/diagram-platform.git\ncd diagram-platform\npnpm install --frozen-lockfile\npnpm dev"}</code>
+            </pre>
+            <p>
+              Requires Git, Node.js 24+ and pnpm 11+. To use a fork, create one on GitHub, clone your fork&apos;s URL instead, and run the same <code>cd diagram-platform</code> and <code>pnpm install --frozen-lockfile</code>. Open <code>http://127.0.0.1:5173</code> after <code>pnpm dev</code>. For an optional static build, run <code>pnpm build</code> and <code>pnpm preview</code> and open the URL Vite prints. To self-host, serve <code>apps/web/dist</code> with fallback to <code>index.html</code> for client-side routes.
+            </p>
+            <p>
+              Paste this simple diagram into the <AppLink href="/editor">editor</AppLink> (or pick a starter from <AppLink href="/templates">templates</AppLink>) to start:
+            </p>
+            <pre
+              className="code-block"
+              dangerouslySetInnerHTML={{
+                __html: `<code>${highlightToHtml('sequence "Checkout"\nbuyer -> api: POST /orders\napi -> db: INSERT order\napi --> buyer: 201 Created\n')}</code>`,
+              }}
+            />
+            <p>
+              Your workspace is saved only in this browser&apos;s <code>localStorage</code> under <code>dg:workspace</code>, per origin, so the dev, preview, and hosted origins do not share files. There is no backend sync or tracking; export or back up <code>.dg</code> files before clearing browser data or changing devices. For local AI clients, see the optional stdio MCP server on the <AppLink href="/agents">Agents</AppLink> page.
             </p>
           </section>
 
@@ -877,7 +895,16 @@ export function DocsPage() {
           <section id="agents">
             <h2>Agents and MCP</h2>
             <p>
-              dg includes an optional <strong>local stdio MCP server</strong> (<code>node /path/to/diagram-platform/apps/mcp/src/main.ts</code>, after running <code>pnpm install</code> from the repository root) so an AI client on your machine can pick a kind, write a diagram, validate it, render a preview, and export local files. It runs separately from the browser editor and does not read <code>dg:workspace</code>. Note that any AI client you connect may send diagram content to its provider.
+              dg includes an optional <strong>local stdio MCP server</strong> that runs separately from the browser editor and does not read <code>dg:workspace</code>. Source and setup: <a href="https://github.com/AnujChhikara/diagram-platform" target="_blank" rel="noopener noreferrer">github.com/AnujChhikara/diagram-platform</a>. From the repository root:
+            </p>
+            <pre className="code-block">
+              <code>{"git clone https://github.com/AnujChhikara/diagram-platform.git\ncd diagram-platform\npnpm install --frozen-lockfile"}</code>
+            </pre>
+            <p>
+              Requires Git, Node.js 24+ and pnpm 11+. To use a fork, create one on GitHub, clone your fork&apos;s URL instead, and run the same <code>cd diagram-platform</code> and <code>pnpm install --frozen-lockfile</code>. Find your absolute checkout path with <code>pwd</code> (Windows PowerShell: <code>(Get-Location).Path</code>), then configure your client to start <code>node &quot;/absolute/path/to/diagram-platform/apps/mcp/src/main.ts&quot;</code>. If the path contains spaces, keep it quoted in shell commands and as one JSON/TOML string, using forward slashes or escaped backslashes.
+            </p>
+            <p>
+              Restart or reload the client and ask it to call <code>list_kinds</code>; it should return dg&apos;s supported diagram kinds. MCP tools run with your file permissions. Edits with write enabled, imports and exports can overwrite files. Use absolute paths and check the destination folder exists before approving writes. AI clients and their providers may receive diagram source, rendered previews, prompts, and tool outputs under their own privacy policies, so avoid putting secrets in diagrams or files.
             </p>
             <p>
               <AppLink className="btn" href="/agents">

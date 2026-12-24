@@ -16,8 +16,13 @@ import { Button } from "../../components/ui/button.tsx";
 import { usePageMeta } from "../../app/meta.ts";
 import { copyText, toast } from "../../shared/ui.ts";
 
-const MCP_ENTRY = "/path/to/diagram-platform/apps/mcp/src/main.ts";
-const MCP_COMMAND = `node ${MCP_ENTRY}`;
+const REPO_URL = "https://github.com/AnujChhikara/diagram-platform";
+const HOSTED_URL = "https://diagrams.madebetter.dev";
+const MCP_ENTRY = "/absolute/path/to/diagram-platform/apps/mcp/src/main.ts";
+const MCP_COMMAND = `node "${MCP_ENTRY}"`;
+const CLONE_COMMANDS = `git clone ${REPO_URL}.git\ncd diagram-platform\npnpm install --frozen-lockfile`;
+const PATH_COMMANDS = "pwd";
+const WINDOWS_PATH_COMMANDS = "(Get-Location).Path";
 
 type Snippet = { label: string; code: string };
 type ClientConfig = {
@@ -36,8 +41,7 @@ const LOCAL_CLIENTS: ClientConfig[] = [
   {
     id: "json",
     name: "MCP JSON",
-    intro:
-      "Standard stdio configuration accepted by most MCP clients. Replace the placeholder path with the absolute path to your local copy of diagram-platform.",
+    intro: "Standard stdio configuration accepted by most MCP clients.",
     snippets: [
       {
         label: "mcp.json",
@@ -58,15 +62,15 @@ const LOCAL_CLIENTS: ClientConfig[] = [
     id: "claude-code",
     name: "Claude Code",
     intro:
-      "Register the local stdio server once using Node.js. No tokens or environment variables are required.",
+      "Register the local stdio server once using Node.js. No tokens, environment variables, or API keys are required.",
     snippets: [
       {
         label: "Terminal",
-        code: `claude mcp add dg -- node ${MCP_ENTRY}`,
+        code: `claude mcp add dg -- node "${MCP_ENTRY}"`,
       },
     ],
     check:
-      "Run claude mcp list, or /mcp inside Claude Code; dg should appear as a local stdio server.",
+      "Run claude mcp list, or /mcp inside Claude Code, and confirm dg appears as a local stdio server; then ask Claude Code to call list_kinds.",
   },
   {
     id: "claude-desktop",
@@ -87,7 +91,7 @@ const LOCAL_CLIENTS: ClientConfig[] = [
       },
     ],
     check:
-      "After restarting Claude Desktop, dg's tools appear in the tools menu for a new chat.",
+      "After restarting Claude Desktop, dg's tools appear in the tools menu for a new chat; ask it to call list_kinds.",
   },
   {
     id: "cursor",
@@ -107,7 +111,7 @@ const LOCAL_CLIENTS: ClientConfig[] = [
       },
     ],
     check:
-      "Reload MCP servers in Cursor settings and confirm dg lists its tools.",
+      "Reload MCP servers in Cursor settings, confirm dg lists its tools, and ask Cursor to call list_kinds.",
   },
   {
     id: "vscode",
@@ -128,7 +132,7 @@ const LOCAL_CLIENTS: ClientConfig[] = [
       },
     ],
     check:
-      "Run MCP: List Servers from the Command Palette, start dg, and check its available tools.",
+      "Run MCP: List Servers from the Command Palette, start dg, check its available tools, and ask it to call list_kinds.",
   },
   {
     id: "codex",
@@ -140,7 +144,7 @@ const LOCAL_CLIENTS: ClientConfig[] = [
         code: `[mcp_servers.dg]\ncommand = "node"\nargs = ["${MCP_ENTRY}"]`,
       },
     ],
-    check: "Open a new terminal and verify dg appears in your MCP server list.",
+    check: "Open a new terminal, verify dg appears in your Codex MCP server list, and ask Codex to call list_kinds.",
   },
   {
     id: "opencode",
@@ -160,7 +164,7 @@ const LOCAL_CLIENTS: ClientConfig[] = [
         }),
       },
     ],
-    check: "Run opencode mcp list and confirm dg is enabled.",
+    check: "Run opencode mcp list, confirm dg is enabled, and ask OpenCode to call list_kinds.",
   },
 ];
 
@@ -295,10 +299,39 @@ export function AgentsPage() {
             <p className="lead max-w-[44ch] text-[17px]">
               The dg browser editor works completely standalone with no server or sign-in. If you also want an AI client on your machine to validate, render, edit, import, or export <code className="text-[var(--text)]">.dg</code> files, run dg&apos;s optional <strong className="text-[var(--text)] font-semibold">local stdio MCP server</strong> using Node.js.
             </p>
+            <p className="max-w-[52ch] text-sm leading-relaxed text-[var(--text-muted)]">
+              Prefer the browser alone? Use the hosted app at{" "}
+              <a
+                className="underline text-[var(--text)]"
+                href={HOSTED_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                diagrams.madebetter.dev
+              </a>
+              . The source code and setup live at{" "}
+              <a
+                className="underline text-[var(--text)]"
+                href={REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                github.com/AnujChhikara/diagram-platform
+              </a>
+              .
+            </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <a className="btn btn-primary" href="#mcp-setup">
                 Set up local MCP
                 <ArrowRight aria-hidden="true" />
+              </a>
+              <a
+                className="btn"
+                href={REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Source on GitHub
               </a>
               <AppLink className="btn" href="/docs#agents">
                 Read docs
@@ -325,19 +358,19 @@ export function AgentsPage() {
                 <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-2)] font-mono text-[11px] font-semibold text-[var(--text)]">
                   1
                 </span>
-                <span>Requires Node.js 24+ and pnpm 11+</span>
+                <span>Requires Git, Node.js 24+ and pnpm 11+</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-2)] font-mono text-[11px] font-semibold text-[var(--text)]">
                   2
                 </span>
-                <span>Run <code className="text-[var(--text)]">pnpm install</code> from the repository root</span>
+                <span>Clone and run <code className="text-[var(--text)]">pnpm install --frozen-lockfile</code> from the repository root</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface-2)] font-mono text-[11px] font-semibold text-[var(--text)]">
                   3
                 </span>
-                <span>No tokens, accounts, or remote endpoints needed</span>
+                <span>No tokens, accounts, remote endpoints, or API keys needed</span>
               </li>
             </ul>
           </div>
@@ -362,7 +395,7 @@ export function AgentsPage() {
                 No hosted backend
               </h3>
               <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-                There is no dg cloud API, sign-in flow, or API key. Every validation, layout, render, import, and export runs inside the local Node.js process on your machine.
+                There is no dg cloud API, sign-in flow, or API key. MCP tools run with your file permissions. Edits with write enabled, imports and exports can overwrite files. Use absolute paths and check the destination folder exists before approving writes.
               </p>
             </div>
             <div className="space-y-1.5">
@@ -371,7 +404,7 @@ export function AgentsPage() {
                 AI client privacy
               </h3>
               <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-                dg has no built-in AI model. Your chosen AI client may send diagram source text, rendered images, or tool outputs to its AI provider. Avoid passing secrets in diagrams.
+                dg has no built-in AI model. Your chosen AI client or provider may receive diagram source, rendered previews, prompts, and tool outputs under its own privacy and retention policy. MCP exports include diagram source in SVG, PNG and PDF by default. Set <code>include_source</code> to false to omit it.
               </p>
             </div>
           </div>
@@ -385,26 +418,63 @@ export function AgentsPage() {
               Set it up locally
             </h2>
             <p className="text-[var(--text-muted)]">
-              Replace <code className="text-[var(--text)]">/path/to/diagram-platform</code> with the absolute path to your local checkout.
+              Clone the public repository at{" "}
+              <a className="underline text-[var(--text)]" href={REPO_URL} target="_blank" rel="noopener noreferrer">
+                github.com/AnujChhikara/diagram-platform
+              </a>{" "}
+              (or your fork), install once, then replace{" "}
+              <code className="text-[var(--text)]">/absolute/path/to/diagram-platform</code> in the configs with your absolute checkout path.
             </p>
           </div>
 
           <ol className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-8 p-0 [counter-reset:step]">
             <li className="relative min-w-0 pl-12 [counter-increment:step] before:absolute before:top-0 before:left-0 before:z-10 before:grid before:h-[30px] before:w-[30px] before:place-items-center before:rounded-full before:border before:border-[var(--border-strong)] before:bg-[var(--surface)] before:font-mono before:text-[13px] before:content-[counter(step)] after:absolute after:top-9 after:bottom-[-24px] after:left-[15px] after:border-l after:border-[var(--border)]">
               <div className="space-y-3">
-                <h3 className="pt-0.5 text-lg">Install dependencies from the root</h3>
+                <h3 className="pt-0.5 text-lg">Clone and install from the repository root</h3>
                 <p className="text-sm text-[var(--text-muted)]">
-                  With Node.js 24+ and pnpm 11+ installed, install workspace dependencies once from the repository root:
+                  With Git, Node.js 24+ and pnpm 11+ installed, clone the public repository and install workspace dependencies once. If you fork the repository, use your fork’s URL in the first command.
                 </p>
                 <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4">
                   <div className="mb-2 flex items-center justify-between gap-2 font-mono text-xs text-[var(--text-faint)]">
-                    <span>Terminal (repository root)</span>
-                    <CopyButton text={"cd /path/to/diagram-platform\npnpm install"} />
+                    <span>Terminal · public repository</span>
+                    <CopyButton text={CLONE_COMMANDS} />
                   </div>
                   <pre className="code-block bg-[var(--surface-2)] whitespace-pre text-[13px]">
-                    <code>{"cd /path/to/diagram-platform\npnpm install"}</code>
+                    <code>{CLONE_COMMANDS}</code>
                   </pre>
                 </div>
+              </div>
+            </li>
+
+            <li className="relative min-w-0 pl-12 [counter-increment:step] before:absolute before:top-0 before:left-0 before:z-10 before:grid before:h-[30px] before:w-[30px] before:place-items-center before:rounded-full before:border before:border-[var(--border-strong)] before:bg-[var(--surface)] before:font-mono before:text-[13px] before:content-[counter(step)] after:absolute after:top-9 after:bottom-[-24px] after:left-[15px] after:border-l after:border-[var(--border)]">
+              <div className="space-y-3">
+                <h3 className="pt-0.5 text-lg">Find your absolute checkout path</h3>
+                <p className="text-sm text-[var(--text-muted)]">
+                  Run this from the checkout root. Use the printed absolute path wherever <code className="text-[var(--text)]">/absolute/path/to/diagram-platform</code> appears below.
+                </p>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4">
+                    <div className="mb-2 flex items-center justify-between gap-2 font-mono text-xs text-[var(--text-faint)]">
+                      <span>Terminal · macOS / Linux</span>
+                      <CopyButton text={PATH_COMMANDS} />
+                    </div>
+                    <pre className="code-block bg-[var(--surface-2)] whitespace-pre text-[13px]">
+                      <code>{PATH_COMMANDS}</code>
+                    </pre>
+                  </div>
+                  <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4">
+                    <div className="mb-2 flex items-center justify-between gap-2 font-mono text-xs text-[var(--text-faint)]">
+                      <span>Terminal · Windows PowerShell</span>
+                      <CopyButton text={WINDOWS_PATH_COMMANDS} />
+                    </div>
+                    <pre className="code-block bg-[var(--surface-2)] whitespace-pre text-[13px]">
+                      <code>{WINDOWS_PATH_COMMANDS}</code>
+                    </pre>
+                  </div>
+                </div>
+                <p className="text-sm text-[var(--text-muted)]">
+                  If the path contains spaces, keep it quoted in shell commands and as one JSON/TOML string, using forward slashes or escaped backslashes. For example: <code className="break-all text-[var(--text)]">node &quot;/absolute/path with spaces/diagram-platform/apps/mcp/src/main.ts&quot;</code>.
+                </p>
               </div>
             </li>
 
@@ -463,6 +533,9 @@ export function AgentsPage() {
                     className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 p-6"
                   >
                     <p className="text-sm text-[var(--text-muted)]">{current.intro}</p>
+                    <p className="text-sm text-[var(--text-muted)]">
+                      Replace <code className="text-[var(--text)]">/absolute/path/to/diagram-platform</code> with the absolute checkout path from step 2. Quotes keep paths with spaces working in shell commands, JSON, and TOML.
+                    </p>
                     {current.snippets.map((snippet) => (
                       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2" key={snippet.label}>
                         <div className="flex min-w-0 items-center justify-between gap-2 font-mono text-xs text-[var(--text-faint)]">
@@ -485,9 +558,9 @@ export function AgentsPage() {
 
             <li className="relative min-w-0 pl-12 [counter-increment:step] before:absolute before:top-0 before:left-0 before:z-10 before:grid before:h-[30px] before:w-[30px] before:place-items-center before:rounded-full before:border before:border-[var(--border-strong)] before:bg-[var(--surface)] before:font-mono before:text-[13px] before:content-[counter(step)]">
               <div className="space-y-3">
-                <h3 className="pt-0.5 text-lg">Verify with a prompt</h3>
+                <h3 className="pt-0.5 text-lg">Verify with list_kinds and a prompt</h3>
                 <p className="text-sm text-[var(--text-muted)]">
-                  Start by asking your client to call <code className="text-[var(--text)]">list_kinds</code>, then try one of these prompts against local files:
+                  Restart or reload your client, then ask it to call <code className="text-[var(--text)]">list_kinds</code>. It should return dg&apos;s supported diagram kinds; if it does not, check the absolute path, Node.js 24+, and that dependencies are installed. Then try one of these prompts against local files:
                 </p>
                 <ul className="m-0 grid list-none gap-2.5 p-0">
                   {[
